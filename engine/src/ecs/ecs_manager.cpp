@@ -82,7 +82,7 @@ void EcsManager::DestroyEntityNow(Entity entity) {
  * @return true 
  * @return false 
  */
-bool EcsManager::IsEntityAlive(Entity entity) const {
+bool EcsManager::IsEntityAlive(const Entity& entity) const {
 	return warehouse.IsAlive(entity);
 }
 
@@ -218,40 +218,30 @@ void EcsManager::UnParent(Entity& child) {
 }
 
 /**
- * @brief Computes the world transform of the given entity
- * 
- * @param entity 
- * @return Transform 
+ * @brief Computes the world matrix of a live entity
+ *
+ * @param entityRuntimeIdx runtime id from live storage (e.g. a component view)
+ * @return glm::mat4
  */
-Transform EcsManager::ComputeWorldTransform(Entity entity) {
-	const Transform * localTransform = warehouse.GetComponent<Transform>(entity);
-	if (!localTransform) {
+glm::mat4 EcsManager::ComputeWorldMatrix(ECS_RID entityRuntimeIdx) {
+	const Transform * transform = warehouse.GetComponentByRuntimeId<Transform>(entityRuntimeIdx);
+	if (!transform) {
 		throw std::runtime_error("Local transform not found for entity");
 	}
-	Transform worldTransform = *localTransform;
-	Entity * currentEntity = &entity;
-	while (currentEntity->entityId != warehouse.GetRootEntityId()) {
-		// get parent transform
-		Entity * parentEntity = warehouse.FindEntity(worldTransform.parentEntityId);
+	glm::mat4 worldMatrix = transform->matrix;
+	while (transform->parentEntityId != 0) {
+		// FindEntity succeeding means the parent is alive, so skip the second liveness check
+		const Entity * parentEntity = warehouse.FindEntity(transform->parentEntityId);
 		if (!parentEntity) {
 			throw std::runtime_error("Parent entity not found for entity");
-			break;
 		}
-		const Transform * parentTransform = warehouse.GetComponent<Transform>(*parentEntity);
-		if (!parentTransform) {
+		transform = warehouse.GetComponentByRuntimeId<Transform>(parentEntity->entityRuntimeIdx);
+		if (!transform) {
 			throw std::runtime_error("Parent transform not found for entity");
-			break;
 		}
-		
-		// use parent's family pointers but the aggregated transform matrix
-		Transform result = *parentTransform;
-		result.matrix = Transform::ComposeTransforms(parentTransform->matrix, worldTransform.matrix);
-		worldTransform = result;
-
-		// move up the tree
-		currentEntity = parentEntity;
+		worldMatrix = Transform::ComposeTransforms(transform->matrix, worldMatrix);
 	}
-	return worldTransform;
+	return worldMatrix;
 }
 
 Entity* EcsManager::GetParent(Entity& child) {
