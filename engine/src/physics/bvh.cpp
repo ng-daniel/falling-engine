@@ -1,6 +1,7 @@
 #include "engine/physics/bvh.h"
 #include "engine/debug/logger.h"
 #include "engine/ecs/ecs_runtime_id.h"
+#include <algorithm>
 #include <cstdint>
 #include <glm/common.hpp>
 #include <queue>
@@ -11,8 +12,8 @@ BVH::BVH() {
     InitializeFreeList();
 }
 
-bool BVH::IsLeaf(BVHIndex nodeIndex) {
-    BVHNode& node = nodes[nodeIndex];
+bool BVH::IsLeaf(BVHIndex nodeIndex) const {
+    const BVHNode& node = nodes[nodeIndex];
     return node.leftChild == INVALID_BVH_INDEX && 
         node.rightChild == INVALID_BVH_INDEX;
 }
@@ -52,6 +53,7 @@ BVHIndex BVH::AllocateNode(const AABB& bounds) {
     node.parent = INVALID_BVH_INDEX;
     node.leftChild = INVALID_BVH_INDEX;
     node.rightChild = INVALID_BVH_INDEX;
+    node.height = 0;
     node.isFree = false;
     
     nodeCount++;
@@ -321,17 +323,10 @@ void BVH::Insert(ECS_RID id, const AABB& request) {
         }
     }
 
-    /// PHASE 3: REFIT ANCESTORS
+    /// PHASE 3: REFIT AND ROTATE ANCESTORS
     /// -----------------------------------------
 
-    BVHIndex curr = newParentNode.parent;
-    while (curr != INVALID_BVH_INDEX) {
-        nodes[curr].bounds = Union(
-            nodes[nodes[curr].leftChild].bounds,
-            nodes[nodes[curr].rightChild].bounds
-        );
-        curr = nodes[curr].parent;
-    }
+    RefitAndOptimize(newParentIndex);
 
     // mini phase 4: ecs mapping
     
@@ -343,4 +338,279 @@ void BVH::Insert(ECS_RID id, const AABB& request) {
 
     // done!
     return;
+}
+
+/// REMOVAL
+/// -----------------------------------------
+
+/**
+ * @brief Removes the leaf for id by freeing its parent and replacing it's position
+ * with the sibling that wasn't removed. Also refits and rotates ancestors to maintain
+ * an optimized tree.
+ *
+ * @param id
+ */
+void BVH::Remove(ECS_RID id) {
+    auto it = handles.find(id);
+    if (it == handles.end()) {
+        Logger::Error("BVH::Remove", "ECS runtime ID not found in the tree/handle mapping.");
+        return;
+    }
+
+    const BVHNodeHandle handle = it->second;
+    handles.erase(it);
+
+    const BVHIndex leafIndex = handle.index;
+    if (leafIndex >= MAX_NODES ||
+        nodes[leafIndex].isFree ||
+        nodes[leafIndex].generation != handle.generation ||
+        !IsLeaf(leafIndex)) {
+        Logger::Error("BVH::Remove", "Stale or invalid BVH handle.");
+        return;
+    }
+
+    if (leafIndex == rootIndex) {
+        FreeNode(leafIndex);
+        rootIndex = INVALID_BVH_INDEX;
+        return;
+    }
+
+    const BVHIndex parentIndex = nodes[leafIndex].parent;
+    const BVHIndex grandparentIndex = nodes[parentIndex].parent;
+    const BVHIndex siblingIndex = nodes[parentIndex].leftChild == leafIndex
+        ? nodes[parentIndex].rightChild
+        : nodes[parentIndex].leftChild;
+
+    // sibling takes the parent's place
+    nodes[siblingIndex].parent = grandparentIndex;
+    if (grandparentIndex == INVALID_BVH_INDEX) {
+        rootIndex = siblingIndex;
+    }
+    else {
+        BVHNode& grandparent = nodes[grandparentIndex];
+        if (grandparent.leftChild == parentIndex) {
+            grandparent.leftChild = siblingIndex;
+        }
+        else {
+            grandparent.rightChild = siblingIndex;
+        }
+    }
+
+    FreeNode(parentIndex);
+    FreeNode(leafIndex);
+
+    RefitAndOptimize(grandparentIndex);
+}
+
+
+/// REFIT + ROTATIONS
+/// -----------------------------------------
+
+/**
+ * @brief Recomputes an internal node's bounds and height from its children.
+ */
+void BVH::Refit(BVHIndex nodeIndex) {
+    BVHNode& node = nodes[nodeIndex];
+    const BVHNode& left = nodes[node.leftChild];
+    const BVHNode& right = nodes[node.rightChild];
+    node.bounds = Union(left.bounds, right.bounds);
+    node.height = static_cast<uint16_t>(1 + std::max(left.height, right.height));
+}
+
+/**
+ * @brief Swaps aunt (a child of nodeIndex) with nephew (a grandchild of
+ * nodeIndex under the other child). No allocation: leaf indices, and
+ * therefore handles, are preserved.
+ *
+ * Only the nephew's old parent changes bounds. nodeIndex covers the same
+ * leaves before and after, so only its height needs updating.
+ */
+void BVH::SwapAuntNephew(BVHIndex nodeIndex, BVHIndex aunt, BVHIndex nephew) {
+    BVHNode& node = nodes[nodeIndex];
+    const BVHIndex pivotIndex = nodes[nephew].parent;
+    BVHNode& pivot = nodes[pivotIndex];
+
+    if (node.leftChild == aunt) {
+        node.leftChild = nephew;
+    }
+    else {
+        node.rightChild = nephew;
+    }
+    nodes[nephew].parent = nodeIndex;
+
+    if (pivot.leftChild == nephew) {
+        pivot.leftChild = aunt;
+    }
+    else {
+        pivot.rightChild = aunt;
+    }
+    nodes[aunt].parent = pivotIndex;
+
+    Refit(pivotIndex);
+    node.height = static_cast<uint16_t>(
+        1 + std::max(nodes[node.leftChild].height, nodes[node.rightChild].height)
+    );
+}
+
+/**
+ * @brief Applies the single child<->grandchild swap that most reduces
+ * surface area, if any reduces it at all.
+ * Checks all pairs of child + opposite grandchild pairs, aka aunt/nephew pairs
+ */
+void BVH::Rotate(BVHIndex nodeIndex) {
+    if (IsLeaf(nodeIndex) || nodes[nodeIndex].height < 2) {
+        return;
+    }
+
+    const BVHIndex b = nodes[nodeIndex].leftChild;
+    const BVHIndex c = nodes[nodeIndex].rightChild;
+
+    float bestGain = 0.0f;
+    BVHIndex bestaunt = INVALID_BVH_INDEX;
+    BVHIndex bestNephew = INVALID_BVH_INDEX;
+
+    auto consider = [&](BVHIndex aunt, BVHIndex nephew, float gain) {
+        if (gain > bestGain) {
+            bestGain = gain;
+            bestaunt = aunt;
+            bestNephew = nephew;
+        }
+    };
+
+    if (!IsLeaf(c)) {
+        const BVHIndex f = nodes[c].leftChild;
+        const BVHIndex g = nodes[c].rightChild;
+        const float areaC = SA(nodes[c].bounds);
+        consider(b, f, areaC - SA(Union(nodes[b].bounds, nodes[g].bounds)));
+        consider(b, g, areaC - SA(Union(nodes[b].bounds, nodes[f].bounds)));
+    }
+    if (!IsLeaf(b)) {
+        const BVHIndex d = nodes[b].leftChild;
+        const BVHIndex e = nodes[b].rightChild;
+        const float areaB = SA(nodes[b].bounds);
+        consider(c, d, areaB - SA(Union(nodes[c].bounds, nodes[e].bounds)));
+        consider(c, e, areaB - SA(Union(nodes[c].bounds, nodes[d].bounds)));
+    }
+
+    if (bestaunt != INVALID_BVH_INDEX) {
+        SwapAuntNephew(nodeIndex, bestaunt, bestNephew);
+    }
+}
+
+/**
+ * @brief Walks from start to the root, refitting each ancestor and
+ * performing at most one rotation per node.
+ */
+void BVH::RefitAndOptimize(BVHIndex start) {
+    BVHIndex current = start;
+    while (current != INVALID_BVH_INDEX) {
+        Refit(current);
+        Rotate(current);
+        current = nodes[current].parent;
+    }
+}
+
+
+/// DIAGNOSTICS
+/// -----------------------------------------
+
+int BVH::Height() const {
+    return rootIndex == INVALID_BVH_INDEX ? -1 : nodes[rootIndex].height;
+}
+
+namespace {
+    bool BoundsEqual(const AABB& a, const AABB& b) {
+        return a.min == b.min && a.max == b.max;
+    }
+}
+
+/**
+ * @brief Determines if the curret BVH tree is valid
+ * 
+ * @return true 
+ * @return false 
+ */
+bool BVH::Validate() const {
+    if (rootIndex == INVALID_BVH_INDEX) {
+        if (nodeCount != 0 || !handles.empty()) {
+            Logger::Error("BVH::Validate", "Empty tree has live nodes or handles.");
+            return false;
+        }
+        return true;
+    }
+    if (nodes[rootIndex].parent != INVALID_BVH_INDEX) {
+        Logger::Error("BVH::Validate", "Root has a parent.");
+        return false;
+    }
+
+    uint32_t reachable = 0;
+    uint32_t leafCount = 0;
+    std::vector<BVHIndex> stack;
+    stack.push_back(rootIndex);
+
+    while (!stack.empty()) {
+        const BVHIndex index = stack.back();
+        stack.pop_back();
+
+        if (index >= MAX_NODES || nodes[index].isFree) {
+            Logger::Error("BVH::Validate", "Reachable node is free or out of range.");
+            return false;
+        }
+        ++reachable;
+        if (reachable > nodeCount) {
+            Logger::Error("BVH::Validate", "More reachable nodes than allocated (cycle?).");
+            return false;
+        }
+
+        const BVHNode& node = nodes[index];
+        const bool hasLeft = node.leftChild != INVALID_BVH_INDEX;
+        const bool hasRight = node.rightChild != INVALID_BVH_INDEX;
+
+        if (!hasLeft && !hasRight) {
+            ++leafCount;
+            if (node.height != 0) {
+                Logger::Error("BVH::Validate", "Leaf has non-zero height.");
+                return false;
+            }
+            auto it = handles.find(node.entityId);
+            if (node.entityId == INVALID_ECS_RID || it == handles.end() ||
+                it->second.index != index || it->second.generation != node.generation) {
+                Logger::Error("BVH::Validate", "Leaf does not match its handle.");
+                return false;
+            }
+            continue;
+        }
+        if (hasLeft != hasRight) {
+            Logger::Error("BVH::Validate", "Internal node has exactly one child.");
+            return false;
+        }
+
+        const BVHNode& left = nodes[node.leftChild];
+        const BVHNode& right = nodes[node.rightChild];
+        if (left.parent != index || right.parent != index) {
+            Logger::Error("BVH::Validate", "Child parent pointer mismatch.");
+            return false;
+        }
+        if (!BoundsEqual(node.bounds, Union(left.bounds, right.bounds))) {
+            Logger::Error("BVH::Validate", "Internal bounds are not the union of children.");
+            return false;
+        }
+        if (node.height != 1 + std::max(left.height, right.height)) {
+            Logger::Error("BVH::Validate", "Internal node height is incorrect.");
+            return false;
+        }
+
+        stack.push_back(node.leftChild);
+        stack.push_back(node.rightChild);
+    }
+
+    if (reachable != nodeCount) {
+        Logger::Error("BVH::Validate", "Reachable node count does not match nodeCount.");
+        return false;
+    }
+    if (leafCount != handles.size()) {
+        Logger::Error("BVH::Validate", "Leaf count does not match handle count.");
+        return false;
+    }
+    return true;
 }

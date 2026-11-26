@@ -2,6 +2,9 @@
 
 #include "engine/ecs/ecs_runtime_id.h"
 #include <glm/vec3.hpp>
+#include <cstdint>
+#include <unordered_map>
+#include <vector>
 
 // my father: https://box2d.org/files/ErinCatto_DynamicBVH_Full.pdf
 
@@ -27,6 +30,7 @@ struct BVHNode {
     BVHIndex rightChild = INVALID_BVH_INDEX;    // right child if active, free list next if free
 
     uint32_t generation = 0;
+    uint16_t height = 0;                        // leaf = 0, internal = 1 + max(child heights)
     bool isFree = true;
 };
 
@@ -37,6 +41,10 @@ public:
 
     void Insert(ECS_RID id, const AABB& bounds);
     void Remove(ECS_RID id);
+
+    // read-only diagnostics
+    bool Validate() const;  // checks structural invariants, logs the first violation found
+    int Height() const;     // height of the root, -1 if empty
 
 private:
     static constexpr uint32_t MAX_NODES = 8192;
@@ -53,5 +61,11 @@ private:
     BVHIndex AllocateNode(const AABB& bounds);
     void FreeNode(BVHIndex nodeIndex);
 
-    bool IsLeaf(BVHIndex nodeIndex);
+    bool IsLeaf(BVHIndex nodeIndex) const;
+
+    // tree maintenance
+    void Refit(BVHIndex nodeIndex);
+    void Rotate(BVHIndex nodeIndex);
+    void SwapAuntNephew(BVHIndex nodeIndex, BVHIndex uncle, BVHIndex nephew);
+    void RefitAndOptimize(BVHIndex start);
 };
