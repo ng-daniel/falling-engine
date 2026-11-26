@@ -57,14 +57,9 @@ void Application::Run() {
 
             EntityComponentView<MeshRenderer> meshRenderers = ecsManager.GetEntityComponentView<MeshRenderer>();
             for (auto [entityRuntimeId, meshRenderer] : meshRenderers) {
-                Entity * entity = ecsManager.GetEntity(entityRuntimeId);
-                if (!entity) {
-                    Logger::Warning("Application", "Entity not found for runtime ID: " + std::to_string(entityRuntimeId));
-                    continue;
-                }
                 renderer.SubmitMesh(
                     meshRenderer.meshId,
-                    ecsManager.ComputeWorldTransform(*entity).matrix
+                    ecsManager.ComputeWorldMatrix(entityRuntimeId)
                 );
             }
         }

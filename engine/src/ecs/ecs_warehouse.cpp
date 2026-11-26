@@ -78,7 +78,7 @@ void EcsWarehouse::DeleteEntity(Entity entity) {
  * @return true 
  * @return false 
  */
-bool EcsWarehouse::IsAlive(Entity entity) const {
+bool EcsWarehouse::IsAlive(const Entity& entity) const {
     auto found = uuidToEntityMap.find(entity.entityId);
     return found != uuidToEntityMap.end();
 }
@@ -135,7 +135,7 @@ void EcsWarehouse::RemoveAllComponents(Entity entity) {
  * @details Iterate over each component array, if entity has component there, add it to the components vector
  * component vector is readonly, getallcomponents should not be used for modifying stuff
  */
-void EcsWarehouse::GetAllComponents(Entity entity, std::vector<const Component*>& components) const {
+void EcsWarehouse::GetAllComponents(const Entity& entity, std::vector<const Component*>& components) const {
     int numComponentTypes = componentArrays.size();
     for (int i = 0; i < numComponentTypes; i++) {
         auto& array = componentArrays[i];
@@ -148,7 +148,7 @@ void EcsWarehouse::GetAllComponents(Entity entity, std::vector<const Component*>
     }
 }
 
-void EcsWarehouse::GetAllComponents(Entity entity, std::vector<Component*>& components) {
+void EcsWarehouse::GetAllComponents(const Entity& entity, std::vector<Component*>& components) {
     for (auto& array : componentArrays) {
         if (array) {
             if (Component* component = array->GetComponent(entity.entityRuntimeIdx)) {
