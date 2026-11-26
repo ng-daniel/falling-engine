@@ -53,3 +53,11 @@ add_executable(profiler_tests
 target_link_libraries(profiler_tests PRIVATE engine)
 
 add_test(NAME profiler_tests COMMAND profiler_tests)
+
+add_executable(bvh_tests
+    bvh_tests.cpp
+)
+
+target_link_libraries(bvh_tests PRIVATE engine)
+
+add_test(NAME bvh_tests COMMAND bvh_tests)
