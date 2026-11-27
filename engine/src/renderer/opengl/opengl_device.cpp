@@ -227,6 +227,8 @@ RenderStats OpenGLDevice::Render(const RenderData& renderData) {
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, textureId);
         }
+        // set base color
+        glUniform4fv(shaderProgram->baseColorFactorUniform, 1, glm::value_ptr(command.material.baseColorFactor));
 
         // set orientation/3d space matrix values
         glUniformMatrix4fv(shaderProgram->viewUniform, 1, GL_FALSE, glm::value_ptr(renderData.frame.view));
@@ -320,6 +322,7 @@ SPDEVICE_RID OpenGLDevice::CreateShaderProgram(
     shaderProgram->modelUniform = glGetUniformLocation(programId, "model");
     shaderProgram->viewUniform = glGetUniformLocation(programId, "view");
     shaderProgram->projectionUniform = glGetUniformLocation(programId, "projection");
+    shaderProgram->baseColorFactorUniform = glGetUniformLocation(programId, "baseColor");
     shaderPrograms.emplace(programId, std::move(shaderProgram));
     Logger::Info("OpenGLDevice", "Created shader program " + std::to_string(programId));
     return programId;
