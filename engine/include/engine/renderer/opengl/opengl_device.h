@@ -24,6 +24,7 @@ struct OpenGLShaderProgram : IGraphicsDeviceShader {
     int modelUniform = -1;
     int viewUniform = -1;
     int projectionUniform = -1;
+    int baseColorFactorUniform = -1;
 };
 
 class OpenGLDevice : public GraphicsDevice {

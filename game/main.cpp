@@ -1,6 +1,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "engine/assets/asset_data.h"
 #include "engine/ecs/components/transform.h"
 #include "include/generated/asset_ids.h"
 #include "engine/core/application.h"
@@ -50,6 +51,8 @@ int main() {
         22, 22, 21, 1.0f,
         GameAssets::RYUJIN7_M_MODEL.GetUUID()
     );
+    MaterialAsset * mat = assetManager.RequestAsset<MaterialAsset>(GameAssets::RYUJIN7_M_MATERIAL_MATERIAL);
+    mat->baseColorFactor = glm::vec4(0.0f,1.0f,0.0f,0.0f);
     
     const ShaderProgramData basicShaderProgram = MaterialShaderService::CompileMaterial(
         GameAssets::RYUJIN7_M_MATERIAL_MATERIAL.GetUUID(),
