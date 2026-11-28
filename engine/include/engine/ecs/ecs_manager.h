@@ -1,14 +1,16 @@
 #pragma once
 
 #include "engine/ecs/components/component.h"
+#include "engine/ecs/ecs_runtime_id.h"
 #include "engine/ecs/ecs_structures.h"
 #include "engine/ecs/ecs_warehouse.h"
 #include "engine/ecs/ecs_component_registry.h"
 #include <string>
 #include <utility>
 #include <vector>
+#include <glm/mat4x4.hpp>
 
-#include "engine/ecs/components/transform.h"
+
 class EcsManager {
 public:
 
@@ -40,20 +42,20 @@ public:
     /// pretty self explanatory these ones
     /// ----------------------------------------------
 
-	/**
-	 * @brief This is only used by scene serializer/builder
-	 * DNI for now idk what im gonna do with scene serialization
-	 * 
-	 * @param entity 
-	 * @param type 
-	 * @return Component* 
-	 */
-	Component * AddComponent(const Entity& entity, const std::string& type) {
-		if (type == "Transform") {
-			return AddComponent<Transform>(entity);
-		}
-		return nullptr;
-	}
+	// /**
+	//  * @brief This is only used by scene serializer/builder
+	//  * DNI for now idk what im gonna do with scene serialization
+	//  * 
+	//  * @param entity 
+	//  * @param type 
+	//  * @return Component* 
+	//  */
+	// Component * AddComponent(const Entity& entity, const std::string& type) {
+	// 	if (type == "Transform") {
+	// 		return AddComponent<Transform>(entity);
+	// 	}
+	// 	return nullptr;
+	// }
 
 	template <typename T>
 	T * AddComponent(const Entity& entity) {
@@ -80,6 +82,12 @@ public:
 		if (warehouse.GetComponent<T>(entity)) {
 			pendingRemovals.push_back({entity.entityId, entity.entityRuntimeIdx, &RemoveComponentNow<T>});
 		}
+	}
+
+	template <typename T>
+	T * GetComponent(ECS_RID rid) {
+		Entity * e = warehouse.FindEntityByRuntimeId(rid);
+		return warehouse.GetComponent<T>(&e);
 	}
 
 	template <typename T>

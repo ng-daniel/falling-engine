@@ -103,10 +103,10 @@ const Entity * EcsManager::GetEntity(UUID entityId) const {
 }
 
 void EcsManager::RegisterComponents() {
-	componentRegistry.RegisterSerialization<Transform>(
-		TransformSerializer::Serialize,
-		TransformSerializer::Deserialize
-	);
+	// componentRegistry.RegisterSerialization<Transform>(
+	// 	TransformSerializer::Serialize,
+	// 	TransformSerializer::Deserialize
+	// );
 }
 
 /**
@@ -228,7 +228,7 @@ glm::mat4 EcsManager::ComputeWorldMatrix(ECS_RID entityRuntimeIdx) {
 	if (!transform) {
 		throw std::runtime_error("Local transform not found for entity");
 	}
-	glm::mat4 worldMatrix = transform->matrix;
+	glm::mat4 worldMatrix = transform->GetMatrix();
 	while (transform->parentEntityId != 0) {
 		// FindEntity succeeding means the parent is alive, so skip the second liveness check
 		const Entity * parentEntity = warehouse.FindEntity(transform->parentEntityId);
@@ -239,7 +239,7 @@ glm::mat4 EcsManager::ComputeWorldMatrix(ECS_RID entityRuntimeIdx) {
 		if (!transform) {
 			throw std::runtime_error("Parent transform not found for entity");
 		}
-		worldMatrix = Transform::ComposeTransforms(transform->matrix, worldMatrix);
+		worldMatrix = Transform::ComposeTransforms(transform->GetMatrix(), worldMatrix);
 	}
 	return worldMatrix;
 }
