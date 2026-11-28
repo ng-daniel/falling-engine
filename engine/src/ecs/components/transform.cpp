@@ -1,28 +1,29 @@
+#include "engine/ecs/ecs_runtime_id.h"
 #include "engine/ecs/components/transform.h"
 #include "engine/serialization/jsonarchive.h"
 #include "engine/serialization/matrix_serializer.h"
 #include "engine/serialization/uuid_serializer.h"
 
-void TransformSerializer::Serialize(JsonArchive& archive, const Transform& transform) {
-    MatrixSerializer::Serialize(archive, transform.matrix);
-    UUIDSerializer::Serialize(archive, transform.parentEntityId, "parentEntityId");
-    UUIDSerializer::Serialize(archive, transform.firstChildEntityId, "firstChildEntityId");
-    UUIDSerializer::Serialize(archive, transform.nextSiblingEntityId, "nextSiblingEntityId");
-    UUIDSerializer::Serialize(archive, transform.prevSiblingEntityId, "prevSiblingEntityId");
-}
+// TODO: figure out what the heck Im gonna do for scene serialization
+// void TransformSerializer::Serialize(JsonArchive& archive, const Transform& transform) {
+//     MatrixSerializer::Serialize(archive, transform.GetMatrix());
+//     UUIDSerializer::Serialize(archive, transform.parentEntityId, "parentEntityId");
+//     UUIDSerializer::Serialize(archive, transform.firstChildEntityId, "firstChildEntityId");
+//     UUIDSerializer::Serialize(archive, transform.nextSiblingEntityId, "nextSiblingEntityId");
+//     UUIDSerializer::Serialize(archive, transform.prevSiblingEntityId, "prevSiblingEntityId");
+// }
 
-void TransformSerializer::Deserialize(JsonArchive& archive, Transform& transform) {
-    MatrixSerializer::Deserialize(archive, transform.matrix);
-    UUIDSerializer::Deserialize(archive, transform.parentEntityId, "parentEntityId");
-    UUIDSerializer::Deserialize(archive, transform.firstChildEntityId, "firstChildEntityId");
-    UUIDSerializer::Deserialize(archive, transform.nextSiblingEntityId, "nextSiblingEntityId");
-    UUIDSerializer::Deserialize(archive, transform.prevSiblingEntityId, "prevSiblingEntityId");
-}
+// void TransformSerializer::Deserialize(JsonArchive& archive, Transform& transform) {
+//     MatrixSerializer::Deserialize(archive, transform.GetMatrix());
+//     UUIDSerializer::Deserialize(archive, transform.parentEntityId, "parentEntityId");
+//     UUIDSerializer::Deserialize(archive, transform.firstChildEntityId, "firstChildEntityId");
+//     UUIDSerializer::Deserialize(archive, transform.nextSiblingEntityId, "nextSiblingEntityId");
+//     UUIDSerializer::Deserialize(archive, transform.prevSiblingEntityId, "prevSiblingEntityId");
+// }
 
 void Transform::SetPosition(Transform& transform, glm::vec3 newVal) {
-    transform.matrix[3][0] = newVal.x;
-    transform.matrix[3][1] = newVal.y;
-    transform.matrix[3][2] = newVal.z;
+    transform.localPosition = newVal;
+    transform.dirty = true;
 }
 
 void Transform::ChangePosition(Transform& transform, glm::vec3 diff) {
@@ -30,8 +31,8 @@ void Transform::ChangePosition(Transform& transform, glm::vec3 diff) {
 }
 
 void Transform::SetRotation(Transform& transform, glm::quat newVal) {
-    const TransformDecomposition decomposition = transform.GetDecomposition();
-    transform.matrix = FromTRS(decomposition.translation, newVal, decomposition.scale);
+    transform.localRotation = newVal;
+    transform.dirty = true;
 }
 
 void Transform::ChangeRotation(Transform& transform, glm::quat diff) {
@@ -39,22 +40,8 @@ void Transform::ChangeRotation(Transform& transform, glm::quat diff) {
 }
 
 void Transform::SetScale(Transform& transform, glm::vec3 newVal) {
-    const TransformDecomposition decomposition = transform.GetDecomposition();
-    const glm::vec3 currentScale = decomposition.scale;
-    const float requested[3] = {newVal.x, newVal.y, newVal.z};
-    const float current[3] = {currentScale.x, currentScale.y, currentScale.z};
-
-    for (std::size_t column = 0; column < 3; ++column) {
-        if (current[column] == 0.0f) {
-            transform.matrix = FromTRS(decomposition.translation, decomposition.rotation, newVal);
-            return;
-        }
-
-        const float ratio = requested[column] / current[column];
-        for (std::size_t row = 0; row < 3; ++row) {
-            transform.matrix[column][row] *= ratio;
-        }
-    }
+    transform.localScale = newVal;
+    transform.dirty = true;
 }
 
 void Transform::ChangeScale(Transform& transform, glm::vec3 diff) {
@@ -62,15 +49,15 @@ void Transform::ChangeScale(Transform& transform, glm::vec3 diff) {
 }
 
 glm::vec3 Transform::GetPosition() const {
-    return GetDecomposition().translation;
+    return localPosition;
 }
 
 glm::quat Transform::GetRotation() const {
-    return GetDecomposition().rotation;
+    return localRotation;
 }
 
 glm::vec3 Transform::GetScale() const {
-    return GetDecomposition().scale;
+    return localScale;
 }
 
 TransformDecomposition Transform::GetDecomposition() const {

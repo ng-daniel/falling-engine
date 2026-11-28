@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/ecs/ecs_manager.h"
+#include "engine/ecs/components/transform.h"
 #include "engine/physics/physics_structures.h"
 #include "engine/physics/physics_state.h"
 
