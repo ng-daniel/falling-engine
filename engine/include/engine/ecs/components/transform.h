@@ -48,8 +48,6 @@ public:
 
     static glm::mat4 FromTRS(const glm::vec3& position, const glm::quat& rotation, const glm::vec3& scale);
     static glm::mat4 ComposeTransforms(const glm::mat4 &parentTransform, const glm::mat4 &childTransform);
-
-    glm::mat4 ComputeWorldMatrix(ECS_RID entityRuntimeIdx);
 };
 
 class TransformSerializer : public ComponentSerializer {

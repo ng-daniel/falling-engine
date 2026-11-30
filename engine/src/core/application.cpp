@@ -1,6 +1,7 @@
 #include "engine/core/application.h"
 #include "engine/core/window_manager.h"
 #include "engine/debug/logger.h"
+#include "engine/ecs/components/transform.h"
 #include "engine/ecs/tfops.h"
 #include "engine/renderer/components/mesh_renderer.h"
 #include "engine/input/input_manager.h"
@@ -52,12 +53,15 @@ void Application::Run() {
             scriptSystem.UpdateAllScripts();
         }
 
-        TFOps::UpdateWorldMatrices(ecsManager);
-
         // {
         //     ProfileScope scope(profiler, "Physics Update");
         //     physicsManager.Update(Time::GetDeltaTime());
         // }
+
+        {
+            ProfileScope scope(profiler, "World Transform Sync");
+            TFOps::UpdateWorldMatrices(ecsManager);
+        }
 
         renderer.BeginFrame(inputManager);
         {
@@ -65,9 +69,10 @@ void Application::Run() {
 
             EntityComponentView<MeshRenderer> meshRenderers = ecsManager.GetEntityComponentView<MeshRenderer>();
             for (auto [entityRuntimeId, meshRenderer] : meshRenderers) {
+                Transform * tf = ecsManager.GetComponent<Transform>(entityRuntimeId); 
                 renderer.SubmitMesh(
                     meshRenderer.meshId,
-                    ecsManager.ComputeWorldMatrix(entityRuntimeId)
+                    tf->GetCachedWorldMatrix()
                 );
             }
         }
