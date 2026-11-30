@@ -31,6 +31,11 @@ struct ScriptContext {
         return ecs.GetComponent<T>(entity);
     }
 
+    template <typename T>
+    T* GetComponent(ECS_RID entity) {
+        return ecs.GetComponent<T>(entity);
+    }
+
     /**
      * @brief Resolves an entity UUID and gets its current component.
      * @return The component, or nullptr if the entity or component is missing.

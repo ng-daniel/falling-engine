@@ -48,14 +48,14 @@ int main() {
     const Entity * newEntity = ecsManager.CreateEntity();
     Initializer::Initialize(
         *scriptManager.AddScript<Initializer>(*newEntity),
-        21, 21, 21, 1.0f,
-        GameAssets::RYUJIN7_M_MODEL.GetUUID()
+        14, 14, 13, 3.0f,
+        GameAssets::HAMMERHEAD_SHARK_MODEL.GetUUID()
     );
-    MaterialAsset * mat = assetManager.RequestAsset<MaterialAsset>(GameAssets::RYUJIN7_M_MATERIAL_MATERIAL);
+    MaterialAsset * mat = assetManager.RequestAsset<MaterialAsset>(GameAssets::HAMMERHEAD_SHARK_MATERIAL_MATERIAL);
     mat->baseColorFactor = glm::vec4(0.0f,0.0f,1.0f,0.0f);
     
     const ShaderProgramData basicShaderProgram = MaterialShaderService::CompileMaterial(
-        GameAssets::RYUJIN7_M_MATERIAL_MATERIAL.GetUUID(),
+        GameAssets::HAMMERHEAD_SHARK_MATERIAL_MATERIAL.GetUUID(),
         GameAssets::BASICVERT_SHADER.GetUUID(),
         GameAssets::BASICFRAG_SHADER.GetUUID(),
         assetManager
