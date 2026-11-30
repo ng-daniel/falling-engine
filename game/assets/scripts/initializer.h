@@ -58,7 +58,7 @@ struct Initializer : ScriptData {
             );
 
             Rigidbody * rb = context.ecs.AddComponent<Rigidbody>(*modelRootEntity);
-            // rb->hasGravity = false;
+            rb->hasGravity = false;
             SphereCollider * sphereCollider = context.ecs.AddComponent<SphereCollider>(*modelRootEntity);
 
             // apply an impulse in a random upwards direction

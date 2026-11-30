@@ -48,11 +48,11 @@ int main() {
     const Entity * newEntity = ecsManager.CreateEntity();
     Initializer::Initialize(
         *scriptManager.AddScript<Initializer>(*newEntity),
-        22, 22, 21, 1.0f,
+        21, 21, 21, 1.0f,
         GameAssets::RYUJIN7_M_MODEL.GetUUID()
     );
     MaterialAsset * mat = assetManager.RequestAsset<MaterialAsset>(GameAssets::RYUJIN7_M_MATERIAL_MATERIAL);
-    mat->baseColorFactor = glm::vec4(0.0f,1.0f,0.0f,0.0f);
+    mat->baseColorFactor = glm::vec4(0.0f,0.0f,1.0f,0.0f);
     
     const ShaderProgramData basicShaderProgram = MaterialShaderService::CompileMaterial(
         GameAssets::RYUJIN7_M_MATERIAL_MATERIAL.GetUUID(),
