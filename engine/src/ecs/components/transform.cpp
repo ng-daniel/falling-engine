@@ -33,9 +33,9 @@ glm::vec3 Transform::GetScale() const {
     return localScale;
 }
 
-TransformDecomposition Transform::GetDecomposition() const {
-    return TransformUtils::Decompose(matrix);
-}
+// TransformDecomposition Transform::GetDecomposition() const {
+//     // return TransformUtils::Decompose(matrix);
+// }
 
 glm::mat4 Transform::FromTRS(
     const glm::vec3& position,

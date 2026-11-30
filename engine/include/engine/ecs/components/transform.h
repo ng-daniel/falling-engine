@@ -22,7 +22,7 @@ private:
     glm::quat worldRotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
     glm::vec3 worldScale = glm::vec3(1.0f);
 
-    glm::mat4 matrix = glm::mat4(1.0f);
+    // glm::mat4 matrix = glm::mat4(1.0f);
     glm::mat4 worldmatrix = glm::mat4(1.0f);
     bool dirty = true; // has matrix been changed and worldmatrix not updated?
 public:
@@ -49,7 +49,7 @@ public:
     glm::vec3 GetPosition() const;
     glm::quat GetRotation() const;
     glm::vec3 GetScale() const;
-    TransformDecomposition GetDecomposition() const;
+    // TransformDecomposition GetDecomposition() const;
 
     static glm::mat4 FromTRS(const glm::vec3& position, const glm::quat& rotation, const glm::vec3& scale);
     static glm::mat4 ComposeTransforms(const glm::mat4 &parentTransform, const glm::mat4 &childTransform);
