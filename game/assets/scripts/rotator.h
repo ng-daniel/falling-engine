@@ -3,6 +3,7 @@
 #include "engine/scripting/components/script_data.h"
 #include "engine/scripting/script_manager.h"
 #include "engine/ecs/components/transform.h"
+#include "engine/ecs/tfops.h"
 #include <glm/vec3.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include "engine/utils/time.h"
@@ -25,7 +26,7 @@ struct Rotator : ScriptData {
         glm::quat deltaRotation = glm::angleAxis(glm::radians(amount), axis);
         glm::quat newRotation = deltaRotation * currentRotation;
         
-        Transform::SetLocalRotation(
+        TFOps::SetLocalRotation(
             transform,
             newRotation
         );
@@ -51,7 +52,7 @@ struct Rotator : ScriptData {
         if (entity.entityRuntimeIdx == 101) {
             // Logger::Info("rotator", "Hover offset: " + std::to_string(hoverOffset));
         }
-        Transform::SetLocalPosition(
+        TFOps::SetLocalPosition(
             *transform,
             glm::vec3(
                 rotator.initialPosition.x,

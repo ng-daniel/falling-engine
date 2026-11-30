@@ -2,6 +2,7 @@
 
 #include "engine/renderer/components/mesh_renderer.h"
 #include "engine/ecs/components/transform.h"
+#include "engine/ecs/tfops.h"
 
 #include "engine/debug/logger.h"
 
@@ -21,11 +22,11 @@ namespace {
 
         // apply transform data
         Transform* transform = ecsManager.GetComponent<Transform>(*entity);
-        Transform::SetLocalPosition(*transform, modelNode.relativePosition);
+        TFOps::SetLocalPosition(*transform, modelNode.relativePosition);
         // Logger::Info("EcsExtras", entity->name + " Relative Rotation: " + std::to_string(modelNode.relativeRotation.x) + ", " + std::to_string(modelNode.relativeRotation.y) + ", " + std::to_string(modelNode.relativeRotation.z) + ", " + std::to_string(modelNode.relativeRotation.w));
-        Transform::SetLocalRotation(*transform, modelNode.relativeRotation);
+        TFOps::SetLocalRotation(*transform, modelNode.relativeRotation);
         // Logger::Info("EcsExtras", entity->name + " Rotation After: " + std::to_string(transform->GetRotation().x) + ", " + std::to_string(transform->GetRotation().y) + ", " + std::to_string(transform->GetRotation().z) + ", " + std::to_string(transform->GetRotation().w));
-        Transform::SetLocalScale(*transform, modelNode.relativeScale);
+        TFOps::SetLocalScale(*transform, modelNode.relativeScale);
 
         // add mesh renderer if the node has a mesh
         if (modelNode.hasMesh) {

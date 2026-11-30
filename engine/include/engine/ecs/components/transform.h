@@ -38,23 +38,8 @@ public:
     UUID nextSiblingEntityId = 0;
     UUID prevSiblingEntityId = 0;
 
-    static void SetWorldPosition(Transform& transform, glm::vec3 newVal);
-    static void ChangeWorldPosition(Transform& transform, glm::vec3 diff);
-
-    static void SetWorldRotation(Transform& transform, glm::quat newVal);
-    static void ChangeWorldRotation(Transform& transform, glm::quat diff);
-
-    static void SetWorldScale(Transform& transform, glm::vec3 newVal);
-    static void ChangeWorldScale(Transform& transform, glm::vec3 diff);
-
-    static void SetLocalPosition(Transform& transform, glm::vec3 newVal);
-    static void ChangeLocalPosition(Transform& transform, glm::vec3 diff);
-
-    static void SetLocalRotation(Transform& transform, glm::quat newVal);
-    static void ChangeLocalRotation(Transform& transform, glm::quat diff);
-
-    static void SetLocalScale(Transform& transform, glm::vec3 newVal);
-    static void ChangeLocalScale(Transform& transform, glm::vec3 diff);
+    // the static set/change functions live in TFOps
+    friend class TFOps;
 
     glm::vec3 GetPosition() const;
     glm::quat GetRotation() const;

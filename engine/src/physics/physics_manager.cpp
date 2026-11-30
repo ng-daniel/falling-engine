@@ -1,5 +1,6 @@
 #include "engine/physics/physics_manager.h"
 #include "engine/physics/components/rigidbody.h"
+#include "engine/ecs/tfops.h"
 
 PhysicsManager::PhysicsManager(EcsManager& ecsManager)
     : ecsManager(ecsManager) {
@@ -28,7 +29,7 @@ void PhysicsManager::Tick() {
         
         // compute and apply position change based on velocity and time step
         glm::vec3 dp = rb.velocity * PHYS_DT;
-        Transform::ChangeLocalPosition(
+        TFOps::ChangeLocalPosition(
             *ecsManager.GetComponent<Transform>(
                 *ecsManager.GetEntity(entityId)
             ),

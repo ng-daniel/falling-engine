@@ -21,33 +21,6 @@
 //     UUIDSerializer::Deserialize(archive, transform.prevSiblingEntityId, "prevSiblingEntityId");
 // }
 
-void Transform::SetLocalPosition(Transform& transform, glm::vec3 newVal) {
-    transform.localPosition = newVal;
-    transform.dirty = true;
-}
-
-void Transform::ChangeLocalPosition(Transform& transform, glm::vec3 diff) {
-    SetLocalPosition(transform, transform.GetPosition() + diff);
-}
-
-void Transform::SetLocalRotation(Transform& transform, glm::quat newVal) {
-    transform.localRotation = newVal;
-    transform.dirty = true;
-}
-
-void Transform::ChangeLocalRotation(Transform& transform, glm::quat diff) {
-    SetLocalRotation(transform, transform.GetRotation() * diff);
-}
-
-void Transform::SetLocalScale(Transform& transform, glm::vec3 newVal) {
-    transform.localScale = newVal;
-    transform.dirty = true;
-}
-
-void Transform::ChangeLocalScale(Transform& transform, glm::vec3 diff) {
-    SetLocalScale(transform, transform.GetScale() + diff);
-}
-
 glm::vec3 Transform::GetPosition() const {
     return localPosition;
 }

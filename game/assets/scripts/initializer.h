@@ -3,6 +3,7 @@
 #include "engine/scripting/components/script_data.h"
 #include "engine/scripting/script_manager.h"
 #include "engine/tools/ecs_extras.h"
+#include "engine/ecs/tfops.h"
 #include "engine/utils/random.h"
 
 #include "engine/physics/components/rigidbody.h"
@@ -47,7 +48,7 @@ struct Initializer : ScriptData {
             int x = initializer.numToSpawn % initializer.xSize;
             int y = (initializer.numToSpawn / initializer.xSize) % initializer.ySize;
             int z = initializer.numToSpawn / (initializer.xSize * initializer.ySize) - 15;
-            Transform::ChangeLocalPosition(
+            TFOps::ChangeLocalPosition(
                 *modelRootTransform,
                 glm::vec3(
                     static_cast<float>((x - initializer.halfXSize) * initializer.distance),
