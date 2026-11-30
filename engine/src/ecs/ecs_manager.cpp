@@ -68,6 +68,7 @@ void EcsManager::DestroyEntityNow(Entity entity) {
 			Entity* child = warehouse.FindEntity(transform->firstChildEntityId);
 			if (!child) {
 				transform->firstChildEntityId = INVALID_UUID;
+				transform->firstChildRid = INVALID_ECS_RID;
 				break;
 			}
 			DetachEntity(*child);
@@ -136,6 +137,7 @@ void EcsManager::DetachEntity(Entity& entity) {
 		transform->prevSiblingEntityId == entity.entityId;
 	if (parentTransform && parentTransform->firstChildEntityId == entity.entityId) {
 		parentTransform->firstChildEntityId = isOnlyChild ? INVALID_UUID : transform->nextSiblingEntityId;
+		parentTransform->firstChildRid = isOnlyChild ? INVALID_ECS_RID : transform->nextSiblingRid;
 	}
 
 	if (!isOnlyChild) {
@@ -144,11 +146,13 @@ void EcsManager::DetachEntity(Entity& entity) {
 		}
 		if (prevSiblingTransform) {
 			prevSiblingTransform->nextSiblingEntityId = transform->nextSiblingEntityId;
+			prevSiblingTransform->nextSiblingRid = transform->nextSiblingRid;
 		}
 	}
 
 	transform->parentEntityId = INVALID_UUID;
 	transform->nextSiblingEntityId = INVALID_UUID;
+	transform->nextSiblingRid = INVALID_ECS_RID;
 	transform->prevSiblingEntityId = INVALID_UUID;
 	transform->SetDirty();
 }
@@ -182,7 +186,9 @@ void EcsManager::Parent(Entity& parent, Entity& child) {
 
 	if (parentTransform->firstChildEntityId == INVALID_UUID) {
 		parentTransform->firstChildEntityId = child.entityId;
+		parentTransform->firstChildRid = child.entityRuntimeIdx;
 		childTransform->nextSiblingEntityId = child.entityId;
+		childTransform->nextSiblingRid = child.entityRuntimeIdx;
 		childTransform->prevSiblingEntityId = child.entityId;
 	} else {
 
@@ -195,7 +201,9 @@ void EcsManager::Parent(Entity& parent, Entity& child) {
 			: nullptr;
 		if (!siblingHeadTransform) {
 			parentTransform->firstChildEntityId = child.entityId;
+			parentTransform->firstChildRid = child.entityRuntimeIdx;
 			childTransform->nextSiblingEntityId = child.entityId;
+			childTransform->nextSiblingRid = child.entityRuntimeIdx;
 			childTransform->prevSiblingEntityId = child.entityId;
 			return;
 		}
@@ -206,14 +214,18 @@ void EcsManager::Parent(Entity& parent, Entity& child) {
 			: nullptr;
 		if (!siblingTailTransform) {
 			parentTransform->firstChildEntityId = child.entityId;
+			parentTransform->firstChildRid = child.entityRuntimeIdx;
 			childTransform->nextSiblingEntityId = child.entityId;
+			childTransform->nextSiblingRid = child.entityRuntimeIdx;
 			childTransform->prevSiblingEntityId = child.entityId;
 			return;
 		}
 		siblingTailTransform->nextSiblingEntityId = child.entityId;
+		siblingTailTransform->nextSiblingRid = child.entityRuntimeIdx;
 		childTransform->prevSiblingEntityId = siblingTailId;
 		siblingHeadTransform->prevSiblingEntityId = child.entityId;
 		childTransform->nextSiblingEntityId = siblingHeadId;
+		childTransform->nextSiblingRid = siblingHead->entityRuntimeIdx;
 	}
 }
 

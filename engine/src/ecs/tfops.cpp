@@ -65,10 +65,13 @@ void TFOps::UpdateWorldMatrices(EcsManager &ecs) {
         //     tf->worldmatrix = tf->GetMatrix() * parent->worldmatrix;
         // }
         
-        UUID firstChild = tf->firstChildEntityId;
-        UUID curChild = firstChild;
-        Transform * child = ecs.GetComponent<Transform>(firstChild);
-        
+        // follow runtime-id links: each lookup is a paged-array index, not a hash
+        const ECS_RID firstChild = tf->firstChildRid;
+        ECS_RID curChild = firstChild;
+        Transform * child = firstChild != INVALID_ECS_RID
+            ? ecs.GetComponent<Transform>(firstChild)
+            : nullptr;
+
         while (child != nullptr) {
             bool dirty = cur.second || child->dirty;
             stack.push_back({child,dirty});
@@ -81,8 +84,8 @@ void TFOps::UpdateWorldMatrices(EcsManager &ecs) {
                 child->dirty = false;
             }
 
-            curChild = child->nextSiblingEntityId;
-            if (curChild == firstChild) {
+            curChild = child->nextSiblingRid;
+            if (curChild == firstChild || curChild == INVALID_ECS_RID) {
                 break;
             }
 
