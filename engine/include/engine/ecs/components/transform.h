@@ -1,6 +1,5 @@
 #pragma once
 
-#include "engine/ecs/ecs_manager.h"
 #include "engine/ecs/ecs_runtime_id.h"
 #include "engine/utils/uuid.h"
 #include <glm/ext/vector_float3.hpp>
@@ -28,15 +27,16 @@ private:
     bool dirty = true; // has matrix been changed and worldmatrix not updated?
 public:
     const glm::mat4 GetMatrix() const { return FromTRS(localPosition, localRotation, localScale); }
-    const glm::mat4 GetWorldMatrix() const { return FromTRS(worldPosition, worldRotation, worldScale); }
+    const glm::mat4 GetCachedWorldMatrix() const { return worldmatrix; }
+    void SetDirty() { dirty = true; }
 
     std::string GetType() const override { return "Transform"; }
     
     // hierarchy references
-    UUID parentEntityId = 0;
-    UUID firstChildEntityId = 0;
-    UUID nextSiblingEntityId = 0;
-    UUID prevSiblingEntityId = 0;
+    UUID parentEntityId = INVALID_UUID;
+    UUID firstChildEntityId = INVALID_UUID;
+    UUID nextSiblingEntityId = INVALID_UUID;
+    UUID prevSiblingEntityId = INVALID_UUID;
 
     // the static set/change functions live in TFOps
     friend class TFOps;
