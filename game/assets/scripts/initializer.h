@@ -62,21 +62,22 @@ struct Initializer : ScriptData {
             SphereCollider * sphereCollider = context.ecs.AddComponent<SphereCollider>(*modelRootEntity);
 
             // apply an impulse in a random upwards direction
-            glm::vec3 impulse = glm::vec3(
-                Random::RandFloat(-1.0f, 1.0f),
-                Random::RandFloat(0.5f, 1.0f),
-                Random::RandFloat(-1.0f, 1.0f)
-            );
-            Rigidbody::AddImpulse(*rb, impulse * 10.0f);
-
-            // if (!rb->hasGravity) {
-            //     Rotator * rotator = context.scripts.AddScript<Rotator>(*modelRootEntity);
-            //     Rotator::SetSpeed(*rotator, Random::RandFloat(10.0f, 20.0f));
-            //     Rotator::SetHoverOscillationSpeed(*rotator, 1.0f);
-            //     Rotator::SetHoverOscillationAmplitude(*rotator, 0.5f);
-            //     Rotator::SetRotationAxis(*rotator, glm::vec3(0.0f, 1.0f, 0.0f));
-            //     Rotator::SetInitialTimer(*rotator, float(x + z + y) / 2.0f);
-            // }
+            if (rb->hasGravity) {
+                glm::vec3 impulse = glm::vec3(
+                    Random::RandFloat(-1.0f, 1.0f),
+                    Random::RandFloat(0.5f, 1.0f),
+                    Random::RandFloat(-1.0f, 1.0f)
+                );
+                Rigidbody::AddImpulse(*rb, impulse * 10.0f);
+            }
+            else {
+                Rotator * rotator = context.scripts.AddScript<Rotator>(*modelRootEntity);
+                Rotator::SetSpeed(*rotator, Random::RandFloat(10.0f, 20.0f));
+                Rotator::SetHoverOscillationSpeed(*rotator, 1.0f);
+                Rotator::SetHoverOscillationAmplitude(*rotator, 0.5f);
+                Rotator::SetRotationAxis(*rotator, glm::vec3(0.0f, 1.0f, 0.0f));
+                Rotator::SetInitialTimer(*rotator, float(x + z + y) / 2.0f);
+            }
             
             initializer.numToSpawn++;
         }

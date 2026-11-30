@@ -53,10 +53,10 @@ void Application::Run() {
             scriptSystem.UpdateAllScripts();
         }
 
-        // {
-        //     ProfileScope scope(profiler, "Physics Update");
-        //     physicsManager.Update(Time::GetDeltaTime());
-        // }
+        {
+            ProfileScope scope(profiler, "Physics Update");
+            physicsManager.Update(Time::GetDeltaTime());
+        }
 
         {
             ProfileScope scope(profiler, "World Transform Sync");

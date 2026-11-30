@@ -38,6 +38,11 @@ public:
     UUID nextSiblingEntityId = INVALID_UUID;
     UUID prevSiblingEntityId = INVALID_UUID;
 
+    // runtime-only copies of hierarchy links for traversal without hash lookups
+    // maintained by ecsmanager hierarchy ops
+    ECS_RID firstChildRid = INVALID_ECS_RID;
+    ECS_RID nextSiblingRid = INVALID_ECS_RID;
+
     // the static set/change functions live in TFOps
     friend class TFOps;
 
