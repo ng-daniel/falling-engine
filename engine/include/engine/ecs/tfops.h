@@ -5,6 +5,8 @@
 
 class TFOps {
 public:
+    static void UpdateWorldMatrices(EcsManager& ecs);
+
     static void SetWorldPosition(Transform& transform, glm::vec3 newVal);
     static void ChangeWorldPosition(Transform& transform, glm::vec3 diff);
 

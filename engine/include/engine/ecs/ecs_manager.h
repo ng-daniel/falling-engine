@@ -85,9 +85,21 @@ public:
 	}
 
 	template <typename T>
+	T * GetComponent(UUID id) {
+		Entity * e = warehouse.FindEntity(id);
+		if (e == nullptr) {
+			return nullptr;
+		}
+		return warehouse.GetComponent<T>(*e);
+	}
+
+	template <typename T>
 	T * GetComponent(ECS_RID rid) {
 		Entity * e = warehouse.FindEntityByRuntimeId(rid);
-		return warehouse.GetComponent<T>(&e);
+		if (e == nullptr) {
+			return nullptr;
+		}
+		return warehouse.GetComponent<T>(*e);
 	}
 
 	template <typename T>

@@ -1,6 +1,7 @@
 #include "engine/core/application.h"
 #include "engine/core/window_manager.h"
 #include "engine/debug/logger.h"
+#include "engine/ecs/tfops.h"
 #include "engine/renderer/components/mesh_renderer.h"
 #include "engine/input/input_manager.h"
 #include "engine/utils/time.h"
@@ -51,6 +52,13 @@ void Application::Run() {
             scriptSystem.UpdateAllScripts();
         }
 
+        TFOps::UpdateWorldMatrices(ecsManager);
+
+        // {
+        //     ProfileScope scope(profiler, "Physics Update");
+        //     physicsManager.Update(Time::GetDeltaTime());
+        // }
+
         renderer.BeginFrame(inputManager);
         {
             ProfileScope scope(profiler, "Mesh Submission");            
@@ -71,11 +79,6 @@ void Application::Run() {
         renderer.EndFrame();
 
         ecsManager.FlushRemovals();
-
-        // {
-        //     ProfileScope scope(profiler, "Physics Update");
-        //     physicsManager.Update(Time::GetDeltaTime());
-        // }
 
         window.EndFrame();
 

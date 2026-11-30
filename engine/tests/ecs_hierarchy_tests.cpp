@@ -4,6 +4,7 @@
 #include <cassert>
 
 #include "engine/debug/logger.h"
+#include "engine/utils/uuid.h"
 
 namespace {
 Transform& TransformOf(EcsManager& manager, Entity entity) {
@@ -24,10 +25,10 @@ void TestSingleChildAndUnparent() {
     assert(TransformOf(manager, child).prevSiblingEntityId == child.entityId);
 
     manager.UnParent(child);
-    assert(TransformOf(manager, parent).firstChildEntityId == 0);
-    assert(TransformOf(manager, child).parentEntityId == 0);
-    assert(TransformOf(manager, child).nextSiblingEntityId == 0);
-    assert(TransformOf(manager, child).prevSiblingEntityId == 0);
+    assert(TransformOf(manager, parent).firstChildEntityId == INVALID_UUID);
+    assert(TransformOf(manager, child).parentEntityId == INVALID_UUID);
+    assert(TransformOf(manager, child).nextSiblingEntityId == INVALID_UUID);
+    assert(TransformOf(manager, child).prevSiblingEntityId == INVALID_UUID);
 }
 
 void TestSiblingInsertionAndReparenting() {
@@ -67,7 +68,7 @@ void TestInvalidRelationshipsAreIgnored() {
     manager.Parent(child, parent);
     manager.Parent(parent, parent);
 
-    assert(TransformOf(manager, parent).parentEntityId == 0);
+    assert(TransformOf(manager, parent).parentEntityId == INVALID_UUID);
     assert(TransformOf(manager, parent).firstChildEntityId == child.entityId);
     assert(TransformOf(manager, child).parentEntityId == parent.entityId);
 }
