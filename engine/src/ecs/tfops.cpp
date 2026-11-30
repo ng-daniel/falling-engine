@@ -32,27 +32,31 @@ void TFOps::ChangeLocalScale(Transform& transform, glm::vec3 diff) {
 }
 
 void TFOps::UpdateWorldMatrices(EcsManager &ecs) {
-    std::vector<std::pair<UUID, bool>> stack;
+    std::vector<std::pair<Transform*, bool>> stack;
     
-    for (auto [rid, root] : ecs.GetEntityComponentView<Transform>()) {
-        if (root.parentEntityId != INVALID_UUID) {
-            continue;
-        }
+    // for (auto [rid, root] : ecs.GetEntityComponentView<Transform>()) {
+    //     if (root.parentEntityId != INVALID_UUID) {
+    //         continue;
+    //     }
 
-        bool changed = root.dirty;
-        if (changed) {
-            root.worldmatrix = root.GetMatrix();
-            root.dirty = false;
-        }
+    //     bool changed = root.dirty;
+    //     if (changed) {
+    //         root.worldmatrix = root.GetMatrix();
+    //         root.dirty = false;
+    //     }
         
-        stack.push_back({ecs.GetEntity(rid)->entityId, changed});
-    }
+    //     stack.push_back({ecs.GetEntity(rid)->entityId, changed});
+    // }
+
+    UUID rootUUID = ecs.GetScene();
+    Transform * rootT = ecs.GetComponent<Transform>(rootUUID);
+    stack.push_back({rootT,false});
     
     while (stack.size() > 0) {
         auto cur = stack.back();
         stack.pop_back();
         
-        Transform * tf = ecs.GetComponent<Transform>(cur.first);
+        Transform * tf = cur.first;
         if (!tf) {
             continue;
         }
@@ -67,7 +71,7 @@ void TFOps::UpdateWorldMatrices(EcsManager &ecs) {
         
         while (child != nullptr) {
             bool dirty = cur.second || child->dirty;
-            stack.push_back({curChild,dirty});
+            stack.push_back({child,dirty});
             
             if (dirty) {
                 child->worldmatrix = Transform::ComposeTransforms(
@@ -77,11 +81,11 @@ void TFOps::UpdateWorldMatrices(EcsManager &ecs) {
                 child->dirty = false;
             }
 
+            curChild = child->nextSiblingEntityId;
             if (curChild == firstChild) {
                 break;
             }
 
-            curChild = child->nextSiblingEntityId;
             child = ecs.GetComponent<Transform>(curChild);
         }
     }

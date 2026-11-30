@@ -49,9 +49,6 @@ struct Rotator : ScriptData {
         float hoverOffset = std::sin(
             rotator.timer * rotator.hoverOscillationSpeed
         ) * rotator.hoverOscillationAmplitude;
-        if (entity.entityRuntimeIdx == 101) {
-            // Logger::Info("rotator", "Hover offset: " + std::to_string(hoverOffset));
-        }
         TFOps::SetLocalPosition(
             *transform,
             glm::vec3(
