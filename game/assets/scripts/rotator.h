@@ -38,13 +38,13 @@ struct Rotator : ScriptData {
         rotator.hoverOscillationSpeed = 1.0f; // Default hover oscillation speed
         rotator.hoverOscillationAmplitude = 1.0f; // Default hover oscillation amplitude
         rotator.timer = 0.0f; // Initialize timer
-        rotator.initialPosition = context.GetComponent<Transform>(entity)->GetPosition();
+        rotator.initialPosition = context.GetComponent<Transform>(entity.entityRuntimeIdx)->GetPosition();
         rotator.rotationAxis = glm::vec3(0.0f, 1.0f, 0.0f); // Default rotation axis
     }
 
     static void OnUpdate(ScriptContext& context, Entity entity, ScriptData& scriptData) {
         Rotator& rotator = static_cast<Rotator&>(scriptData);
-        Transform * transform = context.GetComponent<Transform>(entity);
+        Transform * transform = context.GetComponent<Transform>(entity.entityRuntimeIdx);
         Rotator::RotateAmount(*transform, rotator.speed * Time::GetDeltaTime(), rotator.rotationAxis);
         float hoverOffset = std::sin(
             rotator.timer * rotator.hoverOscillationSpeed
