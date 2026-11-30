@@ -20,6 +20,7 @@ add_library(engine
     src/ecs/ecs_scene_service.cpp
     src/ecs/ecs_warehouse.cpp
     src/ecs/ecs_manager.cpp
+    src/ecs/tfops.cpp
 
     src/input/input_manager.cpp
 
