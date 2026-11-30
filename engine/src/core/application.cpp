@@ -72,10 +72,10 @@ void Application::Run() {
 
         ecsManager.FlushRemovals();
 
-        {
-            ProfileScope scope(profiler, "Physics Update");
-            physicsManager.Update(Time::GetDeltaTime());
-        }
+        // {
+        //     ProfileScope scope(profiler, "Physics Update");
+        //     physicsManager.Update(Time::GetDeltaTime());
+        // }
 
         window.EndFrame();
 

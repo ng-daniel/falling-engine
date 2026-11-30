@@ -28,7 +28,7 @@ void PhysicsManager::Tick() {
         
         // compute and apply position change based on velocity and time step
         glm::vec3 dp = rb.velocity * PHYS_DT;
-        Transform::ChangePosition(
+        Transform::ChangeLocalPosition(
             *ecsManager.GetComponent<Transform>(
                 *ecsManager.GetEntity(entityId)
             ),

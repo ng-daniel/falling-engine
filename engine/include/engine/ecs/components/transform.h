@@ -47,14 +47,14 @@ public:
     static void SetWorldScale(Transform& transform, glm::vec3 newVal);
     static void ChangeWorldScale(Transform& transform, glm::vec3 diff);
 
-    static void SetPosition(Transform& transform, glm::vec3 newVal);
-    static void ChangePosition(Transform& transform, glm::vec3 diff);
+    static void SetLocalPosition(Transform& transform, glm::vec3 newVal);
+    static void ChangeLocalPosition(Transform& transform, glm::vec3 diff);
 
-    static void SetRotation(Transform& transform, glm::quat newVal);
-    static void ChangeRotation(Transform& transform, glm::quat diff);
+    static void SetLocalRotation(Transform& transform, glm::quat newVal);
+    static void ChangeLocalRotation(Transform& transform, glm::quat diff);
 
-    static void SetScale(Transform& transform, glm::vec3 newVal);
-    static void ChangeScale(Transform& transform, glm::vec3 diff);
+    static void SetLocalScale(Transform& transform, glm::vec3 newVal);
+    static void ChangeLocalScale(Transform& transform, glm::vec3 diff);
 
     glm::vec3 GetPosition() const;
     glm::quat GetRotation() const;

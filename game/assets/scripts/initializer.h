@@ -47,7 +47,7 @@ struct Initializer : ScriptData {
             int x = initializer.numToSpawn % initializer.xSize;
             int y = (initializer.numToSpawn / initializer.xSize) % initializer.ySize;
             int z = initializer.numToSpawn / (initializer.xSize * initializer.ySize) - 15;
-            Transform::ChangePosition(
+            Transform::ChangeLocalPosition(
                 *modelRootTransform,
                 glm::vec3(
                     static_cast<float>((x - initializer.halfXSize) * initializer.distance),

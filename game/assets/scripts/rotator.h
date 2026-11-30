@@ -25,7 +25,7 @@ struct Rotator : ScriptData {
         glm::quat deltaRotation = glm::angleAxis(glm::radians(amount), axis);
         glm::quat newRotation = deltaRotation * currentRotation;
         
-        Transform::SetRotation(
+        Transform::SetLocalRotation(
             transform,
             newRotation
         );
@@ -51,7 +51,7 @@ struct Rotator : ScriptData {
         if (entity.entityRuntimeIdx == 101) {
             // Logger::Info("rotator", "Hover offset: " + std::to_string(hoverOffset));
         }
-        Transform::SetPosition(
+        Transform::SetLocalPosition(
             *transform,
             glm::vec3(
                 rotator.initialPosition.x,

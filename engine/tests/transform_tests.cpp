@@ -42,19 +42,19 @@ namespace {
 
     void TestPositionSetters() {
         Transform transform;
-        Transform::SetPosition(transform, glm::vec3(1.0f, 2.0f, 3.0f));
+        Transform::SetLocalPosition(transform, glm::vec3(1.0f, 2.0f, 3.0f));
         AssertVector(transform.GetPosition(), glm::vec3(1.0f, 2.0f, 3.0f));
 
-        Transform::ChangePosition(transform, glm::vec3(2.0f, -1.0f, 4.0f));
+        Transform::ChangeLocalPosition(transform, glm::vec3(2.0f, -1.0f, 4.0f));
         AssertVector(transform.GetPosition(), glm::vec3(3.0f, 1.0f, 7.0f));
     }
 
     void TestScaleSetters() {
         Transform transform;
-        Transform::SetScale(transform, glm::vec3(2.0f, 3.0f, 4.0f));
+        Transform::SetLocalScale(transform, glm::vec3(2.0f, 3.0f, 4.0f));
         AssertVector(transform.GetScale(), glm::vec3(2.0f, 3.0f, 4.0f));
 
-        Transform::ChangeScale(transform, glm::vec3(1.0f));
+        Transform::ChangeLocalScale(transform, glm::vec3(1.0f));
         AssertVector(transform.GetScale(), glm::vec3(3.0f, 4.0f, 5.0f));
     }
 
@@ -63,20 +63,20 @@ namespace {
         const glm::quat quarterZ = glm::angleAxis(glm::half_pi<float>(), glm::vec3(0.0f, 0.0f, 1.0f));
         const glm::quat quarterX = glm::angleAxis(glm::half_pi<float>(), glm::vec3(1.0f, 0.0f, 0.0f));
 
-        Transform::SetRotation(transform, quarterZ);
+        Transform::SetLocalRotation(transform, quarterZ);
         AssertSameRotation(transform.GetRotation(), quarterZ);
 
         // ChangeRotation applies the diff after the current rotation (current * diff).
-        Transform::ChangeRotation(transform, quarterX);
+        Transform::ChangeLocalRotation(transform, quarterX);
         AssertSameRotation(transform.GetRotation(), quarterZ * quarterX);
     }
 
     void TestSettersDoNotDisturbOtherChannels() {
         Transform transform;
         const glm::quat rotation = glm::angleAxis(glm::half_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
-        Transform::SetPosition(transform, glm::vec3(5.0f, 6.0f, 7.0f));
-        Transform::SetRotation(transform, rotation);
-        Transform::SetScale(transform, glm::vec3(2.0f, 3.0f, 4.0f));
+        Transform::SetLocalPosition(transform, glm::vec3(5.0f, 6.0f, 7.0f));
+        Transform::SetLocalRotation(transform, rotation);
+        Transform::SetLocalScale(transform, glm::vec3(2.0f, 3.0f, 4.0f));
 
         AssertVector(transform.GetPosition(), glm::vec3(5.0f, 6.0f, 7.0f));
         AssertSameRotation(transform.GetRotation(), rotation);
@@ -88,9 +88,9 @@ namespace {
         const glm::vec3 position(1.0f, -2.0f, 3.0f);
         const glm::quat rotation = glm::angleAxis(0.7f, glm::normalize(glm::vec3(1.0f, 1.0f, 0.0f)));
         const glm::vec3 scale(2.0f, 0.5f, 3.0f);
-        Transform::SetPosition(transform, position);
-        Transform::SetRotation(transform, rotation);
-        Transform::SetScale(transform, scale);
+        Transform::SetLocalPosition(transform, position);
+        Transform::SetLocalRotation(transform, rotation);
+        Transform::SetLocalScale(transform, scale);
 
         AssertMatrix(transform.GetMatrix(), Transform::FromTRS(position, rotation, scale));
     }
@@ -98,11 +98,11 @@ namespace {
     void TestCompositionAppliesParentRotationAndScale() {
         Transform parent;
         Transform child;
-        Transform::SetPosition(parent, glm::vec3(10.0f, 0.0f, 0.0f));
-        Transform::SetRotation(parent, glm::angleAxis(
+        Transform::SetLocalPosition(parent, glm::vec3(10.0f, 0.0f, 0.0f));
+        Transform::SetLocalRotation(parent, glm::angleAxis(
             glm::half_pi<float>(), glm::vec3(0.0f, 0.0f, 1.0f)));
-        Transform::SetScale(parent, glm::vec3(2.0f));
-        Transform::SetPosition(child, glm::vec3(1.0f, 0.0f, 0.0f));
+        Transform::SetLocalScale(parent, glm::vec3(2.0f));
+        Transform::SetLocalPosition(child, glm::vec3(1.0f, 0.0f, 0.0f));
 
         const glm::mat4 world = Transform::ComposeTransforms(parent.GetMatrix(), child.GetMatrix());
         AssertVector(TransformUtils::Decompose(world).translation, glm::vec3(10.0f, 2.0f, 0.0f));

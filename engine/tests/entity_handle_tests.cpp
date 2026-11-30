@@ -1,4 +1,5 @@
 #include "engine/ecs/entity_handle.h"
+#include "engine/ecs/components/transform.h"
 
 #include <cassert>
 

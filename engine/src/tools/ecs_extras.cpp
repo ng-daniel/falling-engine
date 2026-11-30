@@ -21,11 +21,11 @@ namespace {
 
         // apply transform data
         Transform* transform = ecsManager.GetComponent<Transform>(*entity);
-        Transform::SetPosition(*transform, modelNode.relativePosition);
+        Transform::SetLocalPosition(*transform, modelNode.relativePosition);
         // Logger::Info("EcsExtras", entity->name + " Relative Rotation: " + std::to_string(modelNode.relativeRotation.x) + ", " + std::to_string(modelNode.relativeRotation.y) + ", " + std::to_string(modelNode.relativeRotation.z) + ", " + std::to_string(modelNode.relativeRotation.w));
-        Transform::SetRotation(*transform, modelNode.relativeRotation);
+        Transform::SetLocalRotation(*transform, modelNode.relativeRotation);
         // Logger::Info("EcsExtras", entity->name + " Rotation After: " + std::to_string(transform->GetRotation().x) + ", " + std::to_string(transform->GetRotation().y) + ", " + std::to_string(transform->GetRotation().z) + ", " + std::to_string(transform->GetRotation().w));
-        Transform::SetScale(*transform, modelNode.relativeScale);
+        Transform::SetLocalScale(*transform, modelNode.relativeScale);
 
         // add mesh renderer if the node has a mesh
         if (modelNode.hasMesh) {

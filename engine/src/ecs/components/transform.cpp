@@ -21,31 +21,31 @@
 //     UUIDSerializer::Deserialize(archive, transform.prevSiblingEntityId, "prevSiblingEntityId");
 // }
 
-void Transform::SetPosition(Transform& transform, glm::vec3 newVal) {
+void Transform::SetLocalPosition(Transform& transform, glm::vec3 newVal) {
     transform.localPosition = newVal;
     transform.dirty = true;
 }
 
-void Transform::ChangePosition(Transform& transform, glm::vec3 diff) {
-    SetPosition(transform, transform.GetPosition() + diff);
+void Transform::ChangeLocalPosition(Transform& transform, glm::vec3 diff) {
+    SetLocalPosition(transform, transform.GetPosition() + diff);
 }
 
-void Transform::SetRotation(Transform& transform, glm::quat newVal) {
+void Transform::SetLocalRotation(Transform& transform, glm::quat newVal) {
     transform.localRotation = newVal;
     transform.dirty = true;
 }
 
-void Transform::ChangeRotation(Transform& transform, glm::quat diff) {
-    SetRotation(transform, transform.GetRotation() * diff);
+void Transform::ChangeLocalRotation(Transform& transform, glm::quat diff) {
+    SetLocalRotation(transform, transform.GetRotation() * diff);
 }
 
-void Transform::SetScale(Transform& transform, glm::vec3 newVal) {
+void Transform::SetLocalScale(Transform& transform, glm::vec3 newVal) {
     transform.localScale = newVal;
     transform.dirty = true;
 }
 
-void Transform::ChangeScale(Transform& transform, glm::vec3 diff) {
-    SetScale(transform, transform.GetScale() + diff);
+void Transform::ChangeLocalScale(Transform& transform, glm::vec3 diff) {
+    SetLocalScale(transform, transform.GetScale() + diff);
 }
 
 glm::vec3 Transform::GetPosition() const {
