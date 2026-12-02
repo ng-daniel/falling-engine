@@ -39,6 +39,8 @@ Machine Specs
 - CPU: Intel Core i7-13620H
 - Display: 1920x1200 165hz (tests ran with maximized window)
 
+(Note that these tests are NOT up to date with the new profiler + physics system, though I expect performance to improve since I removed a bunch of hashmap lookups and implemented a single world transform update pass rather than computing it individually for every mesh to render)
+
 ## How to Run the Demo
 
 These instructions target Debian/Ubuntu Linux. I haven't tried it on a Windows machine yet (sorry!).
