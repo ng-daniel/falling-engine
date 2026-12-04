@@ -2,6 +2,7 @@
 
 #include "engine/ecs/ecs_runtime_id.h"
 #include "engine/utils/uuid.h"
+#include <glm/ext/matrix_float4x4.hpp>
 #include <glm/ext/vector_float3.hpp>
 #include <glm/vec3.hpp>
 #include <glm/mat4x4.hpp>
@@ -28,6 +29,14 @@ private:
 public:
     const glm::mat4 GetMatrix() const { return FromTRS(localPosition, localRotation, localScale); }
     const glm::mat4 GetCachedWorldMatrix() const { return worldmatrix; }
+    void UpdateWorldMatrix(const glm::mat4& newWorldMatrix) {
+        worldmatrix = newWorldMatrix;
+        TransformDecomposition decomposition = TransformUtils::Decompose(newWorldMatrix);
+        worldPosition = decomposition.translation;
+        worldRotation = decomposition.rotation;
+        worldScale = decomposition.scale;
+        dirty = false;
+    }
     void SetDirty() { dirty = true; }
 
     std::string GetType() const override { return "Transform"; }
@@ -46,10 +55,13 @@ public:
     // the static set/change functions live in TFOps
     friend class TFOps;
 
-    glm::vec3 GetPosition() const;
-    glm::quat GetRotation() const;
-    glm::vec3 GetScale() const;
-    // TransformDecomposition GetDecomposition() const;
+    glm::vec3 GetLocalPosition() const;
+    glm::quat GetLocalRotation() const;
+    glm::vec3 GetLocalScale() const;
+
+    glm::vec3 GetWorldPosition() const;
+    glm::quat GetWorldRotation() const;
+    glm::vec3 GetWorldScale() const;
 
     static glm::mat4 FromTRS(const glm::vec3& position, const glm::quat& rotation, const glm::vec3& scale);
     static glm::mat4 ComposeTransforms(const glm::mat4 &parentTransform, const glm::mat4 &childTransform);

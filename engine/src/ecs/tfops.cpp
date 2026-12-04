@@ -10,7 +10,7 @@ void TFOps::SetLocalPosition(Transform& transform, glm::vec3 newVal) {
 }
 
 void TFOps::ChangeLocalPosition(Transform& transform, glm::vec3 diff) {
-    SetLocalPosition(transform, transform.GetPosition() + diff);
+    SetLocalPosition(transform, transform.GetLocalPosition() + diff);
 }
 
 void TFOps::SetLocalRotation(Transform& transform, glm::quat newVal) {
@@ -19,7 +19,7 @@ void TFOps::SetLocalRotation(Transform& transform, glm::quat newVal) {
 }
 
 void TFOps::ChangeLocalRotation(Transform& transform, glm::quat diff) {
-    SetLocalRotation(transform, transform.GetRotation() * diff);
+    SetLocalRotation(transform, transform.GetLocalRotation() * diff);
 }
 
 void TFOps::SetLocalScale(Transform& transform, glm::vec3 newVal) {
@@ -28,7 +28,7 @@ void TFOps::SetLocalScale(Transform& transform, glm::vec3 newVal) {
 }
 
 void TFOps::ChangeLocalScale(Transform& transform, glm::vec3 diff) {
-    SetLocalScale(transform, transform.GetScale() + diff);
+    SetLocalScale(transform, transform.GetLocalScale() + diff);
 }
 
 void TFOps::UpdateWorldMatrices(EcsManager &ecs) {
@@ -77,11 +77,12 @@ void TFOps::UpdateWorldMatrices(EcsManager &ecs) {
             stack.push_back({child,dirty});
             
             if (dirty) {
-                child->worldmatrix = Transform::ComposeTransforms(
-                    tf->worldmatrix,
-                    child->GetMatrix()
+                child->UpdateWorldMatrix(
+                    Transform::ComposeTransforms(
+                        tf->worldmatrix,
+                        child->GetMatrix()
+                    )
                 );
-                child->dirty = false;
             }
 
             curChild = child->nextSiblingRid;

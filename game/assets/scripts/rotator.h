@@ -22,7 +22,7 @@ struct Rotator : ScriptData {
 
     static void RotateAmount(Transform& transform, float amount, const glm::vec3& axis) {
         // use quaternion math to rotate the transform by the given amount around the specified axis
-        glm::quat currentRotation = transform.GetRotation();
+        glm::quat currentRotation = transform.GetLocalRotation();
         glm::quat deltaRotation = glm::angleAxis(glm::radians(amount), axis);
         glm::quat newRotation = deltaRotation * currentRotation;
         
@@ -38,7 +38,7 @@ struct Rotator : ScriptData {
         rotator.hoverOscillationSpeed = 1.0f; // Default hover oscillation speed
         rotator.hoverOscillationAmplitude = 1.0f; // Default hover oscillation amplitude
         rotator.timer = 0.0f; // Initialize timer
-        rotator.initialPosition = context.GetComponent<Transform>(entity.entityRuntimeIdx)->GetPosition();
+        rotator.initialPosition = context.GetComponent<Transform>(entity.entityRuntimeIdx)->GetLocalPosition();
         rotator.rotationAxis = glm::vec3(0.0f, 1.0f, 0.0f); // Default rotation axis
     }
 

@@ -21,16 +21,28 @@
 //     UUIDSerializer::Deserialize(archive, transform.prevSiblingEntityId, "prevSiblingEntityId");
 // }
 
-glm::vec3 Transform::GetPosition() const {
+glm::vec3 Transform::GetLocalPosition() const {
     return localPosition;
 }
 
-glm::quat Transform::GetRotation() const {
+glm::quat Transform::GetLocalRotation() const {
     return localRotation;
 }
 
-glm::vec3 Transform::GetScale() const {
+glm::vec3 Transform::GetLocalScale() const {
     return localScale;
+}
+
+glm::vec3 Transform::GetWorldPosition() const {
+    return worldPosition;
+}
+
+glm::quat Transform::GetWorldRotation() const {
+    return worldRotation;
+}
+
+glm::vec3 Transform::GetWorldScale() const {
+    return worldScale;
 }
 
 // TransformDecomposition Transform::GetDecomposition() const {

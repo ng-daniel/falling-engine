@@ -39,8 +39,15 @@ public:
     BVH();
     ~BVH() {}
 
+    static AABB ComputeFatAABB(AABB aabb) { 
+        aabb.min -= glm::vec3(FAT_AABB_THICKNESS);
+        aabb.max += glm::vec3(FAT_AABB_THICKNESS);
+        return aabb;
+    }
+
     void Insert(ECS_RID id, const AABB& bounds);
     void Remove(ECS_RID id);
+    // void Query(const AABB& bounds);
 
     // read-only diagnostics
     bool Validate() const;  // checks structural invariants, logs the first violation found
@@ -48,6 +55,7 @@ public:
 
 private:
     static constexpr uint32_t MAX_NODES = 8192;
+    static constexpr int FAT_AABB_THICKNESS = 2; // extra padding for fat AABB
 
     // unchanging, implicit data structure
     std::vector<BVHNode> nodes = std::vector<BVHNode>(MAX_NODES);

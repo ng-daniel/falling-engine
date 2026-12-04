@@ -44,46 +44,50 @@ void Application::Run() {
         profiler.BeginFrame();
 
         {
-            ProfileScope scope(profiler, "Input Update");
-            inputManager.Update();
-        }
+            ProfileScope scope(profiler, "CPU TIME");
         
-        {
-            ProfileScope scope(profiler, "Script Update");
-            scriptSystem.UpdateAllScripts();
-        }
-
-        {
-            ProfileScope scope(profiler, "Physics Update");
-            physicsManager.Update(Time::GetDeltaTime());
-        }
-
-        {
-            ProfileScope scope(profiler, "World Transform Sync");
-            TFOps::UpdateWorldMatrices(ecsManager);
-        }
-
-        renderer.BeginFrame(inputManager);
-        {
-            ProfileScope scope(profiler, "Mesh Submission");            
-
-            EntityComponentView<MeshRenderer> meshRenderers = ecsManager.GetEntityComponentView<MeshRenderer>();
-            for (auto [entityRuntimeId, meshRenderer] : meshRenderers) {
-                Transform * tf = ecsManager.GetComponent<Transform>(entityRuntimeId); 
-                renderer.SubmitMesh(
-                    meshRenderer.meshId,
-                    tf->GetCachedWorldMatrix()
-                );
+            {
+                ProfileScope scope(profiler, "Input Update");
+                inputManager.Update();
             }
-        }
-        
-        {
-            ProfileScope scope(profiler, "Render");
-            profiler.AddRenderStats(renderer.Render());
-        }
-        renderer.EndFrame();
 
-        ecsManager.FlushRemovals();
+            {
+                ProfileScope scope(profiler, "Physics Update");
+                physicsManager.Update(Time::GetDeltaTime());
+            }
+                    
+            {
+                ProfileScope scope(profiler, "Script Update");
+                scriptSystem.UpdateAllScripts();
+            }
+
+            {
+                ProfileScope scope(profiler, "World Transform Sync");
+                TFOps::UpdateWorldMatrices(ecsManager);
+            }
+
+            renderer.BeginFrame(inputManager);
+            {
+                ProfileScope scope(profiler, "Mesh Submission");            
+
+                EntityComponentView<MeshRenderer> meshRenderers = ecsManager.GetEntityComponentView<MeshRenderer>();
+                for (auto [entityRuntimeId, meshRenderer] : meshRenderers) {
+                    Transform * tf = ecsManager.GetComponent<Transform>(entityRuntimeId); 
+                    renderer.SubmitMesh(
+                        meshRenderer.meshId,
+                        tf->GetCachedWorldMatrix()
+                    );
+                }
+            }
+            
+            {
+                ProfileScope scope(profiler, "Render (CPU side)");
+                profiler.AddRenderStats(renderer.Render());
+            }
+
+            renderer.EndFrame();
+            ecsManager.FlushRemovals();
+        }
 
         window.EndFrame();
 
