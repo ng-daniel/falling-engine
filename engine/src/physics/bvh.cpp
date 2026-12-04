@@ -9,7 +9,7 @@
 #include <vector>
 
 BVH::BVH() {
-    InitializeFreeList();
+    LinkFreeRange(0, static_cast<BVHIndex>(nodes.size()));
 }
 
 bool BVH::IsLeaf(BVHIndex nodeIndex) const {
@@ -19,15 +19,26 @@ bool BVH::IsLeaf(BVHIndex nodeIndex) const {
 }
 
 /**
- * @brief Hooks up parent child pointers in the implicit free list
+ * @brief Hooks up parent child pointers in the implicit free list for nodes
+ * [begin, end) and makes begin the head. Only valid when the free list is empty
+ * (construction or growth).
  */
-void BVH::InitializeFreeList() {
-    for (uint32_t i = 0; i < MAX_NODES; ++i) {
-        nodes[i].parent = i>0 ? i-1 : INVALID_BVH_INDEX;
+void BVH::LinkFreeRange(BVHIndex begin, BVHIndex end) {
+    for (BVHIndex i = begin; i < end; ++i) {
+        nodes[i].parent = i > begin ? i - 1 : INVALID_BVH_INDEX;
         nodes[i].leftChild = INVALID_BVH_INDEX;
-        nodes[i].rightChild = i<MAX_NODES-1 ? i+1 : INVALID_BVH_INDEX;
+        nodes[i].rightChild = i + 1 < end ? i + 1 : INVALID_BVH_INDEX;
     }
-    freeListHead = 0;
+    freeListHead = begin;
+}
+
+/**
+ * @brief Doubles the node pool. Called when the free list is exhausted.
+ */
+void BVH::Grow() {
+    const BVHIndex oldSize = static_cast<BVHIndex>(nodes.size());
+    nodes.resize(static_cast<size_t>(oldSize) * 2);
+    LinkFreeRange(oldSize, static_cast<BVHIndex>(nodes.size()));
 }
 
 /**
@@ -39,7 +50,7 @@ void BVH::InitializeFreeList() {
  */
 BVHIndex BVH::AllocateNode(const AABB& bounds) {
     if (freeListHead == INVALID_BVH_INDEX) {
-        return INVALID_BVH_INDEX; // no free nodes available
+        Grow();
     }
     BVHIndex nodeIndex = freeListHead;
     BVHNode& node = nodes[nodeIndex];
@@ -295,6 +306,7 @@ void BVH::Insert(ECS_RID id, const AABB& request) {
         return;
     }
 
+    // take node references only after both allocations, since AllocateNode may grow the pool
     BVHNode& newParentNode = nodes[newParentIndex];
     BVHNode& siblingNode = nodes[bestIndex];
     BVHNode& requestNode = nodes[requestIndex];
@@ -361,7 +373,7 @@ void BVH::Remove(ECS_RID id) {
     handles.erase(it);
 
     const BVHIndex leafIndex = handle.index;
-    if (leafIndex >= MAX_NODES ||
+    if (leafIndex >= nodes.size() ||
         nodes[leafIndex].isFree ||
         nodes[leafIndex].generation != handle.generation ||
         !IsLeaf(leafIndex)) {
@@ -552,7 +564,7 @@ bool BVH::Validate() const {
         const BVHIndex index = stack.back();
         stack.pop_back();
 
-        if (index >= MAX_NODES || nodes[index].isFree) {
+        if (index >= nodes.size() || nodes[index].isFree) {
             Logger::Error("BVH::Validate", "Reachable node is free or out of range.");
             return false;
         }

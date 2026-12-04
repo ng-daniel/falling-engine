@@ -40,8 +40,8 @@ public:
     ~BVH() {}
 
     static AABB ComputeFatAABB(AABB aabb) { 
-        aabb.min -= glm::vec3(FAT_AABB_THICKNESS);
-        aabb.max += glm::vec3(FAT_AABB_THICKNESS);
+        aabb.min -= glm::vec3(FAT_AABB_MARGIN);
+        aabb.max += glm::vec3(FAT_AABB_MARGIN);
         return aabb;
     }
 
@@ -54,18 +54,20 @@ public:
     int Height() const;     // height of the root, -1 if empty
 
 private:
-    static constexpr uint32_t MAX_NODES = 8192;
-    static constexpr int FAT_AABB_THICKNESS = 2; // extra padding for fat AABB
+    static constexpr uint32_t INITIAL_CAPACITY = 8192;
+    static constexpr float FAT_AABB_MARGIN = 0.1f; // extra padding for fat AABB
 
-    // unchanging, implicit data structure
-    std::vector<BVHNode> nodes = std::vector<BVHNode>(MAX_NODES);
+    // node pool with an implicit free list, doubles when exhausted.
+    // growth invalidates BVHNode references, so never hold one across AllocateNode
+    std::vector<BVHNode> nodes = std::vector<BVHNode>(INITIAL_CAPACITY);
     std::unordered_map<ECS_RID, BVHNodeHandle> handles;
     
     BVHIndex rootIndex = INVALID_BVH_INDEX;
     uint32_t nodeCount = 0;
     BVHIndex freeListHead = 0; // head of the free list for unused nodes
                                // on startup, all nodes are free
-    void InitializeFreeList();
+    void LinkFreeRange(BVHIndex begin, BVHIndex end); // links [begin, end) as the free list
+    void Grow();
     BVHIndex AllocateNode(const AABB& bounds);
     void FreeNode(BVHIndex nodeIndex);
 

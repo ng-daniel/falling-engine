@@ -61,3 +61,11 @@ add_executable(bvh_tests
 target_link_libraries(bvh_tests PRIVATE engine)
 
 add_test(NAME bvh_tests COMMAND bvh_tests)
+
+add_executable(physics_tests
+    physics_tests.cpp
+)
+
+target_link_libraries(physics_tests PRIVATE engine)
+
+add_test(NAME physics_tests COMMAND physics_tests)
