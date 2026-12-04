@@ -58,6 +58,32 @@ public:
 	// }
 
 	template <typename T>
+	T * AddComponent(UUID uuid) {
+		Entity * entity = warehouse.FindEntity(uuid);
+		if (!entity) {
+			return nullptr;
+		}
+		T* component = warehouse.AddComponent<T>(*entity);
+		if (component) {
+			componentRegistry.OnCreate(*entity, *component);
+		}
+		return component;
+	}
+
+	template <typename T>
+	T * AddComponent(ECS_RID rid) {
+		Entity * entity = warehouse.FindEntityByRuntimeId(rid);
+		if (!entity) {
+			return nullptr;
+		}
+		T* component = warehouse.AddComponent<T>(*entity);
+		if (component) {
+			componentRegistry.OnCreate(*entity, *component);
+		}
+		return component;
+	}
+
+	template <typename T>
 	T * AddComponent(const Entity& entity) {
 		T* component = warehouse.AddComponent<T>(entity);
 		if (component) {
@@ -75,8 +101,23 @@ public:
 		}
 		return component;
 	}
+
+	template <typename T>
+	void RemoveComponent(UUID uuid) {
+		Entity * entity = warehouse.FindEntity(uuid);
+		if (entity && warehouse.GetComponent<T>(*entity)) {
+			pendingRemovals.push_back({entity->entityId, entity->entityRuntimeIdx, &RemoveComponentNow<T>});
+		}
+	}
 	
-	/** @brief Queues a component for removal at the next FlushRemovals call. */
+	template <typename T>
+	void RemoveComponent(ECS_RID rid) {
+		Entity * entity = warehouse.FindEntityByRuntimeId(rid);
+		if (entity && warehouse.GetComponent<T>(*entity)) {
+			pendingRemovals.push_back({entity->entityId, entity->entityRuntimeIdx, &RemoveComponentNow<T>});
+		}
+	}
+
 	template <typename T>
 	void RemoveComponent(const Entity& entity) {
 		if (warehouse.GetComponent<T>(entity)) {

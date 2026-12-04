@@ -35,28 +35,28 @@ namespace {
 
     void TestIdentityDefaults() {
         Transform transform;
-        AssertVector(transform.GetPosition(), glm::vec3(0.0f));
-        AssertVector(transform.GetScale(), glm::vec3(1.0f));
-        AssertSameRotation(transform.GetRotation(), glm::quat(1.0f, 0.0f, 0.0f, 0.0f));
+        AssertVector(transform.GetLocalPosition(), glm::vec3(0.0f));
+        AssertVector(transform.GetLocalScale(), glm::vec3(1.0f));
+        AssertSameRotation(transform.GetLocalRotation(), glm::quat(1.0f, 0.0f, 0.0f, 0.0f));
         AssertMatrix(transform.GetMatrix(), glm::mat4(1.0f));
     }
 
     void TestPositionSetters() {
         Transform transform;
         TFOps::SetLocalPosition(transform, glm::vec3(1.0f, 2.0f, 3.0f));
-        AssertVector(transform.GetPosition(), glm::vec3(1.0f, 2.0f, 3.0f));
+        AssertVector(transform.GetLocalPosition(), glm::vec3(1.0f, 2.0f, 3.0f));
 
         TFOps::ChangeLocalPosition(transform, glm::vec3(2.0f, -1.0f, 4.0f));
-        AssertVector(transform.GetPosition(), glm::vec3(3.0f, 1.0f, 7.0f));
+        AssertVector(transform.GetLocalPosition(), glm::vec3(3.0f, 1.0f, 7.0f));
     }
 
     void TestScaleSetters() {
         Transform transform;
         TFOps::SetLocalScale(transform, glm::vec3(2.0f, 3.0f, 4.0f));
-        AssertVector(transform.GetScale(), glm::vec3(2.0f, 3.0f, 4.0f));
+        AssertVector(transform.GetLocalScale(), glm::vec3(2.0f, 3.0f, 4.0f));
 
         TFOps::ChangeLocalScale(transform, glm::vec3(1.0f));
-        AssertVector(transform.GetScale(), glm::vec3(3.0f, 4.0f, 5.0f));
+        AssertVector(transform.GetLocalScale(), glm::vec3(3.0f, 4.0f, 5.0f));
     }
 
     void TestRotationSetters() {
@@ -65,11 +65,11 @@ namespace {
         const glm::quat quarterX = glm::angleAxis(glm::half_pi<float>(), glm::vec3(1.0f, 0.0f, 0.0f));
 
         TFOps::SetLocalRotation(transform, quarterZ);
-        AssertSameRotation(transform.GetRotation(), quarterZ);
+        AssertSameRotation(transform.GetLocalRotation(), quarterZ);
 
         // ChangeRotation applies the diff after the current rotation (current * diff).
         TFOps::ChangeLocalRotation(transform, quarterX);
-        AssertSameRotation(transform.GetRotation(), quarterZ * quarterX);
+        AssertSameRotation(transform.GetLocalRotation(), quarterZ * quarterX);
     }
 
     void TestSettersDoNotDisturbOtherChannels() {
@@ -79,9 +79,9 @@ namespace {
         TFOps::SetLocalRotation(transform, rotation);
         TFOps::SetLocalScale(transform, glm::vec3(2.0f, 3.0f, 4.0f));
 
-        AssertVector(transform.GetPosition(), glm::vec3(5.0f, 6.0f, 7.0f));
-        AssertSameRotation(transform.GetRotation(), rotation);
-        AssertVector(transform.GetScale(), glm::vec3(2.0f, 3.0f, 4.0f));
+        AssertVector(transform.GetLocalPosition(), glm::vec3(5.0f, 6.0f, 7.0f));
+        AssertSameRotation(transform.GetLocalRotation(), rotation);
+        AssertVector(transform.GetLocalScale(), glm::vec3(2.0f, 3.0f, 4.0f));
     }
 
     void TestMatrixMatchesTRS() {

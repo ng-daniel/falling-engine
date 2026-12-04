@@ -15,6 +15,14 @@
 #include "assets/scripts/rotator.h"
 #include "assets/scripts/initializer.h"
 
+struct TestConfig {
+    UUID model;
+    UUID material;
+    int x;
+    int y;
+    int z;
+};
+
 void PrintModelNodeTree(ModelNode node, int depth = 0) {
     std::string indent(depth * 2, ' ');
     Logger::Info("main", indent + "Node name: " + node.name + ", Mesh ID: " + std::to_string(node.meshId));
@@ -36,6 +44,25 @@ void PrintModelNodeTree(ModelNode node, int depth = 0) {
 }
 
 int main() {
+    TestConfig ryujin = {
+        GameAssets::RYUJIN7_M_MODEL.GetUUID(),
+        GameAssets::RYUJIN7_M_MATERIAL_MATERIAL.GetUUID(),
+        22,
+        22,
+        22
+    };
+
+    TestConfig shark = {
+        GameAssets::HAMMERHEAD_SHARK_MODEL.GetUUID(),
+        GameAssets::HAMMERHEAD_SHARK_MATERIAL_MATERIAL.GetUUID(),
+        14,
+        14,
+        13
+    };
+
+    TestConfig testConfig = ryujin;
+    
+    
     Application app = Application("./game/assets");
 
     EcsManager& ecsManager = app.GetECSManager();
@@ -48,14 +75,14 @@ int main() {
     const Entity * newEntity = ecsManager.CreateEntity();
     Initializer::Initialize(
         *scriptManager.AddScript<Initializer>(*newEntity),
-        14, 14, 13, 3.0f,
-        GameAssets::HAMMERHEAD_SHARK_MODEL.GetUUID()
+        testConfig.x, testConfig.y, testConfig.z, 3.0f,
+        testConfig.model
     );
-    MaterialAsset * mat = assetManager.RequestAsset<MaterialAsset>(GameAssets::HAMMERHEAD_SHARK_MATERIAL_MATERIAL);
+    MaterialAsset * mat = assetManager.RequestAsset<MaterialAsset>(testConfig.material);
     mat->baseColorFactor = glm::vec4(0.0f,0.0f,1.0f,0.0f);
     
     const ShaderProgramData basicShaderProgram = MaterialShaderService::CompileMaterial(
-        GameAssets::HAMMERHEAD_SHARK_MATERIAL_MATERIAL.GetUUID(),
+        testConfig.material,
         GameAssets::BASICVERT_SHADER.GetUUID(),
         GameAssets::BASICFRAG_SHADER.GetUUID(),
         assetManager
