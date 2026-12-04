@@ -151,6 +151,7 @@ void EcsManager::DetachEntity(Entity& entity) {
 	}
 
 	transform->parentEntityId = INVALID_UUID;
+	transform->parentRid = INVALID_ECS_RID;
 	transform->nextSiblingEntityId = INVALID_UUID;
 	transform->nextSiblingRid = INVALID_ECS_RID;
 	transform->prevSiblingEntityId = INVALID_UUID;
@@ -180,6 +181,7 @@ void EcsManager::Parent(Entity& parent, Entity& child) {
 
 	DetachEntity(child);
 	childTransform->parentEntityId = parent.entityId;
+	childTransform->parentRid = parent.entityRuntimeIdx;
 	childTransform->SetDirty();
 
 	// resolve sibling relationships and first child reference for the parent

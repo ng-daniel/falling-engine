@@ -94,12 +94,33 @@ namespace {
     }
 }
 
+namespace {
+    // the pool starts at 8192 nodes; 5000 leaves need 9999, forcing a grow mid-insert
+    void TestGrowsPastInitialCapacity() {
+        BVH bvh;
+        constexpr ECS_RID count = 5000;
+        for (ECS_RID id = 0; id < count; ++id) {
+            const float x = static_cast<float>(id % 100) * 3.0f;
+            const float z = static_cast<float>(id / 100) * 3.0f;
+            bvh.Insert(id, Box(glm::vec3(x, 0.0f, z), glm::vec3(1.0f)));
+        }
+        assert(bvh.Validate());
+
+        for (ECS_RID id = 0; id < count; ++id) {
+            bvh.Remove(id);
+        }
+        assert(bvh.Validate());
+        assert(bvh.Height() == -1);
+    }
+}
+
 int main() {
     TestEmptyTree();
     TestSingleInsertRemove();
     TestErrorPaths();
     TestRandomInsertRemove();
     TestSortedLineStaysShallow();
+    TestGrowsPastInitialCapacity();
     std::printf("bvh_tests: all passed\n");
     return 0;
 }

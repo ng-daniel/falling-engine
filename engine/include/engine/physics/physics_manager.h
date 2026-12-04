@@ -2,19 +2,37 @@
 
 #include "engine/ecs/ecs_manager.h"
 #include "engine/physics/components/sphere_collider.h"
-#include "engine/physics/physics_structures.h"
 #include "engine/physics/bvh.h"
+#include <glm/vec3.hpp>
+#include <glm/gtc/quaternion.hpp>
 
+/**
+ * @brief Manages rigidbody updates and collisions.
+ *
+ * Rigidbodies are independent of the scene hierarchy
+ * 
+ * On addition, pose is initialized from the entity's world transform
+ * Ticks modify Rigidbody data
+ * SyncToTransforms writes the poses back to the Transforms once per frame
+ *
+ * Collider additions/deletions in the BVH are handled through ECS lifecycle hooks
+ */
 class PhysicsManager {
 public:
-    PhysicsManager(EcsManager& ecsManager);
+    explicit PhysicsManager(EcsManager& ecsManager);
     ~PhysicsManager();
 
-    void AddCollider(ECS_RID rid, ColliderType type);
-    void RemoveCollider(ECS_RID rid, ColliderType type);
     void Update(float dt);
 
+    // read-only diagnostics
+    const BVH& GetBVH() const { return bvh; }
+
 private:
+    struct Pose {
+        glm::vec3 position = glm::vec3(0.0f);
+        glm::quat rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+    };
+
     EcsManager& ecsManager;
     BVH bvh;
 
@@ -25,5 +43,12 @@ private:
      */
     void Tick();
 
-    AABB ComputeSphereAABB(ECS_RID rid, SphereCollider* sphere);
+    /**
+     * @brief Writes every rigidbody's world pose into its Transform as a local pose
+     */
+    void SyncToTransforms();
+
+    Pose ComputeHierarchyWorldPose(ECS_RID rid);
+    Pose GetColliderPose(ECS_RID rid);
+    static AABB ComputeSphereAABB(const Pose& pose, const SphereCollider& sphere);
 };

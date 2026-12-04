@@ -57,12 +57,14 @@ struct Initializer : ScriptData {
                 )
             );
 
-            Rigidbody * rb = context.ecs.AddComponent<Rigidbody>(*modelRootEntity);
-            rb->hasGravity = false;
-            SphereCollider * sphereCollider = context.ecs.AddComponent<SphereCollider>(*modelRootEntity);
+            SphereCollider sphereCollider;
 
-            // apply an impulse in a random upwards direction
-            if (rb->hasGravity) {
+            const bool hasGravity = true;
+            if (hasGravity) {
+                Rigidbody * rb = context.ecs.AddComponent<Rigidbody>(*modelRootEntity);
+                context.ecs.AddComponent<SphereCollider>(*modelRootEntity, sphereCollider);
+
+                // apply an impulse in a random upwards direction
                 glm::vec3 impulse = glm::vec3(
                     Random::RandFloat(-1.0f, 1.0f),
                     Random::RandFloat(0.5f, 1.0f),
@@ -71,6 +73,7 @@ struct Initializer : ScriptData {
                 Rigidbody::AddImpulse(*rb, impulse * 10.0f);
             }
             else {
+                context.ecs.AddComponent<SphereCollider>(*modelRootEntity, sphereCollider);
                 Rotator * rotator = context.scripts.AddScript<Rotator>(*modelRootEntity);
                 Rotator::SetSpeed(*rotator, Random::RandFloat(10.0f, 20.0f));
                 Rotator::SetHoverOscillationSpeed(*rotator, 1.0f);

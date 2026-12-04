@@ -3,9 +3,13 @@
 #include "engine/ecs/components/component.h"
 #include <glm/vec3.hpp>
 
+/**
+ * @brief Without a Rigidbody on the same entity, the collider cannot move,
+ * fixed at the entity's world transform when the component was added.
+ */
 struct SphereCollider : public Component {
     std::string GetType() const override { return "SphereCollider"; }
 
-    float radius;
+    float radius = 1.0f;
     glm::vec3 relativeOrigin = glm::vec3(0.0f);
 };

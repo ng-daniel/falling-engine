@@ -27,6 +27,7 @@ ECS_RID RidOf(EcsManager& manager, UUID id) {
 // The runtime-id links must always point at the same entities as their UUID twins.
 void AssertRidLinksMatch(EcsManager& manager, Entity entity) {
     const Transform& transform = TransformOf(manager, entity);
+    assert(transform.parentRid == RidOf(manager, transform.parentEntityId));
     assert(transform.firstChildRid == RidOf(manager, transform.firstChildEntityId));
     assert(transform.nextSiblingRid == RidOf(manager, transform.nextSiblingEntityId));
 }
