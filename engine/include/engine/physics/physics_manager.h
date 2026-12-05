@@ -48,6 +48,14 @@ private:
      */
     void SyncToTransforms();
 
+    /**
+     * @brief Updates each rigidbody's world pose from its Transform's local pose
+     *
+     * Call before physics step, since the scripts that ran last frame may have
+     * modified scene transforms between physics ticks.
+     */
+    void SyncFromTransforms();
+
     Pose ComputeHierarchyWorldPose(ECS_RID rid);
     Pose GetColliderPose(ECS_RID rid);
     static AABB ComputeSphereAABB(const Pose& pose, const SphereCollider& sphere);
