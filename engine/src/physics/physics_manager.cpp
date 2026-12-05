@@ -1,4 +1,5 @@
 #include "engine/physics/physics_manager.h"
+#include "engine/debug/logger.h"
 #include "engine/physics/components/rigidbody.h"
 #include "engine/physics/physics_structures.h"
 #include "engine/physics/components/sphere_collider.h"
@@ -89,6 +90,10 @@ void PhysicsManager::Update(float dt) {
 
 void PhysicsManager::Tick() {
     EntityComponentView view = ecsManager.GetEntityComponentView<Rigidbody>();
+    
+    /// INITIAL PHYSICS DELTA
+    /// -------------------------
+
     for (auto [entityId, rb] : view) {
         // apply final gravity force to the rigidbody
         if (rb.hasGravity) {
@@ -97,6 +102,16 @@ void PhysicsManager::Tick() {
         Rigidbody::ResolveForces(rb, PHYS_DT);
         rb.position += rb.velocity * PHYS_DT;
     }
+
+    /// BROADPHASE COLLISION DETECTION
+    /// -----------------------------------
+
+    broadphasePairs.clear();
+    for (auto [entityId, rb] : ecsManager.GetEntityComponentView<Rigidbody>()) {
+        bvh.QueryPairs(entityId, broadphasePairs);
+    }
+
+    Logger::Info("PHYSICSMANAGER::Tick", "Broadphase pairs count: " + std::to_string(broadphasePairs.size()));
 }
 
 /**

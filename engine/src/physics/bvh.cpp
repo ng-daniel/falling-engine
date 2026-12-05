@@ -717,3 +717,47 @@ void BVH::Query(const AABB& bounds, std::vector<ECS_RID>& results) {
         }
     }
 }
+
+/**
+ * @brief Appends all leafs overlapping with bounds to results.
+ * Does not delete anything existing within results.
+ * 
+ * @param bounds 
+ * @param results 
+ */
+void BVH::QueryPairs(ECS_RID id, std::vector<std::tuple<ECS_RID, ECS_RID>>& results) {
+    if (rootIndex == INVALID_BVH_INDEX) {
+        return;
+    }
+    if (handles.find(id) == handles.end()) {
+        return;
+    }
+    AABB bounds = nodes[handles[id].index].bounds;
+    std::vector<BVHIndex> stack;
+    stack.push_back(rootIndex);
+
+    while (!stack.empty()) {
+        BVHIndex index = stack.back();
+        stack.pop_back();
+        const BVHNode& node = nodes[index];
+
+        if (node.isFree) {
+            continue;
+        }
+
+        if (!Overlaps(node.bounds, bounds)) {
+            continue;
+        }
+
+        if (IsLeaf(index)) {
+            if (node.entityId <= id) {
+                continue; // skip pairs where the other entity ID is less than or equal to the current ID
+                          // avoids duplicate pairs and self-pairs
+            }
+            results.push_back({id, node.entityId});
+        } else {
+            stack.push_back(node.leftChild);
+            stack.push_back(node.rightChild);
+        }
+    }
+}
