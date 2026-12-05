@@ -36,11 +36,14 @@ private:
 
     EcsManager& ecsManager;
     BVH bvh;
+    std::vector<std::tuple<ECS_RID, ECS_RID>> broadphasePairs; 
 
     float accumulatedTime = 0.0f; // sits between 0 and PHYS_DT, since it resets after PHYS_DT
 
     /**
      * @brief Updates the physics simulation for a single tick of length PHYS_DT
+     * 1. Physics, applying forces and moving rigidbodies
+     * 2. Broadphase collision detection
      */
     void Tick();
 
@@ -57,6 +60,12 @@ private:
      * modified scene transforms between physics ticks.
      */
     void SyncFromTransforms();
+
+    /**
+     * @brief Loops through all colliders, querying their fat AABBs against the BVH,
+     * outputting a list of collision pairs into broadphasePairs
+     */
+    void Broadphase();
 
     Pose ComputeHierarchyWorldPose(ECS_RID rid);
     Pose GetColliderPose(ECS_RID rid);
