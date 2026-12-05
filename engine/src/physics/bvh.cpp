@@ -626,3 +626,27 @@ bool BVH::Validate() const {
     }
     return true;
 }
+
+bool WithinBounds(const AABB& outer, const AABB& inner) {
+    return outer.min.x <= inner.min.x && outer.min.y <= inner.min.y && outer.min.z <= inner.min.z &&
+           outer.max.x >= inner.max.x && outer.max.y >= inner.max.y && outer.max.z >= inner.max.z;
+}
+
+void BVH::Move(ECS_RID id, const AABB& newBounds) {
+    BVHNodeHandle handle = handles.at(id);
+    BVHIndex nodeIndex = handle.index;
+    BVHNode& node = nodes[nodeIndex];
+    if (node.isFree) {
+        Logger::Error("BVH::Move", "Node is free.");
+        return;
+    }
+    
+    if (WithinBounds(node.bounds, newBounds)) {
+        // new bounds are still within the fat AABB, no need to update
+        return;
+    }
+
+    // otherwise update the node's bounds and refit the trees
+    Remove(id);
+    Insert(id, ComputeFatAABB(newBounds));
+}
