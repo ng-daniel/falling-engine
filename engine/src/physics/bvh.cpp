@@ -127,78 +127,82 @@ float SA(const AABB& bounds) {
     return 2.0f * (dim.x * dim.y + dim.y * dim.z + dim.z * dim.x);
 }
 
-/// COST FUNCTIONS
-/// --------------------------
+namespace {
 
-/**
- * @brief Computes inhereted cost
- * 
- * @param request The AABB we want to insert
- * @param node The node we want to add to the accumulated inherited cost
- * @param prevInherited The previously computed inherited cost, which
- * consists of every ancestor above node
- * @return float 
- */
-float InheritedCost(const AABB& request, const AABB& node, float prevInherited) {
-    return SA(Union(node, request)) - SA(node) + prevInherited;
-}
+    /// COST FUNCTIONS
+    /// --------------------------
 
-/**
- * @brief Compute exact surface area cost for inserting new AABB into the BVH at the given node
- * 
- * @param request
- * @param node 
- * @param inheritedCost
- * @return float 
- */
-float DirectCost(const AABB& request, const AABB& node) {
-    return SA(Union(request, node));
-}
-
-/**
- * @brief Cost = Cost of creating a new internal node and
- * updating all the nodes, starting from current node's parent
- * 
- * @param request 
- * @param node 
- * @param prevInherited the inherited cost of node's ancestors,
- * since insertting at this point makes "node" a child of the new internal node
- * @return float 
- */
-float Cost(const AABB& request, const AABB& node, const float prevInherited) {
-    return DirectCost(request, node) + prevInherited;
-}
-
-/**
- * @brief Computes lower bound for the cost within the subtree
- * rooted at node.
- *
- * Any cost in the subtree at node cannot be lower than
- * if there was an existing AABB leaf exactly the dimensions 
- * of our request. 
- * 
- * @param request
- * @param inheritedCost 
- * @return float 
- */
-float GetCostLower(const AABB& request, float inheritedCost) {
-    return SA(request) + inheritedCost;
-}
-
-/// INSERTION PRIORITY QUEUE STRUCTS
-/// ----------------------------------------
-
-struct InsQueueEntry {
-    BVHIndex index;
-    float inheritedCost;
-    float cost;
-};
-struct CompareQueueEntries {
-    bool operator()(const InsQueueEntry& q1, const InsQueueEntry& q2) {
-        // defines a min heap, return true if q1 should bubble down
-        return q1.cost > q2.cost;
+    /**
+    * @brief Computes inhereted cost
+    * 
+    * @param request The AABB we want to insert
+    * @param node The node we want to add to the accumulated inherited cost
+    * @param prevInherited The previously computed inherited cost, which
+    * consists of every ancestor above node
+    * @return float 
+    */
+    float InheritedCost(const AABB& request, const AABB& node, float prevInherited) {
+        return SA(Union(node, request)) - SA(node) + prevInherited;
     }
-};
+
+    /**
+    * @brief Compute exact surface area cost for inserting new AABB into the BVH at the given node
+    * 
+    * @param request
+    * @param node 
+    * @param inheritedCost
+    * @return float 
+    */
+    float DirectCost(const AABB& request, const AABB& node) {
+        return SA(Union(request, node));
+    }
+
+    /**
+    * @brief Cost = Cost of creating a new internal node and
+    * updating all the nodes, starting from current node's parent
+    * 
+    * @param request 
+    * @param node 
+    * @param prevInherited the inherited cost of node's ancestors,
+    * since insertting at this point makes "node" a child of the new internal node
+    * @return float 
+    */
+    float Cost(const AABB& request, const AABB& node, const float prevInherited) {
+        return DirectCost(request, node) + prevInherited;
+    }
+
+    /**
+    * @brief Computes lower bound for the cost within the subtree
+    * rooted at node.
+    *
+    * Any cost in the subtree at node cannot be lower than
+    * if there was an existing AABB leaf exactly the dimensions 
+    * of our request. 
+    * 
+    * @param request
+    * @param inheritedCost 
+    * @return float 
+    */
+    float GetCostLower(const AABB& request, float inheritedCost) {
+        return SA(request) + inheritedCost;
+    }
+
+    /// INSERTION PRIORITY QUEUE STRUCTS
+    /// ----------------------------------------
+
+    struct InsQueueEntry {
+        BVHIndex index;
+        float inheritedCost;
+        float cost;
+    };
+    struct CompareQueueEntries {
+        bool operator()(const InsQueueEntry& q1, const InsQueueEntry& q2) {
+            // defines a min heap, return true if q1 should bubble down
+            return q1.cost > q2.cost;
+        }
+    };
+
+}
 
 /**
  * @brief 3 steps:
@@ -209,11 +213,14 @@ struct CompareQueueEntries {
  * @param id 
  * @param request 
  */
-void BVH::Insert(ECS_RID id, const AABB& request) {
+void BVH::Insert(ECS_RID id, const AABB& req) {
     if (handles.contains(id)) {
         Logger::Error("BVH::Insert", "ECS runtime ID already exists in the tree/handle mapping.");
         return;
     }
+
+    // request is the tight AABB, convert to fat aabb before insertion
+    AABB request = BVH::ComputeFatAABB(req);
     
     // empty tree case
     if (rootIndex == INVALID_BVH_INDEX) {
@@ -627,17 +634,40 @@ bool BVH::Validate() const {
     return true;
 }
 
-bool WithinBounds(const AABB& outer, const AABB& inner) {
-    return outer.min.x <= inner.min.x && outer.min.y <= inner.min.y && outer.min.z <= inner.min.z &&
-           outer.max.x >= inner.max.x && outer.max.y >= inner.max.y && outer.max.z >= inner.max.z;
+namespace {
+    /**
+    * @brief Does outer completely encapsulate inner?
+    */
+    bool WithinBounds(const AABB& outer, const AABB& inner) {
+        return outer.min.x <= inner.min.x && outer.min.y <= inner.min.y && outer.min.z <= inner.min.z &&
+            outer.max.x >= inner.max.x && outer.max.y >= inner.max.y && outer.max.z >= inner.max.z;
+    }
+
+    /*
+    * @brief Do a and b overlap?
+    */
+    bool Overlaps(const AABB& a, const AABB& b) {
+        return a.min.x <= b.max.x && a.max.x >= b.min.x &&
+            a.min.y <= b.max.y && a.max.y >= b.min.y &&
+            a.min.z <= b.max.z && a.max.z >= b.min.z;
+    }
 }
 
 void BVH::Move(ECS_RID id, const AABB& newBounds) {
-    BVHNodeHandle handle = handles.at(id);
+    auto it = handles.find(id);
+    if (it == handles.end()) {
+        Logger::Error("BVH::Move", "Handle not found.");
+        return;
+    }
+    BVHNodeHandle handle = it->second;
     BVHIndex nodeIndex = handle.index;
     BVHNode& node = nodes[nodeIndex];
     if (node.isFree) {
         Logger::Error("BVH::Move", "Node is free.");
+        return;
+    }
+    if (handle.generation != node.generation) {
+        Logger::Error("BVH::Move", "Generation mismatch.");
         return;
     }
     
@@ -651,8 +681,14 @@ void BVH::Move(ECS_RID id, const AABB& newBounds) {
     Insert(id, ComputeFatAABB(newBounds));
 }
 
+/**
+ * @brief Appends all leafs overlapping with bounds to results.
+ * Does not delete anything existing within results.
+ * 
+ * @param bounds 
+ * @param results 
+ */
 void BVH::Query(const AABB& bounds, std::vector<ECS_RID>& results) {
-    results.clear();
     if (rootIndex == INVALID_BVH_INDEX) {
         return;
     }
@@ -669,7 +705,7 @@ void BVH::Query(const AABB& bounds, std::vector<ECS_RID>& results) {
             continue;
         }
 
-        if (!WithinBounds(node.bounds, bounds)) {
+        if (!Overlaps(node.bounds, bounds)) {
             continue;
         }
 

@@ -66,11 +66,10 @@ PhysicsManager::Pose PhysicsManager::GetColliderPose(ECS_RID rid) {
 
 AABB PhysicsManager::ComputeSphereAABB(const Pose& pose, const SphereCollider& sphere) {
     const glm::vec3 center = pose.position + pose.rotation * sphere.relativeOrigin;
-    const AABB tight = {
+    return {
         center - glm::vec3(sphere.radius),
         center + glm::vec3(sphere.radius)
     };
-    return BVH::ComputeFatAABB(tight);
 }
 
 void PhysicsManager::Update(float dt) {
