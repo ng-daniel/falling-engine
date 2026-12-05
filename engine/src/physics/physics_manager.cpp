@@ -5,8 +5,6 @@
 #include "engine/ecs/components/transform.h"
 #include "engine/ecs/tfops.h"
 #include "engine/utils/transform_utils.h"
-#include <glm/mat4x4.hpp>
-#include <glm/matrix.hpp>
 
 PhysicsManager::PhysicsManager(EcsManager& ecsManager)
     : ecsManager(ecsManager) {
@@ -115,19 +113,10 @@ void PhysicsManager::SyncToTransforms() {
     for (auto [entityId, rb] : view) {
         Transform& transform = *ecsManager.GetComponent<Transform>(entityId);
 
-        glm::vec3 localPosition = rb.position;
-        glm::quat localRotation = rb.rotation;
-        if (transform.parentRid != INVALID_ECS_RID) {
-            const Transform& parent = *ecsManager.GetComponent<Transform>(transform.parentRid);
-            const glm::mat4 inverseParent = glm::inverse(parent.GetCachedWorldMatrix());
-            localPosition = glm::vec3(inverseParent * glm::vec4(rb.position, 1.0f));
-            localRotation = glm::inverse(parent.GetWorldRotation()) * rb.rotation;
-        }
-
-        TFOps::SetLocalPosition(transform, localPosition);
-        TFOps::SetLocalRotation(transform, localRotation);
-        rb.prevLocalPosition = localPosition;
-        rb.prevLocalRotation = localRotation;
+        TFOps::SetWorldPosition(ecsManager, transform, rb.position);
+        TFOps::SetWorldRotation(ecsManager, transform, rb.rotation);
+        rb.prevLocalPosition = transform.GetLocalPosition();
+        rb.prevLocalRotation = transform.GetLocalRotation();
     }
 }
 

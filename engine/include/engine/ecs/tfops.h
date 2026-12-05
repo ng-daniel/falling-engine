@@ -7,14 +7,23 @@ class TFOps {
 public:
     static void UpdateWorldMatrices(EcsManager& ecs);
 
-    static void SetWorldPosition(Transform& transform, glm::vec3 newVal);
-    static void ChangeWorldPosition(Transform& transform, glm::vec3 diff);
+    /// WORLD SPACE OPS
+    ///
+    /// Uses parent's cached world matrix to make changes
+    /// to the world transform
+    /// ----------------------------------------------
 
-    static void SetWorldRotation(Transform& transform, glm::quat newVal);
-    static void ChangeWorldRotation(Transform& transform, glm::quat diff);
+    static void SetWorldPosition(EcsManager& ecs, Transform& transform, glm::vec3 newVal);
+    static void ChangeWorldPosition(EcsManager& ecs, Transform& transform, glm::vec3 diff);
 
-    static void SetWorldScale(Transform& transform, glm::vec3 newVal);
-    static void ChangeWorldScale(Transform& transform, glm::vec3 diff);
+    static void SetWorldRotation(EcsManager& ecs, Transform& transform, glm::quat newVal);
+    static void ChangeWorldRotation(EcsManager& ecs, Transform& transform, glm::quat diff);
+
+    static void SetWorldScale(EcsManager& ecs, Transform& transform, glm::vec3 newVal);
+    static void ChangeWorldScale(EcsManager& ecs, Transform& transform, glm::vec3 diff);
+
+    /// LOCAL SPACE OPS
+    /// ----------------------------------------------
 
     static void SetLocalPosition(Transform& transform, glm::vec3 newVal);
     static void ChangeLocalPosition(Transform& transform, glm::vec3 diff);

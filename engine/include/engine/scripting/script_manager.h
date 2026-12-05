@@ -45,6 +45,8 @@ struct ScriptContext {
         Entity* entity = ecs.GetEntity(entityId);
         return entity ? ecs.GetComponent<T>(*entity) : nullptr;
     }
+
+    EcsManager& GetEcsManager() { return ecs; }
 };
 
 /**

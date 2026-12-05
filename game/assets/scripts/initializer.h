@@ -48,7 +48,8 @@ struct Initializer : ScriptData {
             int x = initializer.numToSpawn % initializer.xSize;
             int y = (initializer.numToSpawn / initializer.xSize) % initializer.ySize;
             int z = initializer.numToSpawn / (initializer.xSize * initializer.ySize) - 15;
-            TFOps::ChangeLocalPosition(
+            TFOps::ChangeWorldPosition(
+                context.ecs,
                 *modelRootTransform,
                 glm::vec3(
                     static_cast<float>((x - initializer.halfXSize) * initializer.distance),
@@ -60,7 +61,7 @@ struct Initializer : ScriptData {
             SphereCollider sphereCollider;
 
             const bool hasGravity = true;
-            if (hasGravity) {
+            // if (hasGravity) {
                 Rigidbody * rb = context.ecs.AddComponent<Rigidbody>(*modelRootEntity);
                 context.ecs.AddComponent<SphereCollider>(*modelRootEntity, sphereCollider);
 
@@ -71,8 +72,8 @@ struct Initializer : ScriptData {
                     Random::RandFloat(-1.0f, 1.0f)
                 );
                 Rigidbody::AddImpulse(*rb, impulse * 10.0f);
-            }
-            else {
+            // }
+            // else {
                 context.ecs.AddComponent<SphereCollider>(*modelRootEntity, sphereCollider);
                 Rotator * rotator = context.scripts.AddScript<Rotator>(*modelRootEntity);
                 Rotator::SetSpeed(*rotator, Random::RandFloat(10.0f, 20.0f));
@@ -80,7 +81,7 @@ struct Initializer : ScriptData {
                 Rotator::SetHoverOscillationAmplitude(*rotator, 0.5f);
                 Rotator::SetRotationAxis(*rotator, glm::vec3(0.0f, 1.0f, 0.0f));
                 Rotator::SetInitialTimer(*rotator, float(x + z + y) / 2.0f);
-            }
+            // }
             
             initializer.numToSpawn++;
         }
