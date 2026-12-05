@@ -678,7 +678,7 @@ void BVH::Move(ECS_RID id, const AABB& newBounds) {
 
     // otherwise update the node's bounds and refit the trees
     Remove(id);
-    Insert(id, ComputeFatAABB(newBounds));
+    Insert(id, newBounds); // Insert pads to the fat AABB
 }
 
 /**
