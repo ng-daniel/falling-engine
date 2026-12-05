@@ -155,6 +155,7 @@ void TFOps::UpdateWorldMatrices(EcsManager &ecs) {
             continue;
         }
 
+        root.UpdateWorldMatrix(ecs.ComputeWorldMatrix(rid));
         stack.push_back({&root,true });
     }
 
