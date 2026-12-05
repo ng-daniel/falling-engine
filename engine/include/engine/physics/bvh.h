@@ -47,6 +47,7 @@ public:
 
     void Insert(ECS_RID id, const AABB& bounds);
     void Remove(ECS_RID id);
+    void Move(ECS_RID id, const AABB& newBounds);
     // void Query(const AABB& bounds);
 
     // read-only diagnostics
