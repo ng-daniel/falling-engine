@@ -71,6 +71,7 @@ AABB PhysicsManager::ComputeSphereAABB(const Pose& pose, const SphereCollider& s
 }
 
 void PhysicsManager::Update(float dt) {
+    SyncFromTransforms();
     accumulatedTime += dt;
     bool ticked = false;
     // while loop to account for frames exceeding 2 * PHYS_DT
@@ -124,5 +125,17 @@ void PhysicsManager::SyncToTransforms() {
 
         TFOps::SetLocalPosition(*transform, localPosition);
         TFOps::SetLocalRotation(*transform, localRotation);
+    }
+}
+
+void PhysicsManager::SyncFromTransforms() {
+    EntityComponentView view = ecsManager.GetEntityComponentView<Rigidbody>();
+    for (auto [entityId, rb] : view) {
+        Transform* transform = ecsManager.GetComponent<Transform>(entityId);
+        if (!transform) {
+            continue;
+        }
+        rb.position = transform->GetWorldPosition();;
+        rb.rotation = transform->GetWorldRotation();
     }
 }
