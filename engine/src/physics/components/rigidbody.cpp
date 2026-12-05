@@ -1,14 +1,6 @@
 #include "engine/physics/components/rigidbody.h"
 #include <glm/vec3.hpp>
 
-void Rigidbody::SetPosition(Rigidbody &body, glm::vec3 position) {
-    body.position = position;
-}
-
-void Rigidbody::SetRotation(Rigidbody &body, glm::quat rotation) {
-    body.rotation = rotation;
-}
-
 void Rigidbody::AddImpulse(Rigidbody &body, glm::vec3 impulse) {
     glm::vec3 dv = impulse / body.mass;
     body.velocity = body.velocity + dv;

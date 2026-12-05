@@ -14,9 +14,14 @@ PhysicsManager::PhysicsManager(EcsManager& ecsManager)
 
     registry.RegisterLifecycle<Rigidbody>(
         [this](Entity entity, Rigidbody* rb) {
-            const Pose pose = ComputeHierarchyWorldPose(entity.entityRuntimeIdx);
+            const ECS_RID rid = entity.entityRuntimeIdx;
+            const Pose pose = ComputeHierarchyWorldPose(rid);
             rb->position = pose.position;
             rb->rotation = pose.rotation;
+            if (const Transform* transform = this->ecsManager.GetComponent<Transform>(rid)) {
+                rb->prevLocalPosition = transform->GetLocalPosition();
+                rb->prevLocalRotation = transform->GetLocalRotation();
+            }
         },
         {}
     );
@@ -33,17 +38,17 @@ PhysicsManager::PhysicsManager(EcsManager& ecsManager)
 }
 
 PhysicsManager::~PhysicsManager() {
-    // the ECS may outlive us, so don't leave hooks pointing at a dead manager
+    // unregister create/destroy hooks
     ECSComponentRegistry& registry = ecsManager.GetComponentRegistry();
     registry.RegisterLifecycle<Rigidbody>({}, {});
     registry.RegisterLifecycle<SphereCollider>({}, {});
 }
 
 /**
- * @brief World pose from the scene hierarchy. Walks the parent chain, so it is
- * correct even before the frame's world matrix sync. Not for hot paths.
+ * @brief Computes the world pose from the scene hierarchy.
  */
 PhysicsManager::Pose PhysicsManager::ComputeHierarchyWorldPose(ECS_RID rid) {
+    Transform* tf = ecsManager.GetComponent<Transform>(rid);
     const TransformDecomposition world = TransformUtils::Decompose(
         ecsManager.ComputeWorldMatrix(rid)
     );
@@ -108,34 +113,39 @@ void PhysicsManager::Tick() {
 void PhysicsManager::SyncToTransforms() {
     EntityComponentView view = ecsManager.GetEntityComponentView<Rigidbody>();
     for (auto [entityId, rb] : view) {
-        Transform* transform = ecsManager.GetComponent<Transform>(entityId);
-        if (!transform) {
-            continue;
-        }
+        Transform& transform = *ecsManager.GetComponent<Transform>(entityId);
 
         glm::vec3 localPosition = rb.position;
         glm::quat localRotation = rb.rotation;
-        if (transform->parentRid != INVALID_ECS_RID) {
-            if (const Transform* parent = ecsManager.GetComponent<Transform>(transform->parentRid)) {
-                const glm::mat4 inverseParent = glm::inverse(parent->GetCachedWorldMatrix());
-                localPosition = glm::vec3(inverseParent * glm::vec4(rb.position, 1.0f));
-                localRotation = glm::inverse(parent->GetWorldRotation()) * rb.rotation;
-            }
+        if (transform.parentRid != INVALID_ECS_RID) {
+            const Transform& parent = *ecsManager.GetComponent<Transform>(transform.parentRid);
+            const glm::mat4 inverseParent = glm::inverse(parent.GetCachedWorldMatrix());
+            localPosition = glm::vec3(inverseParent * glm::vec4(rb.position, 1.0f));
+            localRotation = glm::inverse(parent.GetWorldRotation()) * rb.rotation;
         }
 
-        TFOps::SetLocalPosition(*transform, localPosition);
-        TFOps::SetLocalRotation(*transform, localRotation);
+        TFOps::SetLocalPosition(transform, localPosition);
+        TFOps::SetLocalRotation(transform, localRotation);
+        rb.prevLocalPosition = localPosition;
+        rb.prevLocalRotation = localRotation;
     }
 }
 
 void PhysicsManager::SyncFromTransforms() {
     EntityComponentView view = ecsManager.GetEntityComponentView<Rigidbody>();
     for (auto [entityId, rb] : view) {
-        Transform* transform = ecsManager.GetComponent<Transform>(entityId);
-        if (!transform) {
+        const Transform& transform = *ecsManager.GetComponent<Transform>(entityId);
+
+        const glm::vec3 localPosition = transform.GetLocalPosition();
+        const glm::quat localRotation = transform.GetLocalRotation();
+        if (localPosition == rb.prevLocalPosition &&
+            localRotation == rb.prevLocalRotation) {
             continue;
         }
-        rb.position = transform->GetWorldPosition();;
-        rb.rotation = transform->GetWorldRotation();
+
+        rb.position = transform.GetWorldPosition();
+        rb.rotation = transform.GetWorldRotation();
+        rb.prevLocalPosition = localPosition;
+        rb.prevLocalRotation = localRotation;
     }
 }

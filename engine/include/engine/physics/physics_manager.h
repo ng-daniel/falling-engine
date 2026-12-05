@@ -12,6 +12,7 @@
  * Rigidbodies are independent of the scene hierarchy
  * 
  * On addition, pose is initialized from the entity's world transform
+ * SyncFromTransforms applies any transform updates
  * Ticks modify Rigidbody data
  * SyncToTransforms writes the poses back to the Transforms once per frame
  *
@@ -49,7 +50,8 @@ private:
     void SyncToTransforms();
 
     /**
-     * @brief Updates each rigidbody's world pose from its Transform's local pose
+     * @brief Adopts Transform edits made outside physics since the last sync,
+     * reading the Transform's cached world pose (valid since the main loop syncs world matrices after scripts)
      *
      * Call before physics step, since the scripts that ran last frame may have
      * modified scene transforms between physics ticks.
