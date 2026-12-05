@@ -20,13 +20,14 @@ struct Rotator : ScriptData {
     
     std::string GetType() const override { return "Rotator"; }
 
-    static void RotateAmount(Transform& transform, float amount, const glm::vec3& axis) {
+    static void RotateAmount(EcsManager& ecs, Transform& transform, float amount, const glm::vec3& axis) {
         // use quaternion math to rotate the transform by the given amount around the specified axis
         glm::quat currentRotation = transform.GetLocalRotation();
         glm::quat deltaRotation = glm::angleAxis(glm::radians(amount), axis);
         glm::quat newRotation = deltaRotation * currentRotation;
         
-        TFOps::SetLocalRotation(
+        TFOps::SetWorldRotation(
+            ecs,
             transform,
             newRotation
         );
@@ -45,11 +46,12 @@ struct Rotator : ScriptData {
     static void OnUpdate(ScriptContext& context, Entity entity, ScriptData& scriptData) {
         Rotator& rotator = static_cast<Rotator&>(scriptData);
         Transform * transform = context.GetComponent<Transform>(entity.entityRuntimeIdx);
-        Rotator::RotateAmount(*transform, rotator.speed * Time::GetDeltaTime(), rotator.rotationAxis);
+        Rotator::RotateAmount(context.ecs, *transform, rotator.speed * Time::GetDeltaTime(), rotator.rotationAxis);
         float hoverOffset = std::sin(
             rotator.timer * rotator.hoverOscillationSpeed
         ) * rotator.hoverOscillationAmplitude;
-        TFOps::SetLocalPosition(
+        TFOps::SetWorldPosition(
+            context.ecs,
             *transform,
             glm::vec3(
                 rotator.initialPosition.x,

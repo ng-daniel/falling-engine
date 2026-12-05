@@ -1,8 +1,102 @@
 #include "engine/ecs/tfops.h"
 #include "engine/ecs/components/transform.h"
 #include "engine/utils/uuid.h"
+#include <glm/matrix.hpp>
 #include <utility>
 #include <vector>
+
+namespace {
+    // parent's Transform via the runtime link, or nullptr for root-level transforms
+    const Transform* GetParentTransform(EcsManager& ecs, const Transform& transform) {
+        if (transform.parentRid == INVALID_ECS_RID) {
+            return nullptr;
+        }
+        return ecs.GetComponent<Transform>(transform.parentRid);
+    }
+
+    // value / divisor per component, using fallback where the divisor is zero
+    glm::vec3 DivideOr(glm::vec3 value, glm::vec3 divisor, glm::vec3 fallback) {
+        glm::vec3 result;
+        for (int i = 0; i < 3; ++i) {
+            result[i] = divisor[i] != 0.0f ? value[i] / divisor[i] : fallback[i];
+        }
+        return result;
+    }
+}
+
+/// WORLD SPACE OPS
+/// ----------------------------------------------
+
+void TFOps::SetWorldPosition(EcsManager& ecs, Transform& transform, glm::vec3 newVal) {
+    const Transform* parent = GetParentTransform(ecs, transform);
+    if (!parent) {
+        SetLocalPosition(transform, newVal);
+        return;
+    }
+    const glm::mat4 inverseParent = glm::inverse(parent->GetCachedWorldMatrix());
+    SetLocalPosition(transform, glm::vec3(inverseParent * glm::vec4(newVal, 1.0f)));
+}
+
+void TFOps::ChangeWorldPosition(EcsManager& ecs, Transform& transform, glm::vec3 diff) {
+    const Transform* parent = GetParentTransform(ecs, transform);
+    if (!parent) {
+        ChangeLocalPosition(transform, diff);
+        return;
+    }
+    // an offset is a direction (w = 0): parent translation does not apply
+    const glm::mat4 inverseParent = glm::inverse(parent->GetCachedWorldMatrix());
+    ChangeLocalPosition(transform, glm::vec3(inverseParent * glm::vec4(diff, 0.0f)));
+}
+
+void TFOps::SetWorldRotation(EcsManager& ecs, Transform& transform, glm::quat newVal) {
+    const Transform* parent = GetParentTransform(ecs, transform);
+    if (!parent) {
+        SetLocalRotation(transform, newVal);
+        return;
+    }
+    SetLocalRotation(transform, glm::inverse(parent->GetWorldRotation()) * newVal);
+}
+
+void TFOps::ChangeWorldRotation(EcsManager& ecs, Transform& transform, glm::quat diff) {
+    const Transform* parent = GetParentTransform(ecs, transform);
+    if (!parent) {
+        SetLocalRotation(transform, diff * transform.GetLocalRotation());
+        return;
+    }
+    // world' = diff * parent * local  =>  local' = inverse(parent) * diff * parent * local
+    const glm::quat parentRotation = parent->GetWorldRotation();
+    SetLocalRotation(
+        transform,
+        glm::inverse(parentRotation) * diff * parentRotation * transform.GetLocalRotation()
+    );
+}
+
+void TFOps::SetWorldScale(EcsManager& ecs, Transform& transform, glm::vec3 newVal) {
+    const Transform* parent = GetParentTransform(ecs, transform);
+    if (!parent) {
+        SetLocalScale(transform, newVal);
+        return;
+    }
+    SetLocalScale(
+        transform,
+        DivideOr(newVal, parent->GetWorldScale(), transform.GetLocalScale())
+    );
+}
+
+void TFOps::ChangeWorldScale(EcsManager& ecs, Transform& transform, glm::vec3 diff) {
+    const Transform* parent = GetParentTransform(ecs, transform);
+    if (!parent) {
+        ChangeLocalScale(transform, diff);
+        return;
+    }
+    ChangeLocalScale(
+        transform,
+        DivideOr(diff, parent->GetWorldScale(), glm::vec3(0.0f))
+    );
+}
+
+/// LOCAL SPACE OPS
+/// ----------------------------------------------
 
 void TFOps::SetLocalPosition(Transform& transform, glm::vec3 newVal) {
     transform.localPosition = newVal;
@@ -40,15 +134,11 @@ void TFOps::UpdateWorldMatrices(EcsManager &ecs) {
         if (root.parentEntityId != INVALID_UUID) {
             continue;
         }
-
         bool changed = root.dirty;
         if (changed) {
-            root.worldmatrix = root.GetMatrix();
-            root.dirty = false;
+            root.UpdateWorldMatrix(root.GetMatrix());
         }
-
-        Transform * rootT = ecs.GetComponent<Transform>(rid);
-        stack.push_back({rootT, changed});
+        stack.push_back({&root, changed});
     }
 
     // UUID rootUUID = ecs.GetScene();
