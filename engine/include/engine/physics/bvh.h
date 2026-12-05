@@ -48,7 +48,7 @@ public:
     void Insert(ECS_RID id, const AABB& bounds);
     void Remove(ECS_RID id);
     void Move(ECS_RID id, const AABB& newBounds);
-    // void Query(const AABB& bounds);
+    void Query(const AABB& bounds, std::vector<ECS_RID>& results);
 
     // read-only diagnostics
     bool Validate() const;  // checks structural invariants, logs the first violation found

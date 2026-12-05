@@ -650,3 +650,34 @@ void BVH::Move(ECS_RID id, const AABB& newBounds) {
     Remove(id);
     Insert(id, ComputeFatAABB(newBounds));
 }
+
+void BVH::Query(const AABB& bounds, std::vector<ECS_RID>& results) {
+    results.clear();
+    if (rootIndex == INVALID_BVH_INDEX) {
+        return;
+    }
+
+    std::vector<BVHIndex> stack;
+    stack.push_back(rootIndex);
+
+    while (!stack.empty()) {
+        BVHIndex index = stack.back();
+        stack.pop_back();
+        const BVHNode& node = nodes[index];
+
+        if (node.isFree) {
+            continue;
+        }
+
+        if (!WithinBounds(node.bounds, bounds)) {
+            continue;
+        }
+
+        if (IsLeaf(index)) {
+            results.push_back(node.entityId);
+        } else {
+            stack.push_back(node.leftChild);
+            stack.push_back(node.rightChild);
+        }
+    }
+}
