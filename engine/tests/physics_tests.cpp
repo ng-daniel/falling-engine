@@ -55,8 +55,9 @@ namespace {
         const glm::quat quarterTurnY = glm::angleAxis(glm::half_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
         Scene scene = BuildScene(ecs, glm::vec3(10.0f, 0.0f, 0.0f), quarterTurnY);
         TFOps::SetLocalPosition(*ecs.GetComponent<Transform>(scene.body), glm::vec3(1.0f, 0.0f, 0.0f));
+        TFOps::UpdateWorldMatrices(ecs); // the main loop syncs world matrices after scripts
 
-        // world matrices were never synced: seeding must walk the hierarchy itself
+        // seeding reads the cached world pose
         Rigidbody* rb = ecs.AddComponent<Rigidbody>(scene.body);
         AssertVector(rb->position, glm::vec3(10.0f, 0.0f, -1.0f));
         AssertSameRotation(rb->rotation, quarterTurnY);
@@ -85,7 +86,7 @@ namespace {
         PhysicsManager physics(ecs);
         Entity body = *ecs.CreateEntity();
         Rigidbody* rb = ecs.AddComponent<Rigidbody>(body);
-        Rigidbody::SetPosition(*rb, glm::vec3(4.0f, 0.0f, 0.0f));
+        rb->position = glm::vec3(4.0f, 0.0f, 0.0f);
 
         physics.Update(PHYS_DT * 0.5f);
         AssertVector(ecs.GetComponent<Transform>(body)->GetLocalPosition(), glm::vec3(0.0f));
@@ -102,8 +103,8 @@ namespace {
         Rigidbody* rb = ecs.AddComponent<Rigidbody>(scene.body);
         rb->hasGravity = false;
         const glm::quat bodyRotation = glm::angleAxis(0.3f, glm::vec3(1.0f, 0.0f, 0.0f));
-        Rigidbody::SetPosition(*rb, glm::vec3(7.0f, 3.0f, 0.0f));
-        Rigidbody::SetRotation(*rb, bodyRotation);
+        rb->position = glm::vec3(7.0f, 3.0f, 0.0f);
+        rb->rotation = bodyRotation;
 
         physics.Update(PHYS_DT);
         TFOps::UpdateWorldMatrices(ecs);
@@ -129,6 +130,76 @@ namespace {
         physics.Update(PHYS_DT);
         TFOps::UpdateWorldMatrices(ecs);
         AssertVector(ecs.GetComponent<Transform>(body)->GetWorldPosition(), glm::vec3(1.0f, 0.0f, 0.0f));
+    }
+
+    void TestPhysicsPoseWriteSurvivesSync() {
+        EcsManager ecs;
+        PhysicsManager physics(ecs);
+        Entity root = *ecs.CreateEntity();
+        Entity body = *ecs.CreateEntity();
+        ecs.SetScene(*ecs.GetEntity(root.entityId));
+        ecs.Parent(*ecs.GetEntity(root.entityId), *ecs.GetEntity(body.entityId));
+        TFOps::UpdateWorldMatrices(ecs);
+
+        Rigidbody* rb = ecs.AddComponent<Rigidbody>(body);
+        rb->hasGravity = false;
+
+        // physics-side pose writes (e.g. from the collision resolver) must not be
+        // undone by the pull sync when the Transform was not edited
+        rb->position = glm::vec3(3.0f, 4.0f, 5.0f);
+        physics.Update(PHYS_DT * 0.5f); // pull only, no tick
+        AssertVector(rb->position, glm::vec3(3.0f, 4.0f, 5.0f));
+
+        physics.Update(PHYS_DT * 0.5f); // tick + push
+        TFOps::UpdateWorldMatrices(ecs);
+        AssertVector(rb->position, glm::vec3(3.0f, 4.0f, 5.0f));
+        AssertVector(ecs.GetComponent<Transform>(body)->GetWorldPosition(), glm::vec3(3.0f, 4.0f, 5.0f));
+    }
+
+    void TestTransformEditAdopted() {
+        EcsManager ecs;
+        PhysicsManager physics(ecs);
+
+        const glm::quat quarterTurnY = glm::angleAxis(glm::half_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
+        Scene scene = BuildScene(ecs, glm::vec3(5.0f, 0.0f, 0.0f), quarterTurnY);
+        TFOps::UpdateWorldMatrices(ecs);
+
+        Rigidbody* rb = ecs.AddComponent<Rigidbody>(scene.body);
+        rb->hasGravity = false;
+
+        // a script moves the body through its Transform, in parent space
+        Transform* body = ecs.GetComponent<Transform>(scene.body);
+        TFOps::SetLocalPosition(*body, glm::vec3(1.0f, 2.0f, 0.0f));
+        TFOps::SetLocalRotation(*body, glm::quat(1.0f, 0.0f, 0.0f, 0.0f));
+        TFOps::UpdateWorldMatrices(ecs); // the main loop syncs world matrices after scripts
+
+        physics.Update(PHYS_DT * 0.5f); // pull only, no tick
+        AssertVector(rb->position, glm::vec3(5.0f, 2.0f, -1.0f));
+        AssertSameRotation(rb->rotation, quarterTurnY);
+    }
+
+    void TestNoDriftOverManyFrames() {
+        EcsManager ecs;
+        PhysicsManager physics(ecs);
+
+        const glm::quat parentRotation = glm::angleAxis(0.7f, glm::normalize(glm::vec3(1.0f, 2.0f, 3.0f)));
+        Scene scene = BuildScene(ecs, glm::vec3(5.0f, -2.0f, 1.0f), parentRotation);
+        TFOps::UpdateWorldMatrices(ecs);
+
+        Rigidbody* rb = ecs.AddComponent<Rigidbody>(scene.body);
+        rb->hasGravity = false;
+        const glm::vec3 position = glm::vec3(1.25f, 2.5f, -3.75f);
+        const glm::quat rotation = glm::angleAxis(1.1f, glm::normalize(glm::vec3(-1.0f, 0.5f, 2.0f)));
+        rb->position = position;
+        rb->rotation = rotation;
+
+        // a resting body must keep its exact pose through repeated push/pull syncs
+        for (int frame = 0; frame < 1000; ++frame) {
+            physics.Update(PHYS_DT);
+            TFOps::UpdateWorldMatrices(ecs);
+        }
+        assert(rb->position == position);
+        assert(rb->rotation == rotation);
     }
 
     void TestColliderBVHLifecycle() {
@@ -170,6 +241,9 @@ int main() {
     TestNoSyncWithoutTick();
     TestSyncUnderOffsetParent();
     TestSyncUnderSceneRoot();
+    TestPhysicsPoseWriteSurvivesSync();
+    TestTransformEditAdopted();
+    TestNoDriftOverManyFrames();
     TestColliderBVHLifecycle();
     std::printf("physics_tests: all passed\n");
     return 0;
