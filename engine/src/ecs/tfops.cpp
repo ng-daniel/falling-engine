@@ -128,17 +128,34 @@ void TFOps::ChangeLocalScale(Transform& transform, glm::vec3 diff) {
 void TFOps::UpdateWorldMatrices(EcsManager &ecs) {
     std::vector<std::pair<Transform*, bool>> stack;
     
-    // instead of assuming there's only one root,
-    // run through all root transforms (those without a parent) and push them onto the stack
+    // preprocessing
+    // for every transform, only push onto stack if
+    // 1. it is dirty
+    // 2. none of it's ancestors are dirty
     for (auto [rid, root] : ecs.GetEntityComponentView<Transform>()) {
-        if (root.parentEntityId != INVALID_UUID) {
+        if (!root.dirty) {
             continue;
         }
-        bool changed = root.dirty;
-        if (changed) {
-            root.UpdateWorldMatrix(root.GetMatrix());
+
+        ECS_RID parentRid = root.parentRid;
+        bool hasDirtyAncestor = false;
+        while (parentRid != INVALID_ECS_RID) {
+            Transform * parent = ecs.GetComponent<Transform>(parentRid);
+            if (parent && parent->dirty) {
+                hasDirtyAncestor = true;
+                break;
+            }
+            if (parent) {
+                parentRid = parent->parentRid;
+            } else {
+                break;
+            }
         }
-        stack.push_back({&root, changed});
+        if (hasDirtyAncestor) {
+            continue;
+        }
+
+        stack.push_back({&root,true });
     }
 
     // UUID rootUUID = ecs.GetScene();
