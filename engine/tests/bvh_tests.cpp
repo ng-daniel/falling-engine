@@ -114,6 +114,134 @@ namespace {
     }
 }
 
+namespace {
+    std::vector<ECS_RID> QuerySorted(BVH& bvh, const AABB& bounds) {
+        std::vector<ECS_RID> results;
+        bvh.Query(bounds, results);
+        std::sort(results.begin(), results.end());
+        return results;
+    }
+
+    bool Overlap(const AABB& a, const AABB& b) {
+        return a.min.x <= b.max.x && a.max.x >= b.min.x &&
+               a.min.y <= b.max.y && a.max.y >= b.min.y &&
+               a.min.z <= b.max.z && a.max.z >= b.min.z;
+    }
+
+    void TestQueryEmptyTree() {
+        BVH bvh;
+        assert(QuerySorted(bvh, Box(glm::vec3(0.0f), glm::vec3(100.0f))).empty());
+    }
+
+    // partial overlap must hit: a containment test would miss these
+    void TestQueryOverlap() {
+        BVH bvh;
+        bvh.Insert(1, Box(glm::vec3(0.0f, 0.0f, 0.0f), glm::vec3(1.0f)));
+        bvh.Insert(2, Box(glm::vec3(3.0f, 0.0f, 0.0f), glm::vec3(1.0f)));
+        bvh.Insert(3, Box(glm::vec3(20.0f, 0.0f, 0.0f), glm::vec3(1.0f)));
+
+        // straddles the gap between 1 and 2, contains neither
+        assert((QuerySorted(bvh, Box(glm::vec3(1.5f, 0.0f, 0.0f), glm::vec3(0.8f)))
+            == std::vector<ECS_RID>{ 1, 2 }));
+        // small box inside leaf 3
+        assert((QuerySorted(bvh, Box(glm::vec3(20.0f, 0.0f, 0.0f), glm::vec3(0.1f)))
+            == std::vector<ECS_RID>{ 3 }));
+        // empty space
+        assert(QuerySorted(bvh, Box(glm::vec3(10.0f, 0.0f, 0.0f), glm::vec3(1.0f))).empty());
+        // overlapping on x only is not an overlap
+        assert(QuerySorted(bvh, Box(glm::vec3(0.0f, 5.0f, 0.0f), glm::vec3(1.0f))).empty());
+    }
+
+    void TestQueryAppends() {
+        BVH bvh;
+        bvh.Insert(1, Box(glm::vec3(0.0f), glm::vec3(1.0f)));
+        std::vector<ECS_RID> results{ 99 };
+        bvh.Query(Box(glm::vec3(0.0f), glm::vec3(1.0f)), results);
+        assert((results == std::vector<ECS_RID>{ 99, 1 }));
+    }
+
+    // tight box half extent 1 at the origin, so the stored fat box spans [-1.1, 1.1]
+    void TestMoveWithinFatMarginKeepsBounds() {
+        BVH bvh;
+        bvh.Insert(1, Box(glm::vec3(0.0f), glm::vec3(1.0f)));
+        bvh.Move(1, Box(glm::vec3(0.05f, 0.0f, 0.0f), glm::vec3(1.0f)));
+        assert(bvh.Validate());
+
+        // only the old fat box reaches x = -1.08 (a refit box would start at -1.05)
+        const AABB oldFatEdge = { glm::vec3(-1.09f, -0.1f, -0.1f), glm::vec3(-1.07f, 0.1f, 0.1f) };
+        assert((QuerySorted(bvh, oldFatEdge) == std::vector<ECS_RID>{ 1 }));
+    }
+
+    void TestMoveOutsideFatMarginReinserts() {
+        BVH bvh;
+        bvh.Insert(1, Box(glm::vec3(0.0f), glm::vec3(1.0f)));
+        bvh.Insert(2, Box(glm::vec3(-10.0f, 0.0f, 0.0f), glm::vec3(1.0f)));
+        bvh.Move(1, Box(glm::vec3(5.0f, 0.0f, 0.0f), glm::vec3(1.0f)));
+        assert(bvh.Validate());
+
+        assert(QuerySorted(bvh, Box(glm::vec3(0.0f), glm::vec3(0.5f))).empty());
+        assert((QuerySorted(bvh, Box(glm::vec3(5.0f, 0.0f, 0.0f), glm::vec3(0.5f)))
+            == std::vector<ECS_RID>{ 1 }));
+
+        // fat box is [3.9, 6.1] on x: padded once, not twice
+        const AABB singlePad = { glm::vec3(6.05f, -0.1f, -0.1f), glm::vec3(6.08f, 0.1f, 0.1f) };
+        const AABB doublePad = { glm::vec3(6.15f, -0.1f, -0.1f), glm::vec3(6.18f, 0.1f, 0.1f) };
+        assert((QuerySorted(bvh, singlePad) == std::vector<ECS_RID>{ 1 }));
+        assert(QuerySorted(bvh, doublePad).empty());
+    }
+
+    void TestMoveUnknownId() {
+        BVH bvh;
+        bvh.Insert(1, Box(glm::vec3(0.0f), glm::vec3(1.0f)));
+        bvh.Move(42, Box(glm::vec3(5.0f), glm::vec3(1.0f))); // logged, ignored
+        assert(bvh.Validate());
+    }
+
+    // random moves, then every query must find exactly the leaves whose true boxes overlap,
+    // plus possibly leaves whose fat box overlaps (never fewer)
+    void TestRandomMoveQueryMatchesBruteForce() {
+        BVH bvh;
+        std::mt19937 rng(99);
+        std::uniform_real_distribution<float> position(-50.0f, 50.0f);
+        std::uniform_real_distribution<float> step(-2.0f, 2.0f);
+        std::uniform_real_distribution<float> extent(0.2f, 2.0f);
+
+        constexpr ECS_RID count = 500;
+        std::vector<AABB> tight(count);
+        for (ECS_RID id = 0; id < count; ++id) {
+            tight[id] = Box(
+                glm::vec3(position(rng), position(rng), position(rng)),
+                glm::vec3(extent(rng), extent(rng), extent(rng))
+            );
+            bvh.Insert(id, tight[id]);
+        }
+
+        for (int frame = 0; frame < 20; ++frame) {
+            for (ECS_RID id = 0; id < count; ++id) {
+                const glm::vec3 delta(step(rng), step(rng), step(rng));
+                tight[id].min += delta;
+                tight[id].max += delta;
+                bvh.Move(id, tight[id]);
+            }
+            assert(bvh.Validate());
+
+            for (int q = 0; q < 20; ++q) {
+                const AABB query = Box(
+                    glm::vec3(position(rng), position(rng), position(rng)),
+                    glm::vec3(5.0f)
+                );
+                const std::vector<ECS_RID> found = QuerySorted(bvh, query);
+                for (ECS_RID id = 0; id < count; ++id) {
+                    if (Overlap(tight[id], query)) {
+                        assert(std::binary_search(found.begin(), found.end(), id));
+                    }
+                }
+                assert(std::adjacent_find(found.begin(), found.end()) == found.end());
+            }
+        }
+    }
+}
+
 int main() {
     TestEmptyTree();
     TestSingleInsertRemove();
@@ -121,6 +249,13 @@ int main() {
     TestRandomInsertRemove();
     TestSortedLineStaysShallow();
     TestGrowsPastInitialCapacity();
+    TestQueryEmptyTree();
+    TestQueryOverlap();
+    TestQueryAppends();
+    TestMoveWithinFatMarginKeepsBounds();
+    TestMoveOutsideFatMarginReinserts();
+    TestMoveUnknownId();
+    TestRandomMoveQueryMatchesBruteForce();
     std::printf("bvh_tests: all passed\n");
     return 0;
 }
