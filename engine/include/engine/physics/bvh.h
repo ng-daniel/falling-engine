@@ -40,15 +40,28 @@ public:
     BVH();
     ~BVH() {}
 
-    static AABB ComputeFatAABB(AABB aabb) { 
+    /**
+     * @brief Pads aabb by FAT_AABB_MARGIN on every side
+     * also introduces displacement based padding to account for motion over the next tick
+     */
+    static AABB ComputeFatAABB(AABB aabb, glm::vec3 displacement = glm::vec3(0.0f)) {
         aabb.min -= glm::vec3(FAT_AABB_MARGIN);
         aabb.max += glm::vec3(FAT_AABB_MARGIN);
+        const glm::vec3 d = DISPLACEMENT_MULTIPLIER * displacement;
+        for (int i = 0; i < 3; ++i) {
+            if (d[i] < 0.0f) {
+                aabb.min[i] += d[i];
+            }
+            else {
+                aabb.max[i] += d[i];
+            }
+        }
         return aabb;
     }
 
     void Insert(ECS_RID id, const AABB& tight);
     void Remove(ECS_RID id);
-    void Move(ECS_RID id, const AABB& tight);
+    void Move(ECS_RID id, const AABB& tight, glm::vec3 displacement = glm::vec3(0.0f));
     void Query(const AABB& bounds, std::vector<ECS_RID>& results);
     void QueryPairs(ECS_RID id, std::vector<std::tuple<ECS_RID, ECS_RID>>& results);
 
@@ -58,7 +71,8 @@ public:
 
 private:
     static constexpr uint32_t INITIAL_CAPACITY = 8192;
-    static constexpr float FAT_AABB_MARGIN = 1.0f; // extra padding for fat AABB
+    static constexpr float FAT_AABB_MARGIN = 0.1f; // extra padding for fat AABB
+    static constexpr float DISPLACEMENT_MULTIPLIER = 4.0f; // ticks of motion to pad ahead
 
     // node pool with an implicit free list, doubles when exhausted.
     // growth invalidates BVHNode references, so never hold one across AllocateNode
