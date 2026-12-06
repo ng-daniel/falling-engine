@@ -125,9 +125,9 @@ void PhysicsManager::Tick() {
         for (auto [entityId, rb] : ecsManager.GetEntityComponentView<Rigidbody>()) {
             bvh.QueryPairs(entityId, broadphasePairs);
         }
-        if (broadphasePairs.size() > 0 ) {
-            Logger::Info("PHYSICSMANAGER::Tick", "Broadphase pairs count: " + std::to_string(broadphasePairs.size()));
-        }
+        // if (broadphasePairs.size() > 0 ) {
+        //     Logger::Info("PHYSICSMANAGER::Tick", "Broadphase pairs count: " + std::to_string(broadphasePairs.size()));
+        // }
     }
 }
 

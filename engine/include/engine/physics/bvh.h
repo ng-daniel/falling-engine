@@ -3,6 +3,7 @@
 #include "engine/ecs/ecs_runtime_id.h"
 #include <glm/vec3.hpp>
 #include <cstdint>
+#include <queue>
 #include <unordered_map>
 #include <vector>
 
@@ -63,6 +64,26 @@ private:
     // growth invalidates BVHNode references, so never hold one across AllocateNode
     std::vector<BVHNode> nodes = std::vector<BVHNode>(INITIAL_CAPACITY);
     std::unordered_map<ECS_RID, BVHNodeHandle> handles;
+
+    std::vector<BVHIndex> stack; // temporary stack for tree traversal
+                                 // used by query ops
+    
+    /// INSERTION PRIORITY QUEUE STRUCTS
+    /// ----------------------------------------
+
+    struct InsQueueEntry {
+        BVHIndex index;
+        float inheritedCost;
+        float cost;
+    };
+    struct CompareQueueEntries {
+        bool operator()(const InsQueueEntry& q1, const InsQueueEntry& q2) {
+            // defines a min heap, return true if q1 should bubble down
+            return q1.cost > q2.cost;
+        }
+    };
+    std::priority_queue<InsQueueEntry, std::vector<InsQueueEntry>, CompareQueueEntries> queue;
+
     
     BVHIndex rootIndex = INVALID_BVH_INDEX;
     uint32_t nodeCount = 0;
