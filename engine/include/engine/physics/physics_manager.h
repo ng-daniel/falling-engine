@@ -5,6 +5,7 @@
 #include "engine/physics/bvh.h"
 #include <glm/vec3.hpp>
 #include <glm/gtc/quaternion.hpp>
+#include "engine/debug/profiler.h"
 
 /**
  * @brief Manages rigidbody updates and collisions.
@@ -20,7 +21,7 @@
  */
 class PhysicsManager {
 public:
-    explicit PhysicsManager(EcsManager& ecsManager);
+    explicit PhysicsManager(EcsManager& ecsManager, Profiler& profiler);
     ~PhysicsManager();
 
     void Update(float dt);
@@ -35,6 +36,7 @@ private:
     };
 
     EcsManager& ecsManager;
+    Profiler& profiler;
     BVH bvh;
     std::vector<std::tuple<ECS_RID, ECS_RID>> broadphasePairs; 
 

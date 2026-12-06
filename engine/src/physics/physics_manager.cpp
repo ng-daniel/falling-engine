@@ -6,9 +6,10 @@
 #include "engine/ecs/components/transform.h"
 #include "engine/ecs/tfops.h"
 #include "engine/utils/transform_utils.h"
+#include "engine/debug/profiler.h"
 
-PhysicsManager::PhysicsManager(EcsManager& ecsManager)
-    : ecsManager(ecsManager) {
+PhysicsManager::PhysicsManager(EcsManager& ecsManager, Profiler& profiler)
+    : ecsManager(ecsManager), profiler(profiler) {
     ECSComponentRegistry& registry = ecsManager.GetComponentRegistry();
 
     registry.RegisterLifecycle<Rigidbody>(
@@ -78,9 +79,9 @@ void PhysicsManager::Update(float dt) {
     accumulatedTime += dt;
     bool ticked = false;
     // while loop to account for frames exceeding 2 * PHYS_DT
-    while (accumulatedTime >= PHYS_DT) {
+    if (accumulatedTime >= PHYS_DT) {
         Tick();
-        accumulatedTime -= PHYS_DT;
+        accumulatedTime = 0; // -= PHYS_DT;
         ticked = true;
     }
     if (ticked) {
@@ -94,24 +95,39 @@ void PhysicsManager::Tick() {
     /// INITIAL PHYSICS DELTA
     /// -------------------------
 
-    for (auto [entityId, rb] : view) {
-        // apply final gravity force to the rigidbody
-        if (rb.hasGravity) {
-            Rigidbody::AddForce(rb, {0.0f, -PHYS_GRAVITY * rb.mass, 0.0f});
+    {
+        ProfileScope scope(profiler, "Initial Physics Delta");
+        for (auto [entityId, rb] : view) {
+            // apply final gravity force to the rigidbody
+            if (rb.hasGravity) {
+                Rigidbody::AddForce(rb, {0.0f, -PHYS_GRAVITY * rb.mass, 0.0f});
+            }
+            Rigidbody::ResolveForces(rb, PHYS_DT);
+            rb.position += rb.velocity * PHYS_DT;
         }
-        Rigidbody::ResolveForces(rb, PHYS_DT);
-        rb.position += rb.velocity * PHYS_DT;
+    }
+
+    {
+        ProfileScope scope(profiler, "Secondary Physics Delta");    
+        for (auto [entityId, sphere] : ecsManager.GetEntityComponentView<SphereCollider>()) {
+            AABB aabb = ComputeSphereAABB(GetColliderPose(entityId), sphere);
+            //bvh.Move(entityId, aabb);
+        }
     }
 
     /// BROADPHASE COLLISION DETECTION
     /// -----------------------------------
 
-    broadphasePairs.clear();
-    for (auto [entityId, rb] : ecsManager.GetEntityComponentView<Rigidbody>()) {
-        bvh.QueryPairs(entityId, broadphasePairs);
+    {
+        ProfileScope scope(profiler, "Broadphase Collision Detection");
+        broadphasePairs.clear();
+        for (auto [entityId, rb] : ecsManager.GetEntityComponentView<Rigidbody>()) {
+            bvh.QueryPairs(entityId, broadphasePairs);
+        }
+        if (broadphasePairs.size() > 0 ) {
+            Logger::Info("PHYSICSMANAGER::Tick", "Broadphase pairs count: " + std::to_string(broadphasePairs.size()));
+        }
     }
-
-    Logger::Info("PHYSICSMANAGER::Tick", "Broadphase pairs count: " + std::to_string(broadphasePairs.size()));
 }
 
 /**

@@ -13,7 +13,7 @@ Application::Application(std::filesystem::path assetRoot)
     : assetManager(assetRoot)
     , scriptSystem(ecsManager, assetManager)
     , renderer(assetManager)
-    , physicsManager(ecsManager)
+    , physicsManager(ecsManager, profiler)
     {
     // 1. assetManager and ECS are initialized first
 
