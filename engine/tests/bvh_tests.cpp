@@ -160,34 +160,94 @@ namespace {
         assert((results == std::vector<ECS_RID>{ 99, 1 }));
     }
 
-    // tight box half extent 1 at the origin, so the stored fat box spans [-1.1, 1.1]
+    // the fat margin, measured through the public padding function so tests track its value
+    float FatMargin() {
+        return BVH::ComputeFatAABB(Box(glm::vec3(0.0f), glm::vec3(1.0f))).max.x - 1.0f;
+    }
+
+    // a thin probe box spanning [x0, x1] on x, centred on the y/z axes
+    AABB XSlab(float x0, float x1) {
+        return AABB{ glm::vec3(x0, -0.1f, -0.1f), glm::vec3(x1, 0.1f, 0.1f) };
+    }
+
+    // tight box half extent 1 at the origin, so the stored fat box spans [-1 - m, 1 + m]
     void TestMoveWithinFatMarginKeepsBounds() {
+        const float m = FatMargin();
         BVH bvh;
         bvh.Insert(1, Box(glm::vec3(0.0f), glm::vec3(1.0f)));
-        bvh.Move(1, Box(glm::vec3(0.05f, 0.0f, 0.0f), glm::vec3(1.0f)));
+        bvh.Move(1, Box(glm::vec3(0.5f * m, 0.0f, 0.0f), glm::vec3(1.0f)));
         assert(bvh.Validate());
 
-        // only the old fat box reaches x = -1.08 (a refit box would start at -1.05)
-        const AABB oldFatEdge = { glm::vec3(-1.09f, -0.1f, -0.1f), glm::vec3(-1.07f, 0.1f, 0.1f) };
-        assert((QuerySorted(bvh, oldFatEdge) == std::vector<ECS_RID>{ 1 }));
+        // only the old fat box reaches past x = -1 - m/2, where a refit box would start
+        assert((QuerySorted(bvh, XSlab(-1.0f - 0.9f * m, -1.0f - 0.8f * m))
+            == std::vector<ECS_RID>{ 1 }));
     }
 
     void TestMoveOutsideFatMarginReinserts() {
+        const float m = FatMargin();
+        const float target = 5.0f + 4.0f * m;
         BVH bvh;
         bvh.Insert(1, Box(glm::vec3(0.0f), glm::vec3(1.0f)));
-        bvh.Insert(2, Box(glm::vec3(-10.0f, 0.0f, 0.0f), glm::vec3(1.0f)));
-        bvh.Move(1, Box(glm::vec3(5.0f, 0.0f, 0.0f), glm::vec3(1.0f)));
+        bvh.Insert(2, Box(glm::vec3(-target, 0.0f, 0.0f), glm::vec3(1.0f)));
+        bvh.Move(1, Box(glm::vec3(target, 0.0f, 0.0f), glm::vec3(1.0f)));
         assert(bvh.Validate());
 
         assert(QuerySorted(bvh, Box(glm::vec3(0.0f), glm::vec3(0.5f))).empty());
-        assert((QuerySorted(bvh, Box(glm::vec3(5.0f, 0.0f, 0.0f), glm::vec3(0.5f)))
+        assert((QuerySorted(bvh, Box(glm::vec3(target, 0.0f, 0.0f), glm::vec3(0.5f)))
             == std::vector<ECS_RID>{ 1 }));
 
-        // fat box is [3.9, 6.1] on x: padded once, not twice
-        const AABB singlePad = { glm::vec3(6.05f, -0.1f, -0.1f), glm::vec3(6.08f, 0.1f, 0.1f) };
-        const AABB doublePad = { glm::vec3(6.15f, -0.1f, -0.1f), glm::vec3(6.18f, 0.1f, 0.1f) };
-        assert((QuerySorted(bvh, singlePad) == std::vector<ECS_RID>{ 1 }));
-        assert(QuerySorted(bvh, doublePad).empty());
+        // fat box ends at target + 1 + m on x: padded once, not twice
+        const float edge = target + 1.0f;
+        assert((QuerySorted(bvh, XSlab(edge + 0.5f * m, edge + 0.8f * m))
+            == std::vector<ECS_RID>{ 1 }));
+        assert(QuerySorted(bvh, XSlab(edge + 1.2f * m, edge + 1.5f * m)).empty());
+    }
+
+    // reinserting the only leaf takes the root path in both RemoveLeaf and InsertLeaf
+    void TestMoveOnlyLeaf() {
+        BVH bvh;
+        bvh.Insert(1, Box(glm::vec3(0.0f), glm::vec3(1.0f)));
+        bvh.Move(1, Box(glm::vec3(10.0f, 0.0f, 0.0f), glm::vec3(1.0f)));
+        assert(bvh.Validate());
+        assert(bvh.Height() == 0);
+        assert((QuerySorted(bvh, Box(glm::vec3(10.0f, 0.0f, 0.0f), glm::vec3(0.5f)))
+            == std::vector<ECS_RID>{ 1 }));
+        assert(QuerySorted(bvh, Box(glm::vec3(0.0f), glm::vec3(0.5f))).empty());
+    }
+
+    // reinserting one of two leaves promotes the sibling to root, then rebuilds the parent
+    void TestMoveWithTwoLeaves() {
+        BVH bvh;
+        bvh.Insert(1, Box(glm::vec3(0.0f), glm::vec3(1.0f)));
+        bvh.Insert(2, Box(glm::vec3(10.0f, 0.0f, 0.0f), glm::vec3(1.0f)));
+        bvh.Move(1, Box(glm::vec3(-10.0f, 0.0f, 0.0f), glm::vec3(1.0f)));
+        assert(bvh.Validate());
+        assert(bvh.Height() == 1);
+        assert((QuerySorted(bvh, Box(glm::vec3(-10.0f, 0.0f, 0.0f), glm::vec3(0.5f)))
+            == std::vector<ECS_RID>{ 1 }));
+    }
+
+    // handles stay valid across many reinserting moves
+    void TestMoveThenRemove() {
+        BVH bvh;
+        constexpr ECS_RID count = 64;
+        for (ECS_RID id = 0; id < count; ++id) {
+            bvh.Insert(id, Box(glm::vec3(float(id) * 3.0f, 0.0f, 0.0f), glm::vec3(1.0f)));
+        }
+        for (int step = 1; step <= 50; ++step) {
+            for (ECS_RID id = 0; id < count; ++id) {
+                bvh.Move(id, Box(
+                    glm::vec3(float(id) * 3.0f, float(step) * 5.0f, 0.0f),
+                    glm::vec3(1.0f)
+                ));
+            }
+            assert(bvh.Validate());
+        }
+        for (ECS_RID id = 0; id < count; ++id) {
+            bvh.Remove(id);
+        }
+        assert(bvh.Validate());
+        assert(bvh.Height() == -1);
     }
 
     void TestMoveUnknownId() {
@@ -254,6 +314,9 @@ int main() {
     TestQueryAppends();
     TestMoveWithinFatMarginKeepsBounds();
     TestMoveOutsideFatMarginReinserts();
+    TestMoveOnlyLeaf();
+    TestMoveWithTwoLeaves();
+    TestMoveThenRemove();
     TestMoveUnknownId();
     TestRandomMoveQueryMatchesBruteForce();
     std::printf("bvh_tests: all passed\n");

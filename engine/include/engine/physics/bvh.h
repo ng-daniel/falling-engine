@@ -46,9 +46,9 @@ public:
         return aabb;
     }
 
-    void Insert(ECS_RID id, const AABB& bounds);
+    void Insert(ECS_RID id, const AABB& tight);
     void Remove(ECS_RID id);
-    void Move(ECS_RID id, const AABB& newBounds);
+    void Move(ECS_RID id, const AABB& tight);
     void Query(const AABB& bounds, std::vector<ECS_RID>& results);
     void QueryPairs(ECS_RID id, std::vector<std::tuple<ECS_RID, ECS_RID>>& results);
 
@@ -93,6 +93,10 @@ private:
     void Grow();
     BVHIndex AllocateNode(const AABB& bounds);
     void FreeNode(BVHIndex nodeIndex);
+
+    void InsertLeaf(BVHIndex leaf);
+    void RemoveLeaf(BVHIndex leaf);
+    BVHIndex FindLeaf(ECS_RID id, const char* caller) const;
 
     bool IsLeaf(BVHIndex nodeIndex) const;
 
