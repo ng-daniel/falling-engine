@@ -52,6 +52,22 @@ int main() {
         22
     };
 
+    TestConfig ryujinPhys = {
+        GameAssets::RYUJIN7_M_MODEL.GetUUID(),
+        GameAssets::RYUJIN7_M_MATERIAL_MATERIAL.GetUUID(),
+        18,
+        18,
+        18
+    };
+
+    TestConfig ryujinPlane = {
+        GameAssets::RYUJIN7_M_MODEL.GetUUID(),
+        GameAssets::RYUJIN7_M_MATERIAL_MATERIAL.GetUUID(),
+        100,
+        1,
+        100
+    };
+
     TestConfig shark = {
         GameAssets::HAMMERHEAD_SHARK_MODEL.GetUUID(),
         GameAssets::HAMMERHEAD_SHARK_MATERIAL_MATERIAL.GetUUID(),
@@ -75,7 +91,7 @@ int main() {
     const Entity * newEntity = ecsManager.CreateEntity();
     Initializer::Initialize(
         *scriptManager.AddScript<Initializer>(*newEntity),
-        testConfig.x, testConfig.y, testConfig.z, 3.0f,
+        testConfig.x, testConfig.y, testConfig.z, 1.0f,
         testConfig.model
     );
     MaterialAsset * mat = assetManager.RequestAsset<MaterialAsset>(testConfig.material);

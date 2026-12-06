@@ -63,11 +63,13 @@ public:
     void Remove(ECS_RID id);
     void Move(ECS_RID id, const AABB& tight, glm::vec3 displacement = glm::vec3(0.0f));
     void Query(const AABB& bounds, std::vector<ECS_RID>& results);
-    void QueryPairs(ECS_RID id, std::vector<std::tuple<ECS_RID, ECS_RID>>& results);
+    void QueryPairs(ECS_RID id, AABB& bounds,std::vector<std::tuple<ECS_RID, ECS_RID>>& results);
 
     // read-only diagnostics
     bool Validate() const;  // checks structural invariants, logs the first violation found
     int Height() const;     // height of the root, -1 if empty
+
+    int lastQueryVisitedNodeCount = 0;
 
 private:
     static constexpr uint32_t INITIAL_CAPACITY = 8192;

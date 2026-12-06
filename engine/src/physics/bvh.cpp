@@ -673,6 +673,7 @@ void BVH::Query(const AABB& bounds, std::vector<ECS_RID>& results) {
     while (!stack.empty()) {
         BVHIndex index = stack.back();
         stack.pop_back();
+        lastQueryVisitedNodeCount++;
         const BVHNode& node = nodes[index];
 
         if (node.isFree) {
@@ -699,7 +700,7 @@ void BVH::Query(const AABB& bounds, std::vector<ECS_RID>& results) {
  * @param bounds 
  * @param results 
  */
-void BVH::QueryPairs(ECS_RID id, std::vector<std::tuple<ECS_RID, ECS_RID>>& results) {
+void BVH::QueryPairs(ECS_RID id, AABB& bounds,std::vector<std::tuple<ECS_RID, ECS_RID>>& results) {
     if (rootIndex == INVALID_BVH_INDEX) {
         return;
     }
@@ -707,13 +708,13 @@ void BVH::QueryPairs(ECS_RID id, std::vector<std::tuple<ECS_RID, ECS_RID>>& resu
     if (leaf == INVALID_BVH_INDEX) {
         return;
     }
-    const AABB bounds = nodes[leaf].bounds;
     stack.clear();
     stack.push_back(rootIndex);
 
     while (!stack.empty()) {
         BVHIndex index = stack.back();
         stack.pop_back();
+        lastQueryVisitedNodeCount++;
         const BVHNode& node = nodes[index];
 
         if (node.isFree) {

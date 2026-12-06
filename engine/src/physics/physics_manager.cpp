@@ -76,7 +76,6 @@ AABB PhysicsManager::ComputeSphereAABB(const Pose& pose, const SphereCollider& s
 
 void PhysicsManager::Update(float dt) {
     SyncFromTransforms();
-    accumulatedTime += dt;
     bool ticked = false;
     // while loop to account for frames exceeding 2 * PHYS_DT
     accumulatedTime = std::min(accumulatedTime + dt, PHYS_MAX_STEPS * PHYS_DT);
@@ -113,7 +112,6 @@ void PhysicsManager::Tick() {
         for (auto [entityId, sphere] : ecsManager.GetEntityComponentView<SphereCollider>()) {
             const Rigidbody* rb = ecsManager.GetComponent<Rigidbody>(entityId);
             const glm::vec3 displacement = rb ? rb->velocity * PHYS_DT : glm::vec3(0.0f);
-            
             AABB aabb = ComputeSphereAABB(GetColliderPose(entityId), sphere);
             bvh.Move(entityId, aabb, displacement);
         }
@@ -125,12 +123,15 @@ void PhysicsManager::Tick() {
     {
         ProfileScope scope(profiler, "Broadphase Collision Detection");
         broadphasePairs.clear();
+        bvh.lastQueryVisitedNodeCount = 0;
         for (auto [entityId, rb] : ecsManager.GetEntityComponentView<Rigidbody>()) {
-            bvh.QueryPairs(entityId, broadphasePairs);
+            AABB bounds = ComputeSphereAABB(GetColliderPose(entityId), *ecsManager.GetComponent<SphereCollider>(entityId));
+            bvh.QueryPairs(entityId, bounds, broadphasePairs);
         }
-        // if (broadphasePairs.size() > 0 ) {
-        //     Logger::Info("PHYSICSMANAGER::Tick", "Broadphase pairs count: " + std::to_string(broadphasePairs.size()));
-        // }
+        if (broadphasePairs.size() > 0 ) {
+            Logger::Info("PHYSICSMANAGER::Tick", "Broadphase pairs count: " + std::to_string(broadphasePairs.size()));
+            Logger::Info("PHYSICSMANAGER::Tick", "Broadphase nodes visited: " + std::to_string(bvh.lastQueryVisitedNodeCount));
+        }
     }
 }
 
