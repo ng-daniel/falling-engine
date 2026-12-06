@@ -79,9 +79,10 @@ void PhysicsManager::Update(float dt) {
     accumulatedTime += dt;
     bool ticked = false;
     // while loop to account for frames exceeding 2 * PHYS_DT
-    if (accumulatedTime >= PHYS_DT) {
+    accumulatedTime = std::min(accumulatedTime + dt, PHYS_MAX_STEPS * PHYS_DT);
+    while (accumulatedTime >= PHYS_DT) {
         Tick();
-        accumulatedTime = 0; // -= PHYS_DT;
+        accumulatedTime -= PHYS_DT;
         ticked = true;
     }
     if (ticked) {
@@ -111,7 +112,7 @@ void PhysicsManager::Tick() {
         ProfileScope scope(profiler, "Secondary Physics Delta");    
         for (auto [entityId, sphere] : ecsManager.GetEntityComponentView<SphereCollider>()) {
             AABB aabb = ComputeSphereAABB(GetColliderPose(entityId), sphere);
-            //bvh.Move(entityId, aabb);
+            bvh.Move(entityId, aabb);
         }
     }
 

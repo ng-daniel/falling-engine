@@ -57,7 +57,7 @@ public:
 
 private:
     static constexpr uint32_t INITIAL_CAPACITY = 8192;
-    static constexpr float FAT_AABB_MARGIN = 2.0f; // extra padding for fat AABB
+    static constexpr float FAT_AABB_MARGIN = 1.0f; // extra padding for fat AABB
 
     // node pool with an implicit free list, doubles when exhausted.
     // growth invalidates BVHNode references, so never hold one across AllocateNode
