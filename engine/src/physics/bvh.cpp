@@ -189,35 +189,42 @@ namespace {
 }
 
 /**
- * @brief 3 steps:
- * 1. Find the best option for a sibling to insert into.
- * 2. Modify the tree to insert the sibling.
- * 3. Refit Ancestor AABBs.
- * 
- * @param id 
- * @param request 
+ * @brief Allocates a leaf for id with the fat AABB of tight, and links it into the tree.
+ *
+ * @param id
+ * @param tight
  */
-void BVH::Insert(ECS_RID id, const AABB& req) {
+void BVH::Insert(ECS_RID id, const AABB& tight) {
     if (handles.contains(id)) {
         Logger::Error("BVH::Insert", "ECS runtime ID already exists in the tree/handle mapping.");
         return;
     }
 
-    // request is the tight AABB, convert to fat aabb before insertion
-    AABB request = BVH::ComputeFatAABB(req);
-    
+    const BVHIndex leaf = AllocateNode(ComputeFatAABB(tight));
+    nodes[leaf].entityId = id;
+    handles.emplace(id, BVHNodeHandle{ leaf, nodes[leaf].generation });
+    InsertLeaf(leaf);
+}
+
+/**
+ * @brief Links an allocated, unlinked leaf into the tree using its current bounds.
+ * 3 steps:
+ * 1. Find the best option for a sibling to insert into.
+ * 2. Modify the tree to insert the sibling.
+ * 3. Refit Ancestor AABBs.
+ *
+ * Allocates one internal node, which may grow the pool.
+ *
+ * @param leaf
+ */
+void BVH::InsertLeaf(BVHIndex leaf) {
+    // copy: AllocateNode below may grow the pool
+    const AABB request = nodes[leaf].bounds;
+
     // empty tree case
     if (rootIndex == INVALID_BVH_INDEX) {
-        rootIndex = AllocateNode(request);
-        if (rootIndex == INVALID_BVH_INDEX) {
-            Logger::Error("BVH::Insert", "Allocate node failed.");
-            return;
-        }
-        handles.emplace(id, BVHNodeHandle{
-            rootIndex,
-            nodes[rootIndex].generation
-        });
-        nodes[rootIndex].entityId = id;    
+        rootIndex = leaf;
+        nodes[leaf].parent = INVALID_BVH_INDEX;
         return;
     }
     
@@ -285,32 +292,20 @@ void BVH::Insert(ECS_RID id, const AABB& req) {
     /// PHASE 2: MODIFY TREE TO ADD NODE
     /// -----------------------------------------
 
-    AABB parentBounds = Union(request, nodes[bestIndex].bounds);
-    
-    BVHIndex newParentIndex = AllocateNode(parentBounds);
-    if (newParentIndex == INVALID_BVH_INDEX) {
-        Logger::Error("BVH::Insert", "Allocation failed.");
-        return;
-    }
-    BVHIndex requestIndex = AllocateNode(request);
-    if (requestIndex == INVALID_BVH_INDEX) {
-        Logger::Error("BVH::Insert", "Allocation failed.");
-        FreeNode(newParentIndex);
-        return;
-    }
+    const BVHIndex newParentIndex = AllocateNode(Union(request, nodes[bestIndex].bounds));
 
-    // take node references only after both allocations, since AllocateNode may grow the pool
+    // take node references only after the allocation, since AllocateNode may grow the pool
     BVHNode& newParentNode = nodes[newParentIndex];
     BVHNode& siblingNode = nodes[bestIndex];
-    BVHNode& requestNode = nodes[requestIndex];
+    BVHNode& leafNode = nodes[leaf];
 
-    BVHIndex oldParentIndex = siblingNode.parent;
+    const BVHIndex oldParentIndex = siblingNode.parent;
     
-    newParentNode.parent = siblingNode.parent;
+    newParentNode.parent = oldParentIndex;
     newParentNode.leftChild = bestIndex;
-    newParentNode.rightChild = requestIndex;
+    newParentNode.rightChild = leaf;
     siblingNode.parent = newParentIndex;
-    requestNode.parent = newParentIndex;
+    leafNode.parent = newParentIndex;
     
     if (oldParentIndex == INVALID_BVH_INDEX) {
         rootIndex = newParentIndex;
@@ -324,7 +319,7 @@ void BVH::Insert(ECS_RID id, const AABB& req) {
             oldParentNode.rightChild = newParentIndex;
         }
         else {
-            Logger::Error("BVH::Insert", "Invalid BVH tree.");
+            Logger::Error("BVH::InsertLeaf", "Invalid BVH tree.");
         }
     }
 
@@ -332,57 +327,42 @@ void BVH::Insert(ECS_RID id, const AABB& req) {
     /// -----------------------------------------
 
     RefitAndOptimize(newParentIndex);
-
-    // mini phase 4: ecs mapping
-    
-    handles.emplace(id, BVHNodeHandle{
-        requestIndex,
-        requestNode.generation
-    });
-    nodes[requestIndex].entityId = id;    
-
-    // done!
-    return;
 }
 
 /// REMOVAL
 /// -----------------------------------------
 
 /**
- * @brief Removes the leaf for id by freeing its parent and replacing it's position
- * with the sibling that wasn't removed. Also refits and rotates ancestors to maintain
- * an optimized tree.
+ * @brief Unlinks and frees the leaf for id.
  *
  * @param id
  */
 void BVH::Remove(ECS_RID id) {
-    auto it = handles.find(id);
-    if (it == handles.end()) {
-        Logger::Error("BVH::Remove", "ECS runtime ID not found in the tree/handle mapping.");
+    const BVHIndex leaf = FindLeaf(id, "BVH::Remove");
+    if (leaf == INVALID_BVH_INDEX) {
         return;
     }
+    handles.erase(id);
+    RemoveLeaf(leaf);
+    FreeNode(leaf);
+}
 
-    const BVHNodeHandle handle = it->second;
-    handles.erase(it);
-
-    const BVHIndex leafIndex = handle.index;
-    if (leafIndex >= nodes.size() ||
-        nodes[leafIndex].isFree ||
-        nodes[leafIndex].generation != handle.generation ||
-        !IsLeaf(leafIndex)) {
-        Logger::Error("BVH::Remove", "Stale or invalid BVH handle.");
-        return;
-    }
-
-    if (leafIndex == rootIndex) {
-        FreeNode(leafIndex);
+/**
+ * @brief Unlinks a leaf by freeing its parent and replacing the parent's position
+ * with the sibling that wasn't removed. Also refits and rotates ancestors to maintain
+ * an optimized tree. The leaf itself stays allocated.
+ *
+ * @param leaf
+ */
+void BVH::RemoveLeaf(BVHIndex leaf) {
+    if (leaf == rootIndex) {
         rootIndex = INVALID_BVH_INDEX;
         return;
     }
 
-    const BVHIndex parentIndex = nodes[leafIndex].parent;
+    const BVHIndex parentIndex = nodes[leaf].parent;
     const BVHIndex grandparentIndex = nodes[parentIndex].parent;
-    const BVHIndex siblingIndex = nodes[parentIndex].leftChild == leafIndex
+    const BVHIndex siblingIndex = nodes[parentIndex].leftChild == leaf
         ? nodes[parentIndex].rightChild
         : nodes[parentIndex].leftChild;
 
@@ -402,9 +382,30 @@ void BVH::Remove(ECS_RID id) {
     }
 
     FreeNode(parentIndex);
-    FreeNode(leafIndex);
+    nodes[leaf].parent = INVALID_BVH_INDEX;
 
     RefitAndOptimize(grandparentIndex);
+}
+
+/**
+ * @brief Resolves id's handle to its leaf index, or INVALID_BVH_INDEX (logged under
+ * caller) if the id is unknown or its handle is stale.
+ */
+BVHIndex BVH::FindLeaf(ECS_RID id, const char* caller) const {
+    const auto it = handles.find(id);
+    if (it == handles.end()) {
+        Logger::Error(caller, "ECS runtime ID not found in the tree/handle mapping.");
+        return INVALID_BVH_INDEX;
+    }
+    const BVHNodeHandle handle = it->second;
+    if (handle.index >= nodes.size() ||
+        nodes[handle.index].isFree ||
+        nodes[handle.index].generation != handle.generation ||
+        !IsLeaf(handle.index)) {
+        Logger::Error(caller, "Stale or invalid BVH handle.");
+        return INVALID_BVH_INDEX;
+    }
+    return handle.index;
 }
 
 
@@ -639,32 +640,21 @@ namespace {
     }
 }
 
-void BVH::Move(ECS_RID id, const AABB& newBounds) {
-    auto it = handles.find(id);
-    if (it == handles.end()) {
-        Logger::Error("BVH::Move", "Handle not found.");
+void BVH::Move(ECS_RID id, const AABB& tight) {
+    const BVHIndex leaf = FindLeaf(id, "BVH::Move");
+    if (leaf == INVALID_BVH_INDEX) {
         return;
     }
-    BVHNodeHandle handle = it->second;
-    BVHIndex nodeIndex = handle.index;
-    BVHNode& node = nodes[nodeIndex];
-    if (node.isFree) {
-        Logger::Error("BVH::Move", "Node is free.");
-        return;
-    }
-    if (handle.generation != node.generation) {
-        Logger::Error("BVH::Move", "Generation mismatch.");
-        return;
-    }
-    
-    if (WithinBounds(node.bounds, newBounds)) {
-        // new bounds are still within the fat AABB, no need to update
+    if (WithinBounds(nodes[leaf].bounds, tight)) {
+        // still within the fat AABB, no need to update
         return;
     }
 
-    // otherwise update the node's bounds and refit the trees
-    Remove(id);
-    Insert(id, newBounds); // Insert pads to the fat AABB
+    // relink the same leaf: no handle changes, and the internal node RemoveLeaf frees
+    // is the one InsertLeaf allocates
+    RemoveLeaf(leaf);
+    nodes[leaf].bounds = ComputeFatAABB(tight);
+    InsertLeaf(leaf);
 }
 
 /**
@@ -715,10 +705,11 @@ void BVH::QueryPairs(ECS_RID id, std::vector<std::tuple<ECS_RID, ECS_RID>>& resu
     if (rootIndex == INVALID_BVH_INDEX) {
         return;
     }
-    if (handles.find(id) == handles.end()) {
+    const BVHIndex leaf = FindLeaf(id, "BVH::QueryPairs");
+    if (leaf == INVALID_BVH_INDEX) {
         return;
     }
-    AABB bounds = nodes[handles[id].index].bounds;
+    const AABB bounds = nodes[leaf].bounds;
     stack.clear();
     stack.push_back(rootIndex);
 
