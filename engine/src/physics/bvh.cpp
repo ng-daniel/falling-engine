@@ -623,16 +623,16 @@ bool BVH::Validate() const {
 
 namespace {
     /**
-    * @brief Does outer completely encapsulate inner?
-    */
+     * @brief Does outer completely encapsulate inner?
+     */
     bool WithinBounds(const AABB& outer, const AABB& inner) {
         return outer.min.x <= inner.min.x && outer.min.y <= inner.min.y && outer.min.z <= inner.min.z &&
             outer.max.x >= inner.max.x && outer.max.y >= inner.max.y && outer.max.z >= inner.max.z;
     }
 
-    /*
-    * @brief Do a and b overlap?
-    */
+    /**
+     * @brief Do a and b overlap?
+     */
     bool Overlaps(const AABB& a, const AABB& b) {
         return a.min.x <= b.max.x && a.max.x >= b.min.x &&
             a.min.y <= b.max.y && a.max.y >= b.min.y &&
@@ -640,7 +640,7 @@ namespace {
     }
 }
 
-void BVH::Move(ECS_RID id, const AABB& tight) {
+void BVH::Move(ECS_RID id, const AABB& tight, glm::vec3 displacement) {
     const BVHIndex leaf = FindLeaf(id, "BVH::Move");
     if (leaf == INVALID_BVH_INDEX) {
         return;
@@ -650,10 +650,8 @@ void BVH::Move(ECS_RID id, const AABB& tight) {
         return;
     }
 
-    // relink the same leaf: no handle changes, and the internal node RemoveLeaf frees
-    // is the one InsertLeaf allocates
     RemoveLeaf(leaf);
-    nodes[leaf].bounds = ComputeFatAABB(tight);
+    nodes[leaf].bounds = ComputeFatAABB(tight, displacement);
     InsertLeaf(leaf);
 }
 

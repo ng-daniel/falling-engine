@@ -250,6 +250,48 @@ namespace {
         assert(bvh.Height() == -1);
     }
 
+    void TestFatAABBStretchesAlongDisplacement() {
+        const float m = FatMargin();
+        const float d = 0.5f;
+        const AABB fat = BVH::ComputeFatAABB(
+            Box(glm::vec3(0.0f), glm::vec3(1.0f)),
+            glm::vec3(d, -d, 0.0f)
+        );
+        const float ahead = 4.0f * d; // DISPLACEMENT_MULTIPLIER ticks of motion
+        const float eps = 1e-5f;
+        assert(std::abs(fat.max.x - (1.0f + m + ahead)) < eps);
+        assert(std::abs(fat.min.x - (-1.0f - m)) < eps);
+        assert(std::abs(fat.min.y - (-1.0f - m - ahead)) < eps);
+        assert(std::abs(fat.max.y - (1.0f + m)) < eps);
+        assert(std::abs(fat.min.z - (-1.0f - m)) < eps);
+        assert(std::abs(fat.max.z - (1.0f + m)) < eps);
+    }
+
+    // after one reinsert with velocity, the next few steps along it stay inside the box
+    void TestMoveWithVelocityDefersReinsert() {
+        const float m = FatMargin();
+        const float s = 0.5f;
+        const glm::vec3 displacement(s, 0.0f, 0.0f);
+        const float start = 10.0f + 4.0f * m; // outside the initial fat box
+        BVH bvh;
+        bvh.Insert(1, Box(glm::vec3(0.0f), glm::vec3(1.0f)));
+        bvh.Move(1, Box(glm::vec3(start, 0.0f, 0.0f), glm::vec3(1.0f)), displacement);
+
+        // stretched box ends at start + 1 + m + 4s on x
+        const float farEdge = start + 1.0f + m + 4.0f * s;
+        const AABB farProbe = XSlab(farEdge - 0.05f, farEdge - 0.01f);
+        assert((QuerySorted(bvh, farProbe) == std::vector<ECS_RID>{ 1 }));
+
+        for (int step = 1; step <= 3; ++step) {
+            const float x = start + float(step) * s;
+            bvh.Move(1, Box(glm::vec3(x, 0.0f, 0.0f), glm::vec3(1.0f)), displacement);
+            assert(bvh.Validate());
+            // a rebuild would have moved the far edge to x + 1 + m + 4s
+            assert((QuerySorted(bvh, farProbe) == std::vector<ECS_RID>{ 1 }));
+            assert(QuerySorted(bvh, XSlab(farEdge + 0.01f, farEdge + 0.05f)).empty());
+        }
+    }
+
     void TestMoveUnknownId() {
         BVH bvh;
         bvh.Insert(1, Box(glm::vec3(0.0f), glm::vec3(1.0f)));
@@ -281,7 +323,7 @@ namespace {
                 const glm::vec3 delta(step(rng), step(rng), step(rng));
                 tight[id].min += delta;
                 tight[id].max += delta;
-                bvh.Move(id, tight[id]);
+                bvh.Move(id, tight[id], delta);
             }
             assert(bvh.Validate());
 
@@ -317,6 +359,8 @@ int main() {
     TestMoveOnlyLeaf();
     TestMoveWithTwoLeaves();
     TestMoveThenRemove();
+    TestFatAABBStretchesAlongDisplacement();
+    TestMoveWithVelocityDefersReinsert();
     TestMoveUnknownId();
     TestRandomMoveQueryMatchesBruteForce();
     std::printf("bvh_tests: all passed\n");

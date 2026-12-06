@@ -111,8 +111,11 @@ void PhysicsManager::Tick() {
     {
         ProfileScope scope(profiler, "Secondary Physics Delta");    
         for (auto [entityId, sphere] : ecsManager.GetEntityComponentView<SphereCollider>()) {
+            const Rigidbody* rb = ecsManager.GetComponent<Rigidbody>(entityId);
+            const glm::vec3 displacement = rb ? rb->velocity * PHYS_DT : glm::vec3(0.0f);
+            
             AABB aabb = ComputeSphereAABB(GetColliderPose(entityId), sphere);
-            bvh.Move(entityId, aabb);
+            bvh.Move(entityId, aabb, displacement);
         }
     }
 
