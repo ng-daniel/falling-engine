@@ -186,22 +186,6 @@ namespace {
     float GetCostLower(const AABB& request, float inheritedCost) {
         return SA(request) + inheritedCost;
     }
-
-    /// INSERTION PRIORITY QUEUE STRUCTS
-    /// ----------------------------------------
-
-    struct InsQueueEntry {
-        BVHIndex index;
-        float inheritedCost;
-        float cost;
-    };
-    struct CompareQueueEntries {
-        bool operator()(const InsQueueEntry& q1, const InsQueueEntry& q2) {
-            // defines a min heap, return true if q1 should bubble down
-            return q1.cost > q2.cost;
-        }
-    };
-
 }
 
 /**
@@ -243,7 +227,9 @@ void BVH::Insert(ECS_RID id, const AABB& req) {
     float bestCost = std::numeric_limits<float>::max();
     BVHIndex bestIndex = INVALID_BVH_INDEX;
     
-    std::priority_queue<InsQueueEntry, std::vector<InsQueueEntry>, CompareQueueEntries> queue;
+    while (!queue.empty()) {
+        queue.pop();
+    }
 
     InsQueueEntry rootEntry = {
         rootIndex,
@@ -693,7 +679,7 @@ void BVH::Query(const AABB& bounds, std::vector<ECS_RID>& results) {
         return;
     }
 
-    std::vector<BVHIndex> stack;
+    stack.clear();
     stack.push_back(rootIndex);
 
     while (!stack.empty()) {
@@ -733,7 +719,7 @@ void BVH::QueryPairs(ECS_RID id, std::vector<std::tuple<ECS_RID, ECS_RID>>& resu
         return;
     }
     AABB bounds = nodes[handles[id].index].bounds;
-    std::vector<BVHIndex> stack;
+    stack.clear();
     stack.push_back(rootIndex);
 
     while (!stack.empty()) {
