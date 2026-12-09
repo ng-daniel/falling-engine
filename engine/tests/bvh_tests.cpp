@@ -342,6 +342,129 @@ namespace {
             }
         }
     }
+
+    std::vector<ColliderPair> SortedPairs(std::vector<ColliderPair> pairs) {
+        std::sort(pairs.begin(), pairs.end());
+        return pairs;
+    }
+
+    // every insert is a move: the first UpdatePairs reports each overlap once,
+    // and a tick where nothing moved reports nothing and visits no nodes
+    void TestUpdatePairsInsertThenStationary() {
+        BVH bvh;
+        bvh.Insert(1, Box(glm::vec3(0.0f), glm::vec3(1.0f)));
+        bvh.Insert(2, Box(glm::vec3(1.5f, 0.0f, 0.0f), glm::vec3(1.0f)));
+        bvh.Insert(3, Box(glm::vec3(20.0f, 0.0f, 0.0f), glm::vec3(1.0f)));
+
+        std::vector<ColliderPair> pairs;
+        std::vector<ECS_RID> moved;
+        bvh.UpdatePairs(pairs, moved);
+        assert((SortedPairs(pairs) == std::vector<ColliderPair>{ { 1, 2 } }));
+        std::sort(moved.begin(), moved.end());
+        assert((moved == std::vector<ECS_RID>{ 1, 2, 3 }));
+
+        bvh.Move(1, Box(glm::vec3(0.0f), glm::vec3(1.0f))); // inside its fat box, no reinsert
+        bvh.UpdatePairs(pairs, moved);
+        assert(pairs.empty());
+        assert(moved.empty());
+        assert(bvh.lastQueryVisitedNodeCount == 0);
+    }
+
+    // a leaf that moved and was then removed before UpdatePairs is not reported,
+    // and re-adding the same id in the same tick reports only the new leaf
+    void TestUpdatePairsSkipsRemovedLeaf() {
+        BVH bvh;
+        bvh.Insert(1, Box(glm::vec3(0.0f), glm::vec3(1.0f)));
+        bvh.Insert(2, Box(glm::vec3(1.5f, 0.0f, 0.0f), glm::vec3(1.0f)));
+        bvh.Insert(3, Box(glm::vec3(20.0f, 0.0f, 0.0f), glm::vec3(1.0f)));
+        std::vector<ColliderPair> pairs;
+        std::vector<ECS_RID> moved;
+        bvh.UpdatePairs(pairs, moved);
+
+        bvh.Move(1, Box(glm::vec3(-10.0f, 0.0f, 0.0f), glm::vec3(1.0f)));
+        bvh.Remove(1);
+        bvh.UpdatePairs(pairs, moved);
+        assert(pairs.empty());
+        assert(moved.empty());
+
+        bvh.Move(2, Box(glm::vec3(-10.0f, 0.0f, 0.0f), glm::vec3(1.0f)));
+        bvh.Remove(2);
+        bvh.Insert(2, Box(glm::vec3(20.5f, 0.0f, 0.0f), glm::vec3(1.0f)));
+        bvh.UpdatePairs(pairs, moved);
+        assert((pairs == std::vector<ColliderPair>{ { 2, 3 } }));
+        assert((moved == std::vector<ECS_RID>{ 2 }));
+        assert(bvh.Validate());
+    }
+
+    // after random moves, UpdatePairs reports exactly the fat overlaps that involve a
+    // reinserted leaf, each once, and moved holds exactly the reinserted leaves
+    void TestUpdatePairsMatchesBruteForce() {
+        BVH bvh;
+        std::mt19937 rng(7);
+        std::uniform_real_distribution<float> position(-15.0f, 15.0f);
+        std::uniform_real_distribution<float> step(-1.0f, 1.0f);
+        std::uniform_real_distribution<float> extent(0.2f, 2.0f);
+        std::bernoulli_distribution moves(0.3);
+
+        constexpr ECS_RID count = 300;
+        std::vector<AABB> tight(count);
+        for (ECS_RID id = 0; id < count; ++id) {
+            tight[id] = Box(
+                glm::vec3(position(rng), position(rng), position(rng)),
+                glm::vec3(extent(rng), extent(rng), extent(rng))
+            );
+            bvh.Insert(id, tight[id]);
+        }
+
+        std::vector<ColliderPair> pairs;
+        std::vector<ECS_RID> moved;
+        for (int tick = 0; tick < 30; ++tick) {
+            std::vector<AABB> fatBefore(count);
+            for (ECS_RID id = 0; id < count; ++id) {
+                fatBefore[id] = *bvh.GetFatAABB(id);
+            }
+            for (ECS_RID id = 0; id < count; ++id) {
+                if (!moves(rng)) {
+                    continue;
+                }
+                const glm::vec3 delta(step(rng), step(rng), step(rng));
+                tight[id].min += delta;
+                tight[id].max += delta;
+                bvh.Move(id, tight[id], delta);
+            }
+
+            bvh.UpdatePairs(pairs, moved);
+            assert(bvh.Validate());
+
+            // tick 0 also carries the initial inserts, so derive the moved set from the tree
+            std::vector<bool> isMoved(count, tick == 0);
+            if (tick > 0) {
+                for (ECS_RID id = 0; id < count; ++id) {
+                    const AABB fat = *bvh.GetFatAABB(id);
+                    isMoved[id] = fat.min != fatBefore[id].min || fat.max != fatBefore[id].max;
+                }
+            }
+            std::vector<ECS_RID> expectedMoved;
+            for (ECS_RID id = 0; id < count; ++id) {
+                if (isMoved[id]) {
+                    expectedMoved.push_back(id);
+                }
+            }
+            std::sort(moved.begin(), moved.end());
+            assert(moved == expectedMoved);
+
+            std::vector<ColliderPair> expected;
+            for (ECS_RID a = 0; a < count; ++a) {
+                for (ECS_RID b = a + 1; b < count; ++b) {
+                    if ((isMoved[a] || isMoved[b]) &&
+                        Overlap(*bvh.GetFatAABB(a), *bvh.GetFatAABB(b))) {
+                        expected.push_back({ a, b });
+                    }
+                }
+            }
+            assert(SortedPairs(pairs) == expected);
+        }
+    }
 }
 
 int main() {
@@ -363,6 +486,9 @@ int main() {
     TestMoveWithVelocityDefersReinsert();
     TestMoveUnknownId();
     TestRandomMoveQueryMatchesBruteForce();
+    TestUpdatePairsInsertThenStationary();
+    TestUpdatePairsSkipsRemovedLeaf();
+    TestUpdatePairsMatchesBruteForce();
     std::printf("bvh_tests: all passed\n");
     return 0;
 }

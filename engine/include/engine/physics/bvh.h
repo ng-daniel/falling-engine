@@ -1,8 +1,10 @@
 #pragma once
 
 #include "engine/ecs/ecs_runtime_id.h"
+#include "engine/physics/physics_structures.h"
 #include <glm/vec3.hpp>
 #include <cstdint>
+#include <optional>
 #include <queue>
 #include <unordered_map>
 #include <vector>
@@ -33,6 +35,7 @@ struct BVHNode {
     uint32_t generation = 0;
     uint16_t height = 0;                        // leaf = 0, internal = 1 + max(child heights)
     bool isFree = true;
+    bool moved = false;                         // leaf is in the move buffer (fat AABB changed since the last UpdatePairs)
 };
 
 class BVH {
@@ -63,11 +66,24 @@ public:
     void Remove(ECS_RID id);
     void Move(ECS_RID id, const AABB& tight, glm::vec3 displacement = glm::vec3(0.0f));
     void Query(const AABB& bounds, std::vector<ECS_RID>& results);
-    void QueryPairs(ECS_RID id, AABB& bounds,std::vector<std::tuple<ECS_RID, ECS_RID>>& results);
+
+    /**
+     * @brief Queries every leaf whose fat AABB changed (inserted or reinserted) since the
+     * last call against the tree, then empties the move buffer.
+     *
+     * @param outPairs every fat AABB overlap involving at least one moved leaf, each exactly once.
+     * @param outMoved the ids of the moved leaves that are still in the tree.
+     * Clear both these output arrays first, purely output no input
+     * 
+     * @note Pairs between two leaves that did not move are not reported,
+     * since this means their fat AABBs have not changed ie. no possible new overlap pair
+     */
+    void UpdatePairs(std::vector<ColliderPair>& outPairs, std::vector<ECS_RID>& outMoved);
 
     // read-only diagnostics
     bool Validate() const;  // checks structural invariants, logs the first violation found
     int Height() const;     // height of the root, -1 if empty
+    std::optional<AABB> GetFatAABB(ECS_RID id) const; // stored (fat) bounds, nullopt if id is not in the tree
 
     int lastQueryVisitedNodeCount = 0;
 
@@ -83,6 +99,10 @@ private:
 
     std::vector<BVHIndex> stack; // temporary stack for tree traversal
                                  // used by query ops
+
+    // leaves whose fat AABB changed since the last UpdatePairs. the generation makes an
+    // entry stale once its leaf is freed, so Remove does not need to search the buffer
+    std::vector<BVHNodeHandle> moveBuffer;
     
     /// INSERTION PRIORITY QUEUE STRUCTS
     /// ----------------------------------------
@@ -111,12 +131,15 @@ private:
     void FreeNode(BVHIndex nodeIndex);
 
     void InsertLeaf(BVHIndex leaf);
+    void MarkMoved(BVHIndex leaf);
     void RemoveLeaf(BVHIndex leaf);
     BVHIndex FindLeaf(ECS_RID id, const char* caller) const;
 
     bool IsLeaf(BVHIndex nodeIndex) const;
 
-    // tree maintenance
+    /// TREE MAINTENANCE
+    /// ------------------
+
     void Refit(BVHIndex nodeIndex);
     void Rotate(BVHIndex nodeIndex);
     void SwapAuntNephew(BVHIndex nodeIndex, BVHIndex uncle, BVHIndex nephew);

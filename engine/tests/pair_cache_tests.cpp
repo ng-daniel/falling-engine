@@ -1,0 +1,165 @@
+#include "engine/physics/bvh.h"
+#include "engine/physics/pair_cache.h"
+
+#include <algorithm>
+#include <cassert>
+#include <cstdio>
+#include <random>
+#include <vector>
+
+namespace {
+    AABB Box(const glm::vec3& center, const glm::vec3& halfExtents) {
+        return AABB{ center - halfExtents, center + halfExtents };
+    }
+
+    bool Overlap(const AABB& a, const AABB& b) {
+        return a.min.x <= b.max.x && a.max.x >= b.min.x &&
+               a.min.y <= b.max.y && a.max.y >= b.min.y &&
+               a.min.z <= b.max.z && a.max.z >= b.min.z;
+    }
+
+    std::vector<ColliderPair> Sorted(std::span<const ColliderPair> pairs) {
+        std::vector<ColliderPair> sorted(pairs.begin(), pairs.end());
+        std::sort(sorted.begin(), sorted.end());
+        return sorted;
+    }
+
+    // the same steps as PhysicsManager: BVH move buffer feeding the pair cache
+    struct Broadphase {
+        BVH bvh;
+        PairCache cache;
+        std::vector<ColliderPair> found;
+        std::vector<ECS_RID> moved;
+
+        void Remove(ECS_RID id) {
+            bvh.Remove(id);
+            cache.Invalidate(id);
+        }
+
+        void Update() {
+            bvh.UpdatePairs(found, moved);
+            for (const ECS_RID id : moved) {
+                cache.Invalidate(id);
+            }
+            cache.Update(found);
+        }
+    };
+
+    void TestUpdateReplacesInvalidatedPairs() {
+        PairCache cache;
+        cache.Invalidate(1);
+        cache.Invalidate(4);
+        std::vector<ColliderPair> found{ { 1, 2 }, { 1, 3 }, { 4, 5 } };
+        cache.Update(found);
+        assert((Sorted(cache.Pairs()) == std::vector<ColliderPair>{ { 1, 2 }, { 1, 3 }, { 4, 5 } }));
+
+        // 1 moved away from 2: its pairs are rebuilt, (4,5) is untouched
+        cache.Invalidate(1);
+        found = { { 1, 3 } };
+        cache.Update(found);
+        assert((Sorted(cache.Pairs()) == std::vector<ColliderPair>{ { 1, 3 }, { 4, 5 } }));
+
+        // nothing invalidated: nothing changes
+        cache.Update({});
+        assert((Sorted(cache.Pairs()) == std::vector<ColliderPair>{ { 1, 3 }, { 4, 5 } }));
+    }
+
+    void TestRemovedColliderDropsItsPairs() {
+        PairCache cache;
+        cache.Invalidate(1);
+        cache.Invalidate(2);
+        cache.Invalidate(4);
+        std::vector<ColliderPair> found{ { 1, 2 }, { 2, 3 }, { 4, 5 } };
+        cache.Update(found);
+
+        cache.Invalidate(2); // removed: invalidated with no replacement pairs
+        cache.Update({});
+        assert((Sorted(cache.Pairs()) == std::vector<ColliderPair>{ { 4, 5 } }));
+    }
+
+    // a static collider with a lower id than the body it overlaps must still be paired
+    void TestStaticColliderWithLowerId() {
+        Broadphase broadphase;
+        broadphase.bvh.Insert(0, Box(glm::vec3(0.0f), glm::vec3(1.0f)));   // static
+        broadphase.bvh.Insert(5, Box(glm::vec3(10.0f), glm::vec3(1.0f)));  // body, far away
+        broadphase.Update();
+        assert(broadphase.cache.Pairs().empty());
+
+        broadphase.bvh.Move(5, Box(glm::vec3(1.5f, 0.0f, 0.0f), glm::vec3(1.0f)));
+        broadphase.Update();
+        assert((Sorted(broadphase.cache.Pairs()) == std::vector<ColliderPair>{ { 0, 5 } }));
+    }
+
+    // random moves, removals and re-inserts of freed ids: after every update the cache
+    // holds exactly the pairs of live colliders whose fat AABBs overlap
+    void TestRandomMatchesBruteForce() {
+        Broadphase broadphase;
+        std::mt19937 rng(1234);
+        std::uniform_real_distribution<float> position(-15.0f, 15.0f);
+        std::uniform_real_distribution<float> step(-1.0f, 1.0f);
+        std::uniform_real_distribution<float> extent(0.2f, 2.0f);
+        std::bernoulli_distribution moves(0.5);
+        std::bernoulli_distribution churn(0.03);
+
+        auto randomBox = [&]() {
+            return Box(
+                glm::vec3(position(rng), position(rng), position(rng)),
+                glm::vec3(extent(rng), extent(rng), extent(rng))
+            );
+        };
+
+        constexpr ECS_RID count = 300;
+        std::vector<AABB> tight(count);
+        std::vector<bool> alive(count, true);
+        for (ECS_RID id = 0; id < count; ++id) {
+            tight[id] = randomBox();
+            broadphase.bvh.Insert(id, tight[id]);
+        }
+
+        for (int tick = 0; tick < 40; ++tick) {
+            for (ECS_RID id = 0; id < count; ++id) {
+                if (churn(rng)) {
+                    // remove a live collider, or re-add a removed one (id reuse)
+                    if (alive[id]) {
+                        broadphase.Remove(id);
+                    }
+                    else {
+                        tight[id] = randomBox();
+                        broadphase.bvh.Insert(id, tight[id]);
+                    }
+                    alive[id] = !alive[id];
+                    continue;
+                }
+                if (alive[id] && moves(rng)) {
+                    const glm::vec3 delta(step(rng), step(rng), step(rng));
+                    tight[id].min += delta;
+                    tight[id].max += delta;
+                    broadphase.bvh.Move(id, tight[id], delta);
+                }
+            }
+
+            broadphase.Update();
+            assert(broadphase.bvh.Validate());
+
+            std::vector<ColliderPair> expected;
+            for (ECS_RID a = 0; a < count; ++a) {
+                for (ECS_RID b = a + 1; b < count; ++b) {
+                    if (alive[a] && alive[b] &&
+                        Overlap(*broadphase.bvh.GetFatAABB(a), *broadphase.bvh.GetFatAABB(b))) {
+                        expected.push_back({ a, b });
+                    }
+                }
+            }
+            assert(Sorted(broadphase.cache.Pairs()) == expected);
+        }
+    }
+}
+
+int main() {
+    TestUpdateReplacesInvalidatedPairs();
+    TestRemovedColliderDropsItsPairs();
+    TestStaticColliderWithLowerId();
+    TestRandomMatchesBruteForce();
+    std::printf("pair_cache_tests: all passed\n");
+    return 0;
+}

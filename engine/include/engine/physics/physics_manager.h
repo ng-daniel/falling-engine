@@ -3,6 +3,7 @@
 #include "engine/ecs/ecs_manager.h"
 #include "engine/physics/components/sphere_collider.h"
 #include "engine/physics/bvh.h"
+#include "engine/physics/pair_cache.h"
 #include <glm/vec3.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include "engine/debug/profiler.h"
@@ -18,6 +19,9 @@
  * SyncToTransforms writes the poses back to the Transforms once per frame
  *
  * Collider additions/deletions in the BVH are handled through ECS lifecycle hooks
+ *
+ * Broadphase pairs persist across ticks in pairCache; each tick only the colliders whose
+ * fat AABB changed (the BVH move buffer) are queried
  */
 class PhysicsManager {
 public:
@@ -38,7 +42,11 @@ private:
     EcsManager& ecsManager;
     Profiler& profiler;
     BVH bvh;
-    std::vector<std::tuple<ECS_RID, ECS_RID>> broadphasePairs; 
+    PairCache pairCache;
+
+    // broadphase scratch arrays, temporary for each tick
+    std::vector<ColliderPair> foundPairs;
+    std::vector<ECS_RID> movedIds;
 
     float accumulatedTime = 0.0f; // sits between 0 and PHYS_DT, since it resets after PHYS_DT
 
@@ -64,8 +72,8 @@ private:
     void SyncFromTransforms();
 
     /**
-     * @brief Loops through all colliders, querying their fat AABBs against the BVH,
-     * outputting a list of collision pairs into broadphasePairs
+     * @brief Queries the colliders whose fat AABB changed since the last tick against the
+     * BVH and updates pairCache, which then holds every pair of overlapping fat AABBs
      */
     void Broadphase();
 
