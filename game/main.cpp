@@ -91,7 +91,7 @@ int main() {
     const Entity * newEntity = ecsManager.CreateEntity();
     Initializer::Initialize(
         *scriptManager.AddScript<Initializer>(*newEntity),
-        testConfig.x, testConfig.y, testConfig.z, 1.0f,
+        testConfig.x, testConfig.y, testConfig.z, 5.0f,
         testConfig.model
     );
     MaterialAsset * mat = assetManager.RequestAsset<MaterialAsset>(testConfig.material);

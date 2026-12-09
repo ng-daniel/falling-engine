@@ -69,3 +69,11 @@ add_executable(physics_tests
 target_link_libraries(physics_tests PRIVATE engine)
 
 add_test(NAME physics_tests COMMAND physics_tests)
+
+add_executable(pair_cache_tests
+    pair_cache_tests.cpp
+)
+
+target_link_libraries(pair_cache_tests PRIVATE engine)
+
+add_test(NAME pair_cache_tests COMMAND pair_cache_tests)

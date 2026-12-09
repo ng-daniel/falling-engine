@@ -33,6 +33,7 @@ PhysicsManager::PhysicsManager(EcsManager& ecsManager, Profiler& profiler)
         },
         [this](Entity entity, SphereCollider*) {
             bvh.Remove(entity.entityRuntimeIdx);
+            pairCache.Invalidate(entity.entityRuntimeIdx);
         }
     );
 }
@@ -122,17 +123,16 @@ void PhysicsManager::Tick() {
 
     {
         ProfileScope scope(profiler, "Broadphase Collision Detection");
-        broadphasePairs.clear();
-        bvh.lastQueryVisitedNodeCount = 0;
-        for (auto [entityId, rb] : ecsManager.GetEntityComponentView<Rigidbody>()) {
-            AABB bounds = ComputeSphereAABB(GetColliderPose(entityId), *ecsManager.GetComponent<SphereCollider>(entityId));
-            bvh.QueryPairs(entityId, bounds, broadphasePairs);
-        }
-        if (broadphasePairs.size() > 0 ) {
-            Logger::Info("PHYSICSMANAGER::Tick", "Broadphase pairs count: " + std::to_string(broadphasePairs.size()));
-            Logger::Info("PHYSICSMANAGER::Tick", "Broadphase nodes visited: " + std::to_string(bvh.lastQueryVisitedNodeCount));
-        }
+        Broadphase();
     }
+}
+
+void PhysicsManager::Broadphase() {
+    bvh.UpdatePairs(foundPairs, movedIds);
+    for (const ECS_RID id : movedIds) {
+        pairCache.Invalidate(id);
+    }
+    pairCache.Update(foundPairs);
 }
 
 /**

@@ -66,6 +66,7 @@ BVHIndex BVH::AllocateNode(const AABB& bounds) {
     node.rightChild = INVALID_BVH_INDEX;
     node.height = 0;
     node.isFree = false;
+    node.moved = false;
     
     nodeCount++;
 
@@ -104,6 +105,7 @@ void BVH::FreeNode(BVHIndex nodeIndex) {
     
     node.entityId = INVALID_ECS_RID;
     node.isFree = true;
+    node.moved = false;
     node.generation++;
 
     nodeCount--;
@@ -204,6 +206,19 @@ void BVH::Insert(ECS_RID id, const AABB& tight) {
     nodes[leaf].entityId = id;
     handles.emplace(id, BVHNodeHandle{ leaf, nodes[leaf].generation });
     InsertLeaf(leaf);
+    MarkMoved(leaf);
+}
+
+/**
+ * @brief Adds a leaf whose fat AABB just changed to the move buffer, once per UpdatePairs.
+ */
+void BVH::MarkMoved(BVHIndex leaf) {
+    BVHNode& node = nodes[leaf];
+    if (node.moved) {
+        return;
+    }
+    node.moved = true;
+    moveBuffer.push_back(BVHNodeHandle{ leaf, node.generation });
 }
 
 /**
@@ -524,6 +539,14 @@ int BVH::Height() const {
     return rootIndex == INVALID_BVH_INDEX ? -1 : nodes[rootIndex].height;
 }
 
+std::optional<AABB> BVH::GetFatAABB(ECS_RID id) const {
+    const auto it = handles.find(id);
+    if (it == handles.end()) {
+        return std::nullopt;
+    }
+    return nodes[it->second.index].bounds;
+}
+
 namespace {
     bool BoundsEqual(const AABB& a, const AABB& b) {
         return a.min == b.min && a.max == b.max;
@@ -653,6 +676,7 @@ void BVH::Move(ECS_RID id, const AABB& tight, glm::vec3 displacement) {
     RemoveLeaf(leaf);
     nodes[leaf].bounds = ComputeFatAABB(tight, displacement);
     InsertLeaf(leaf);
+    MarkMoved(leaf);
 }
 
 /**
@@ -694,46 +718,77 @@ void BVH::Query(const AABB& bounds, std::vector<ECS_RID>& results) {
 }
 
 /**
- * @brief Appends all leafs overlapping with bounds to results.
- * Does not delete anything existing within results.
- * 
- * @param bounds 
- * @param results 
+ * @brief See header. Dedupe rule for a pair found while querying moved leaf L:
+ * - other leaf not moved: only L's query can find the pair, so add it
+ * - other leaf moved: both queries find it, so only the lower leaf index adds it
+ *
+ * The moved flags are cleared only after every query, since the rule reads them.
  */
-void BVH::QueryPairs(ECS_RID id, AABB& bounds,std::vector<std::tuple<ECS_RID, ECS_RID>>& results) {
-    if (rootIndex == INVALID_BVH_INDEX) {
-        return;
-    }
-    const BVHIndex leaf = FindLeaf(id, "BVH::QueryPairs");
-    if (leaf == INVALID_BVH_INDEX) {
-        return;
-    }
-    stack.clear();
-    stack.push_back(rootIndex);
+void BVH::UpdatePairs(std::vector<ColliderPair>& outPairs, std::vector<ECS_RID>& outMoved) {
+    outPairs.clear();
+    outMoved.clear();
+    lastQueryVisitedNodeCount = 0;
 
-    while (!stack.empty()) {
-        BVHIndex index = stack.back();
-        stack.pop_back();
-        lastQueryVisitedNodeCount++;
-        const BVHNode& node = nodes[index];
-
-        if (node.isFree) {
-            continue;
+    // loop over every node put in the move buffer
+    for (const BVHNodeHandle handle : moveBuffer) {
+        const BVHNode& movedNode = nodes[handle.index];
+        if (movedNode.isFree || movedNode.generation != handle.generation) {
+            continue; // removed since it is outdated or free
         }
 
-        if (!Overlaps(node.bounds, bounds)) {
-            continue;
-        }
+        // push this node's ID onto the outMoved array
 
-        if (IsLeaf(index)) {
-            if (node.entityId <= id) {
-                continue; // skip pairs where the other entity ID is less than or equal to the current ID
-                          // avoids duplicate pairs and self-pairs
+        const ECS_RID id = movedNode.entityId;
+        const AABB bounds = movedNode.bounds;
+        outMoved.push_back(id);
+
+        // run a pruned DFS to find all overlapping leaves 
+        // with the moved node's fat AABB
+
+        stack.clear();
+        stack.push_back(rootIndex);
+        while (!stack.empty()) {
+            const BVHIndex index = stack.back();
+            stack.pop_back();
+            lastQueryVisitedNodeCount++;
+            const BVHNode& node = nodes[index];
+
+            if (!Overlaps(node.bounds, bounds)) {
+                continue;
             }
-            results.push_back({id, node.entityId});
-        } else {
-            stack.push_back(node.leftChild);
-            stack.push_back(node.rightChild);
+
+            if (!IsLeaf(index)) {
+                stack.push_back(node.leftChild);
+                stack.push_back(node.rightChild);
+                continue;
+            }
+
+            if (index == handle.index) {
+                continue;
+            }
+
+            if (node.moved) {
+                continue;
+            }
+
+            if (index < handle.index) {
+                continue;
+            }
+            
+            // sort pair by ascending entity ID so we can identify unique pairs
+            outPairs.push_back(
+                id < node.entityId
+                ? ColliderPair{ id, node.entityId }
+                : ColliderPair{ node.entityId, id }
+            );
         }
     }
+
+    for (const BVHNodeHandle handle : moveBuffer) {
+        BVHNode& node = nodes[handle.index];
+        if (!node.isFree && node.generation == handle.generation) {
+            node.moved = false;
+        }
+    }
+    moveBuffer.clear();
 }
