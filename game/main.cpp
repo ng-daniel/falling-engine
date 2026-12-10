@@ -76,7 +76,15 @@ int main() {
         13
     };
 
-    TestConfig testConfig = ryujin;
+    TestConfig sayjin = {
+        GameAssets::SAYJINBALL_MODEL.GetUUID(),
+        GameAssets::SAYJINBALL_MATERIAL_001_MATERIAL.GetUUID(),
+        3,
+        3,
+        3
+    };
+
+    TestConfig testConfig = sayjin;
     
     
     Application app = Application("./game/assets");
@@ -91,11 +99,12 @@ int main() {
     const Entity * newEntity = ecsManager.CreateEntity();
     Initializer::Initialize(
         *scriptManager.AddScript<Initializer>(*newEntity),
-        testConfig.x, testConfig.y, testConfig.z, 5.0f,
-        testConfig.model
+        testConfig.x, testConfig.y, testConfig.z, 1.0f,
+        testConfig.model,
+        GameAssets::CUBE_MODEL.GetUUID()
     );
     MaterialAsset * mat = assetManager.RequestAsset<MaterialAsset>(testConfig.material);
-    mat->baseColorFactor = glm::vec4(0.0f,0.0f,1.0f,0.0f);
+    mat->baseColorFactor = glm::vec4(1.0f,0.5f,0.5f,1.0f);
     
     const ShaderProgramData basicShaderProgram = MaterialShaderService::CompileMaterial(
         testConfig.material,
@@ -105,7 +114,15 @@ int main() {
     );
     app.GetRenderer().RegisterShaderProgram(basicShaderProgram);
 
-    Logger::Info("main", "Finished compiling shader program with ID: " + std::to_string(basicShaderProgram.id));
+    const ShaderProgramData floorShaderProgram = MaterialShaderService::CompileMaterial(
+        GameAssets::CUBE_MATERIAL_MATERIAL.GetUUID(),
+        GameAssets::BASICVERT_SHADER.GetUUID(),
+        GameAssets::BASICFRAG_SHADER.GetUUID(),
+        assetManager
+    );
+    app.GetRenderer().RegisterShaderProgram(floorShaderProgram);
+
+    //Logger::Info("main", "Finished compiling shader program with ID: " + std::to_string(basicShaderProgram.id));
 
     app.Run();
 

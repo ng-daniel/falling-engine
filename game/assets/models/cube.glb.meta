@@ -1,0 +1,28 @@
+{
+    "UUID": "8375976314983031367",
+    "assetType": "Model",
+    "path": "./game/assets/models/cube.glb",
+    "runtimeAssets": [
+        {
+            "UUID": "4795996393284493655",
+            "assetType": "Material",
+            "exportName": "cube_Material",
+            "sourceUUID": "8375976314983031367",
+            "subAssetIdentifier": "cube_Material"
+        },
+        {
+            "UUID": "1263743663459238802",
+            "assetType": "Mesh",
+            "exportName": "cube_Cube",
+            "sourceUUID": "8375976314983031367",
+            "subAssetIdentifier": "cube_Cube"
+        },
+        {
+            "UUID": "13812592988471120074",
+            "assetType": "Model",
+            "exportName": "cube",
+            "sourceUUID": "8375976314983031367",
+            "subAssetIdentifier": "cube"
+        }
+    ]
+}

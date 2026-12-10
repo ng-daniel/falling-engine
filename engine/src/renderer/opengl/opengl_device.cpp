@@ -197,11 +197,20 @@ bool OpenGLDevice::Init(WindowManager& window) {
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
     glCullFace(GL_BACK);
+
+    // default white texture for materials without a base color texture
+    const unsigned char whitePixel[4] = { 255, 255, 255, 255 };
+    glGenTextures(1, &defaultWhiteTexture);
+    glBindTexture(GL_TEXTURE_2D, defaultWhiteTexture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, whitePixel);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glBindTexture(GL_TEXTURE_2D, 0);
     return true;
 }
 
 void OpenGLDevice::BeginFrame() {
-    glClearColor(0.5f, 0.1f, 0.1f, 1.0f);
+    glClearColor(0.5f, 0.7f, 1.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
@@ -221,12 +230,12 @@ RenderStats OpenGLDevice::Render(const RenderData& renderData) {
         const OpenGLShaderProgram* shaderProgram = shaderIt->second.get();
         glUseProgram(shaderProgram->programId);
 
-        // set base color texture
-        if (command.material.HasTexture(MaterialTextureSlot::BaseColor)) {
-            const TDEVICE_RID textureId = command.material.textures[static_cast<std::size_t>(MaterialTextureSlot::BaseColor)];
-            glActiveTexture(GL_TEXTURE0);
-            glBindTexture(GL_TEXTURE_2D, textureId);
-        }
+        // always bind something so a previous draw's texture doesn't leak into this one
+        const TDEVICE_RID baseColorTexture = command.material.HasTexture(MaterialTextureSlot::BaseColor)
+            ? command.material.textures[static_cast<std::size_t>(MaterialTextureSlot::BaseColor)]
+            : defaultWhiteTexture;
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, baseColorTexture);
         // set base color
         glUniform4fv(shaderProgram->baseColorFactorUniform, 1, glm::value_ptr(command.material.baseColorFactor));
 
@@ -272,6 +281,9 @@ void OpenGLDevice::Close() {
         glDeleteTextures(1, &textureId);
     }
     textures.clear();
+
+    glDeleteTextures(1, &defaultWhiteTexture);
+    defaultWhiteTexture = 0;
 }
 
 /**
