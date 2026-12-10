@@ -15,6 +15,7 @@
 
 struct Initializer : ScriptData { 
     UUID modelUUID;
+    UUID floorUUID;
     
     float distance;
     int xSize;
@@ -27,6 +28,8 @@ struct Initializer : ScriptData {
 
     int numToSpawn = 0;
     int totalCount;
+
+    bool firstUpdate = true;
     
     std::string GetType() const override { return "Initializer"; }
     
@@ -34,6 +37,27 @@ struct Initializer : ScriptData {
 
     static void OnUpdate(ScriptContext& context, Entity entity, ScriptData& scriptData) {
         Initializer& initializer = static_cast<Initializer&>(scriptData);
+        
+        if (initializer.firstUpdate) {
+            initializer.firstUpdate = false;
+            Entity * floor = ECSExtras::BuildEntityFromModel(
+                context.assets,
+                context.ecs,
+                initializer.floorUUID
+            );
+            Transform * floorTransform = context.ecs.GetComponent<Transform>(floor->entityRuntimeIdx);
+            TFOps::SetWorldPosition(
+                context.ecs,
+                *floorTransform,
+                glm::vec3(0.0f, -15.0f, 0.0f)
+            );
+            TFOps::SetWorldScale(
+                context.ecs,
+                *floorTransform,
+                glm::vec3(10.0f, 1.0f, 10.0f)
+            );
+        }
+        
         while (initializer.numToSpawn < initializer.totalCount) {
             
             Entity * modelRootEntity = ECSExtras::BuildEntityFromModel(
@@ -90,10 +114,13 @@ struct Initializer : ScriptData {
     static void Initialize(
         ScriptData& scriptData,
         int x, int y, int z, float dist,
-        UUID modelUUID)
-    {
+        UUID modelUUID,
+        UUID floorUUID
+    ) {
         Initializer& initializer = static_cast<Initializer&>(scriptData);
         initializer.modelUUID = modelUUID;
+        initializer.floorUUID = floorUUID;
+
         initializer.distance = dist;
         initializer.xSize = x;
         initializer.ySize = y;

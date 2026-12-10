@@ -55,6 +55,7 @@ private:
     WindowManager* window = nullptr;
     std::unordered_map<SPDEVICE_RID, std::unique_ptr<OpenGLShaderProgram>> shaderPrograms;
     std::unordered_set<TDEVICE_RID> textures;
-    
+    TDEVICE_RID defaultWhiteTexture = 0;
+
     OpenGLShaderProgram * FindShaderProgram(SPDEVICE_RID programId);
 };
