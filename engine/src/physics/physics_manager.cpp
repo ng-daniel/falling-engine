@@ -123,7 +123,15 @@ void PhysicsManager::Tick() {
     {
         ProfileScope scope(profiler, "Narrowphase Collision Detection");    
         contactConstraints.clear();
-        for (const ColliderPair& pair : pairCache.Pairs()) {
+        const std::span<ColliderPair> pairs = pairCache.PairsMutable();
+        for (uint32_t i = 0; i < pairs.size(); i++) {
+            ColliderPair& pair = pairs[i];
+
+            // take the cached impulse: every pair that is not in contact this tick is left at 0,
+            // and the solver writes the new impulse back for pairs that are
+            const float warmImpulse = pair.impulse;
+            pair.impulse = 0.0f;
+
             Rigidbody* rbA = ecsManager.GetComponent<Rigidbody>(pair.a);
             Rigidbody* rbB = ecsManager.GetComponent<Rigidbody>(pair.b);
             if (!rbA && !rbB) {
@@ -137,8 +145,10 @@ void PhysicsManager::Tick() {
 
             // detect collisions via sphere centers and radii
             
-            glm::vec3 centerA = GetColliderPose(pair.a).position + GetColliderPose(pair.a).rotation * sphereA->relativeOrigin;
-            glm::vec3 centerB = GetColliderPose(pair.b).position + GetColliderPose(pair.b).rotation * sphereB->relativeOrigin;
+            const Pose poseA = GetColliderPose(pair.a);
+            const Pose poseB = GetColliderPose(pair.b);
+            glm::vec3 centerA = poseA.position + poseA.rotation * sphereA->relativeOrigin;
+            glm::vec3 centerB = poseB.position + poseB.rotation * sphereB->relativeOrigin;
             glm::vec3 d = centerB - centerA;
             float d2 = glm::dot(d, d);
             float totalRadii = sphereA->radius + sphereB->radius;
@@ -148,21 +158,18 @@ void PhysicsManager::Tick() {
 
             float distance = glm::sqrt(d2);
             float penetration = totalRadii - distance;
-            glm::vec3 normal = distance > 0.0f 
-                ? d / distance
-                : glm::vec3(
-                    0.0f,
-                    d.y >= 0.0f ? 1.0f : -1.0f,
-                    0.0f
-                ); // use a fixed value if dist is close to 0
+
+            glm::vec3 normal = distance > 0.0f ? d / distance : glm::vec3(0.0f, 1.0f, 0.0f);
             glm::vec3 midpoint = centerA + normal * (sphereA->radius - penetration * 0.5f);
-        
+
             ContactConstraint constraint;
-            constraint.a = pair.a;
-            constraint.b = pair.b;
+            constraint.rbA = rbA;
+            constraint.rbB = rbB;
+            constraint.pairIndex = i;
             constraint.contactPoint = midpoint;
             constraint.contactNormal = normal;
             constraint.penetrationDepth = penetration;
+            constraint.accumulatedImpulse = warmImpulse;
             contactConstraints.push_back(constraint);
         }
     }

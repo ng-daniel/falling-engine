@@ -30,6 +30,12 @@ public:
 
     std::span<const ColliderPair> Pairs() const { return pairs; }
 
+    /**
+     * @brief Writable view of the pairs, for reading and storing accumulated impulses.
+     * Indices stay valid until the next Update.
+     */
+    std::span<ColliderPair> PairsMutable() { return pairs; }
+
 private:
     std::vector<ColliderPair> pairs;
     std::vector<uint8_t> dirty;     // indexed by ECS_RID, grown on demand
