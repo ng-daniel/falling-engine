@@ -16,9 +16,13 @@ public:
     glm::quat prevLocalRotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
 
     float mass = 1.0f;
+    float invMass = 1.0f / mass;
+
     glm::vec3 velocity = glm::vec3(0.0f, 0.0f, 0.0f);
     glm::vec3 forceAccumulation = glm::vec3(0.0f, 0.0f, 0.0f);
     bool hasGravity = true;
+
+
 
     /**
      * @brief Adds to the accumulated force over the course of a physics tick,
@@ -36,5 +40,10 @@ public:
      * @brief Computes and applies the net velocity change based on the accumulated forces
      * over the course of the physics timestep.
      */
-     static void ResolveForces(Rigidbody& body, float dt);
+    static void ResolveForces(Rigidbody& body, float dt);
+
+    static void SetMass(Rigidbody& body, float mass) {
+        body.mass = mass;
+        body.invMass = 1.0f / mass;
+    }
 };

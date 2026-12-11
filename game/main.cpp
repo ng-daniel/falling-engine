@@ -79,12 +79,12 @@ int main() {
     TestConfig sayjin = {
         GameAssets::SAYJINBALL_MODEL.GetUUID(),
         GameAssets::SAYJINBALL_MATERIAL_001_MATERIAL.GetUUID(),
+        10,
         3,
-        3,
-        3
+        10
     };
 
-    TestConfig testConfig = sayjin;
+    TestConfig testConfig = ryujin;
     
     
     Application app = Application("./game/assets");

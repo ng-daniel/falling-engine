@@ -7,6 +7,8 @@
 #include "engine/ecs/tfops.h"
 #include "engine/utils/transform_utils.h"
 #include "engine/debug/profiler.h"
+#include <glm/ext/vector_float3.hpp>
+#include <glm/geometric.hpp>
 
 PhysicsManager::PhysicsManager(EcsManager& ecsManager, Profiler& profiler)
     : ecsManager(ecsManager), profiler(profiler) {
@@ -93,7 +95,7 @@ void PhysicsManager::Update(float dt) {
 void PhysicsManager::Tick() {
     EntityComponentView view = ecsManager.GetEntityComponentView<Rigidbody>();
     
-    /// INITIAL PHYSICS DELTA
+    /// RESOLVE FORCES
     /// -------------------------
 
     {
@@ -104,17 +106,6 @@ void PhysicsManager::Tick() {
                 Rigidbody::AddForce(rb, {0.0f, -PHYS_GRAVITY * rb.mass, 0.0f});
             }
             Rigidbody::ResolveForces(rb, PHYS_DT);
-            rb.position += rb.velocity * PHYS_DT;
-        }
-    }
-
-    {
-        ProfileScope scope(profiler, "Secondary Physics Delta");    
-        for (auto [entityId, sphere] : ecsManager.GetEntityComponentView<SphereCollider>()) {
-            const Rigidbody* rb = ecsManager.GetComponent<Rigidbody>(entityId);
-            const glm::vec3 displacement = rb ? rb->velocity * PHYS_DT : glm::vec3(0.0f);
-            AABB aabb = ComputeSphereAABB(GetColliderPose(entityId), sphere);
-            bvh.Move(entityId, aabb, displacement);
         }
     }
 
@@ -124,6 +115,76 @@ void PhysicsManager::Tick() {
     {
         ProfileScope scope(profiler, "Broadphase Collision Detection");
         Broadphase();
+    }
+
+    /// NARROWPHASE COLLISION DETECTION
+    /// -----------------------------------
+
+    {
+        ProfileScope scope(profiler, "Narrowphase Collision Detection");    
+        contactConstraints.clear();
+        for (const ColliderPair& pair : pairCache.Pairs()) {
+            Rigidbody* rbA = ecsManager.GetComponent<Rigidbody>(pair.a);
+            Rigidbody* rbB = ecsManager.GetComponent<Rigidbody>(pair.b);
+            if (!rbA && !rbB) {
+                continue;
+            }
+            SphereCollider* sphereA = ecsManager.GetComponent<SphereCollider>(pair.a);
+            SphereCollider* sphereB = ecsManager.GetComponent<SphereCollider>(pair.b);
+            if (!sphereA || !sphereB) {
+                continue;
+            }
+
+            // detect collisions via sphere centers and radii
+            
+            glm::vec3 centerA = GetColliderPose(pair.a).position + GetColliderPose(pair.a).rotation * sphereA->relativeOrigin;
+            glm::vec3 centerB = GetColliderPose(pair.b).position + GetColliderPose(pair.b).rotation * sphereB->relativeOrigin;
+            glm::vec3 d = centerB - centerA;
+            float d2 = glm::dot(d, d);
+            float totalRadii = sphereA->radius + sphereB->radius;
+            if (d2 >= totalRadii * totalRadii) {
+                continue; // no collision detected
+            }
+
+            float distance = glm::sqrt(d2);
+            float penetration = totalRadii - distance;
+            glm::vec3 normal = distance > 0.0f 
+                ? d / distance
+                : glm::vec3(
+                    0.0f,
+                    d.y >= 0.0f ? 1.0f : -1.0f,
+                    0.0f
+                ); // use a fixed value if dist is close to 0
+            glm::vec3 midpoint = centerA + normal * (sphereA->radius - penetration * 0.5f);
+        
+            ContactConstraint constraint;
+            constraint.a = pair.a;
+            constraint.b = pair.b;
+            constraint.contactPoint = midpoint;
+            constraint.contactNormal = normal;
+            constraint.penetrationDepth = penetration;
+            contactConstraints.push_back(constraint);
+        }
+    }
+
+    /// UPDATE POSITIONS
+    /// -----------------------------------
+
+    {
+        ProfileScope scope(profiler, "Update Positions");
+        for (auto [entityId, rb] : ecsManager.GetEntityComponentView<Rigidbody>()) {
+            rb.position += rb.velocity * PHYS_DT;
+        }
+    }
+    
+    {
+        ProfileScope scope(profiler, "Secondary Physics Delta");    
+        for (auto [entityId, sphere] : ecsManager.GetEntityComponentView<SphereCollider>()) {
+            const Rigidbody* rb = ecsManager.GetComponent<Rigidbody>(entityId);
+            const glm::vec3 displacement = rb ? rb->velocity * PHYS_DT : glm::vec3(0.0f);
+            AABB aabb = ComputeSphereAABB(GetColliderPose(entityId), sphere);
+            bvh.Move(entityId, aabb, displacement);
+        }
     }
 }
 
