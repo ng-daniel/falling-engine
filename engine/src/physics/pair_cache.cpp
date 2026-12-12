@@ -1,5 +1,6 @@
 #include "engine/physics/pair_cache.h"
 
+#include <algorithm>
 #include <cassert>
 
 /**
@@ -19,24 +20,48 @@ void PairCache::Invalidate(ECS_RID id) {
 }
 
 /**
- * @brief Removes all pairs involving dirty indices
- * Adds newly found pairs to the list
- * 
- * @param found 
+ * @brief Replaces the pairs involving dirty colliders with found, carrying over the
+ * impulse of every found pair that was already cached
+ *
+ * Only the dirty pairs are compared against found, by sorting both and walking them
+ * together, so the cost is O(k log k) in the number of dirty pairs
+ *
+ * @note if a removed collider's id is reused by a new collider in the same tick, a new pair
+ * can inherit the old pair's impulse. the solver corrects it within a tick, so it is ignored
+ *
+ * @param found
  */
 void PairCache::Update(std::span<const ColliderPair> found) {
-    if (!dirtyIds.empty()) {
-        // remove pairs from the pair cache if either of the 2 are dirty
-        std::erase_if(pairs, [this](const ColliderPair& pair) {
-            return IsDirty(pair.a) || IsDirty(pair.b);
-        });
+    if (dirtyIds.empty()) {
+        assert(found.empty()); // every found pair involves a dirty collider
+        return;
     }
+
+    // clean pairs first, pairs touching a dirty collider in [dirtyBegin, end)
+    const auto dirtyBegin = std::partition(pairs.begin(), pairs.end(), [this](const ColliderPair& pair) {
+        return !IsDirty(pair.a) && !IsDirty(pair.b);
+    });
+    std::sort(dirtyBegin, pairs.end());
+
+    merged.assign(found.begin(), found.end());
+    std::sort(merged.begin(), merged.end());
+
+    // a found pair that matches an old dirty pair keeps its impulse,
+    // old pairs with no match stopped overlapping and are dropped
+    auto old = dirtyBegin;
+    for (ColliderPair& pair : merged) {
+        assert(pair.a < pair.b && (IsDirty(pair.a) || IsDirty(pair.b)));
+        while (old != pairs.end() && *old < pair) {
+            ++old;
+        }
+        pair.impulse = (old != pairs.end() && *old == pair) ? old->impulse : 0.0f;
+    }
+
+    pairs.erase(dirtyBegin, pairs.end());
+    pairs.insert(pairs.end(), merged.begin(), merged.end());
+
     for (const ECS_RID id : dirtyIds) {
         dirty[id] = 0;
     }
-
     dirtyIds.clear();
-    for (const ColliderPair& pair : found) {
-        pairs.push_back(pair);
-    }
 }

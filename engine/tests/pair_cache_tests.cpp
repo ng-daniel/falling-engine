@@ -24,6 +24,16 @@ namespace {
         return sorted;
     }
 
+    // the cached pair (a, b), or nullptr if it is not in the cache
+    ColliderPair* Find(PairCache& cache, ECS_RID a, ECS_RID b) {
+        for (ColliderPair& pair : cache.PairsMutable()) {
+            if (pair.a == a && pair.b == b) {
+                return &pair;
+            }
+        }
+        return nullptr;
+    }
+
     // the same steps as PhysicsManager: BVH move buffer feeding the pair cache
     struct Broadphase {
         BVH bvh;
@@ -75,6 +85,53 @@ namespace {
         cache.Invalidate(2); // removed: invalidated with no replacement pairs
         cache.Update({});
         assert((Sorted(cache.Pairs()) == std::vector<ColliderPair>{ { 4, 5 } }));
+    }
+
+    // a pair found again after its collider was invalidated keeps its impulse,
+    // and a pair whose colliders were not invalidated is untouched
+    void TestRefoundPairKeepsImpulse() {
+        PairCache cache;
+        cache.Invalidate(1);
+        cache.Invalidate(4);
+        std::vector<ColliderPair> found{ { 1, 2 }, { 4, 5 } };
+        cache.Update(found);
+        Find(cache, 1, 2)->impulse = 3.0f;
+        Find(cache, 4, 5)->impulse = 7.0f;
+
+        cache.Invalidate(1);
+        found = { { 1, 2 } };
+        cache.Update(found);
+        assert(Find(cache, 1, 2) && Find(cache, 1, 2)->impulse == 3.0f);
+        assert(Find(cache, 4, 5) && Find(cache, 4, 5)->impulse == 7.0f);
+    }
+
+    // a pair that is no longer found is dropped, and a new pair starts at 0
+    void TestNewPairStartsAtZero() {
+        PairCache cache;
+        cache.Invalidate(1);
+        std::vector<ColliderPair> found{ { 1, 2 } };
+        cache.Update(found);
+        Find(cache, 1, 2)->impulse = 3.0f;
+
+        cache.Invalidate(1);
+        found = { { 1, 3 } };
+        cache.Update(found);
+        assert(Find(cache, 1, 2) == nullptr);
+        assert(Find(cache, 1, 3) && Find(cache, 1, 3)->impulse == 0.0f);
+    }
+
+    // a removed collider drops its pairs even if they hold an impulse
+    void TestRemovedColliderDropsImpulse() {
+        PairCache cache;
+        cache.Invalidate(2);
+        std::vector<ColliderPair> found{ { 1, 2 }, { 2, 3 } };
+        cache.Update(found);
+        Find(cache, 1, 2)->impulse = 3.0f;
+        Find(cache, 2, 3)->impulse = 4.0f;
+
+        cache.Invalidate(2);
+        cache.Update({});
+        assert(cache.Pairs().empty());
     }
 
     // a static collider with a lower id than the body it overlaps must still be paired
@@ -158,6 +215,9 @@ namespace {
 int main() {
     TestUpdateReplacesInvalidatedPairs();
     TestRemovedColliderDropsItsPairs();
+    TestRefoundPairKeepsImpulse();
+    TestNewPairStartsAtZero();
+    TestRemovedColliderDropsImpulse();
     TestStaticColliderWithLowerId();
     TestRandomMatchesBruteForce();
     std::printf("pair_cache_tests: all passed\n");
