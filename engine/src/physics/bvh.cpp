@@ -767,11 +767,7 @@ void BVH::UpdatePairs(std::vector<ColliderPair>& outPairs, std::vector<ECS_RID>&
                 continue;
             }
 
-            if (node.moved) {
-                continue;
-            }
-
-            if (index < handle.index) {
+            if (node.moved && index < handle.index) {
                 continue;
             }
             
