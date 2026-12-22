@@ -93,3 +93,11 @@ add_executable(collider_tests
 target_link_libraries(collider_tests PRIVATE engine)
 
 add_test(NAME collider_tests COMMAND collider_tests)
+
+add_executable(narrowphase_tests
+    narrowphase_tests.cpp
+)
+
+target_link_libraries(narrowphase_tests PRIVATE engine)
+
+add_test(NAME narrowphase_tests COMMAND narrowphase_tests)
