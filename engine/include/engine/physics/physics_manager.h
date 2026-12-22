@@ -4,6 +4,7 @@
 #include "engine/physics/components/sphere_collider.h"
 #include "engine/physics/bvh.h"
 #include "engine/physics/pair_cache.h"
+#include "engine/physics/contact_solver.h"
 #include <glm/vec3.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include "engine/debug/profiler.h"
@@ -43,11 +44,12 @@ private:
     Profiler& profiler;
     BVH bvh;
     PairCache pairCache;
+    ContactSolverSettings solverSettings;
 
     // broadphase scratch arrays, temporary for each tick
     std::vector<ColliderPair> foundPairs;
     std::vector<ECS_RID> movedIds;
-    std::vector<ContactConstraint> contactConstraints;
+    std::vector<ContactConstraint> contactConstraints; // rebuilt by the narrowphase every tick
 
     float accumulatedTime = 0.0f; // sits between 0 and PHYS_DT, since it resets after PHYS_DT
 
