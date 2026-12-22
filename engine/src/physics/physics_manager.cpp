@@ -3,12 +3,15 @@
 #include "engine/physics/components/rigidbody.h"
 #include "engine/physics/physics_structures.h"
 #include "engine/physics/components/sphere_collider.h"
+#include "engine/physics/components/box_collider.h"
 #include "engine/ecs/components/transform.h"
 #include "engine/ecs/tfops.h"
 #include "engine/utils/transform_utils.h"
 #include "engine/debug/profiler.h"
 #include <glm/ext/vector_float3.hpp>
+#include <glm/common.hpp>
 #include <glm/geometric.hpp>
+#include <glm/mat3x3.hpp>
 
 PhysicsManager::PhysicsManager(EcsManager& ecsManager, Profiler& profiler)
     : ecsManager(ecsManager), profiler(profiler) {
@@ -31,11 +34,20 @@ PhysicsManager::PhysicsManager(EcsManager& ecsManager, Profiler& profiler)
     registry.RegisterLifecycle<SphereCollider>(
         [this](Entity entity, SphereCollider* sphere) {
             const ECS_RID rid = entity.entityRuntimeIdx;
-            bvh.Insert(rid, ComputeSphereAABB(GetColliderPose(rid), *sphere));
+            AddCollider(rid, ColliderType::Sphere, ComputeSphereAABB(GetColliderPose(rid), *sphere));
         },
         [this](Entity entity, SphereCollider*) {
-            bvh.Remove(entity.entityRuntimeIdx);
-            pairCache.Invalidate(entity.entityRuntimeIdx);
+            RemoveCollider(entity.entityRuntimeIdx, ColliderType::Sphere);
+        }
+    );
+
+    registry.RegisterLifecycle<BoxCollider>(
+        [this](Entity entity, BoxCollider* box) {
+            const ECS_RID rid = entity.entityRuntimeIdx;
+            AddCollider(rid, ColliderType::Box, ComputeBoxAABB(GetColliderPose(rid), *box));
+        },
+        [this](Entity entity, BoxCollider*) {
+            RemoveCollider(entity.entityRuntimeIdx, ColliderType::Box);
         }
     );
 }
@@ -45,6 +57,28 @@ PhysicsManager::~PhysicsManager() {
     ECSComponentRegistry& registry = ecsManager.GetComponentRegistry();
     registry.RegisterLifecycle<Rigidbody>({}, {});
     registry.RegisterLifecycle<SphereCollider>({}, {});
+    registry.RegisterLifecycle<BoxCollider>({}, {});
+}
+
+void PhysicsManager::AddCollider(ECS_RID rid, ColliderType type, const AABB& aabb) {
+    if (rid >= colliderTypes.size()) {
+        colliderTypes.resize(static_cast<size_t>(rid) + 1, ColliderType::None);
+    }
+    if (colliderTypes[rid] != ColliderType::None) {
+        Logger::Error("PhysicsManager::AddCollider", "Entity already has a collider, the new collider is ignored.");
+        return;
+    }
+    colliderTypes[rid] = type;
+    bvh.Insert(rid, aabb);
+}
+
+void PhysicsManager::RemoveCollider(ECS_RID rid, ColliderType type) {
+    if (GetColliderType(rid) != type) {
+        return; // a rejected duplicate, the leaf belongs to the entity's other collider
+    }
+    colliderTypes[rid] = ColliderType::None;
+    bvh.Remove(rid);
+    pairCache.Invalidate(rid);
 }
 
 /**
@@ -75,6 +109,20 @@ AABB PhysicsManager::ComputeSphereAABB(const Pose& pose, const SphereCollider& s
         center - glm::vec3(sphere.radius),
         center + glm::vec3(sphere.radius)
     };
+}
+
+/**
+ * @brief World AABB of an oriented box: each world axis gets the box's half extents
+ * projected onto it, sum over j of |R[j][i]| * h[j], where column R[j] is local axis j in world space.
+ */
+AABB PhysicsManager::ComputeBoxAABB(const Pose& pose, const BoxCollider& box) {
+    const glm::vec3 center = pose.position + pose.rotation * box.relativeOrigin;
+    const glm::mat3 rotation = glm::mat3_cast(pose.rotation);
+    glm::vec3 extent(0.0f);
+    for (int j = 0; j < 3; ++j) {
+        extent += glm::abs(rotation[j]) * box.halfExtents[j];
+    }
+    return { center - extent, center + extent };
 }
 
 void PhysicsManager::Update(float dt) {
@@ -137,11 +185,13 @@ void PhysicsManager::Tick() {
             if (!rbA && !rbB) {
                 continue;
             }
-            SphereCollider* sphereA = ecsManager.GetComponent<SphereCollider>(pair.a);
-            SphereCollider* sphereB = ecsManager.GetComponent<SphereCollider>(pair.b);
-            if (!sphereA || !sphereB) {
+            // only sphere pairs collide for now, other collider types are broadphase only
+            if (GetColliderType(pair.a) != ColliderType::Sphere ||
+                GetColliderType(pair.b) != ColliderType::Sphere) {
                 continue;
             }
+            SphereCollider* sphereA = ecsManager.GetComponent<SphereCollider>(pair.a);
+            SphereCollider* sphereB = ecsManager.GetComponent<SphereCollider>(pair.b);
 
             // detect collisions via sphere centers and radii
             
@@ -203,9 +253,21 @@ void PhysicsManager::Tick() {
     {
         ProfileScope scope(profiler, "Secondary Physics Delta");    
         for (auto [entityId, sphere] : ecsManager.GetEntityComponentView<SphereCollider>()) {
+            if (GetColliderType(entityId) != ColliderType::Sphere) {
+                continue; // rejected duplicate collider
+            }
             const Rigidbody* rb = ecsManager.GetComponent<Rigidbody>(entityId);
             const glm::vec3 displacement = rb ? rb->velocity * PHYS_DT : glm::vec3(0.0f);
             AABB aabb = ComputeSphereAABB(GetColliderPose(entityId), sphere);
+            bvh.Move(entityId, aabb, displacement);
+        }
+        for (auto [entityId, box] : ecsManager.GetEntityComponentView<BoxCollider>()) {
+            if (GetColliderType(entityId) != ColliderType::Box) {
+                continue; // rejected duplicate collider
+            }
+            const Rigidbody* rb = ecsManager.GetComponent<Rigidbody>(entityId);
+            const glm::vec3 displacement = rb ? rb->velocity * PHYS_DT : glm::vec3(0.0f);
+            AABB aabb = ComputeBoxAABB(GetColliderPose(entityId), box);
             bvh.Move(entityId, aabb, displacement);
         }
     }

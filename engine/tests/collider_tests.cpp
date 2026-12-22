@@ -1,0 +1,192 @@
+#include "engine/physics/physics_manager.h"
+#include "engine/physics/physics_structures.h"
+#include "engine/physics/components/box_collider.h"
+#include "engine/physics/components/rigidbody.h"
+#include "engine/physics/components/sphere_collider.h"
+#include "engine/ecs/components/transform.h"
+#include "engine/ecs/ecs_manager.h"
+#include "engine/ecs/tfops.h"
+#include "engine/debug/profiler.h"
+
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+
+#include <glm/gtc/constants.hpp>
+#include <glm/gtc/quaternion.hpp>
+
+namespace {
+    constexpr float FAT_MARGIN = 0.1f; // BVH::FAT_AABB_MARGIN
+
+    bool Near(float left, float right) {
+        return std::abs(left - right) < 0.0001f;
+    }
+
+    void AssertVector(const glm::vec3& actual, const glm::vec3& expected) {
+        assert(Near(actual.x, expected.x));
+        assert(Near(actual.y, expected.y));
+        assert(Near(actual.z, expected.z));
+    }
+
+    // a static collider's stored fat AABB is its tight AABB padded by the margin
+    void AssertTightAABB(const BVH& bvh, ECS_RID id, const glm::vec3& min, const glm::vec3& max) {
+        const std::optional<AABB> fat = bvh.GetFatAABB(id);
+        assert(fat.has_value());
+        AssertVector(fat->min, min - glm::vec3(FAT_MARGIN));
+        AssertVector(fat->max, max + glm::vec3(FAT_MARGIN));
+    }
+
+    // ticks record profile scopes, so they must run inside a profiler frame
+    void Step(PhysicsManager& physics, Profiler& profiler) {
+        profiler.BeginFrame();
+        physics.Update(PHYS_DT);
+        profiler.EndFrame();
+    }
+
+    Entity CreatePlacedEntity(EcsManager& ecs, glm::vec3 position, glm::quat rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f)) {
+        Entity entity = *ecs.CreateEntity();
+        Transform* transform = ecs.GetComponent<Transform>(entity);
+        TFOps::SetLocalPosition(*transform, position);
+        TFOps::SetLocalRotation(*transform, rotation);
+        return entity;
+    }
+
+    void TestBoxAABBAxisAligned() {
+        EcsManager ecs;
+        Profiler profiler;
+        PhysicsManager physics(ecs, profiler);
+
+        Entity entity = CreatePlacedEntity(ecs, glm::vec3(1.0f, 2.0f, 3.0f));
+        BoxCollider box;
+        box.halfExtents = glm::vec3(1.0f, 2.0f, 3.0f);
+        ecs.AddComponent<BoxCollider>(entity, box);
+
+        assert(physics.GetBVH().Validate());
+        assert(physics.GetBVH().Height() == 0);
+        AssertTightAABB(physics.GetBVH(), entity.entityRuntimeIdx, glm::vec3(0.0f), glm::vec3(2.0f, 4.0f, 6.0f));
+    }
+
+    void TestBoxAABBRotated() {
+        EcsManager ecs;
+        Profiler profiler;
+        PhysicsManager physics(ecs, profiler);
+
+        // a unit cube turned 45 degrees about Y spans sqrt(2) along x and z
+        const glm::quat eighthTurnY = glm::angleAxis(glm::quarter_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
+        Entity entity = CreatePlacedEntity(ecs, glm::vec3(0.0f), eighthTurnY);
+        BoxCollider box;
+        box.halfExtents = glm::vec3(1.0f);
+        ecs.AddComponent<BoxCollider>(entity, box);
+
+        const float r = std::sqrt(2.0f);
+        AssertTightAABB(physics.GetBVH(), entity.entityRuntimeIdx, glm::vec3(-r, -1.0f, -r), glm::vec3(r, 1.0f, r));
+    }
+
+    void TestBoxRelativeOriginRotates() {
+        EcsManager ecs;
+        Profiler profiler;
+        PhysicsManager physics(ecs, profiler);
+
+        // +x offset turned a quarter about Y lands on -z
+        const glm::quat quarterTurnY = glm::angleAxis(glm::half_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
+        Entity entity = CreatePlacedEntity(ecs, glm::vec3(0.0f), quarterTurnY);
+        BoxCollider box;
+        box.halfExtents = glm::vec3(0.5f);
+        box.relativeOrigin = glm::vec3(2.0f, 0.0f, 0.0f);
+        ecs.AddComponent<BoxCollider>(entity, box);
+
+        AssertTightAABB(physics.GetBVH(), entity.entityRuntimeIdx,
+            glm::vec3(-0.5f, -0.5f, -2.5f), glm::vec3(0.5f, 0.5f, -1.5f));
+    }
+
+    void TestBoxLifecycle() {
+        EcsManager ecs;
+        Profiler profiler;
+        PhysicsManager physics(ecs, profiler);
+
+        Entity first = CreatePlacedEntity(ecs, glm::vec3(0.0f));
+        ecs.AddComponent<BoxCollider>(first);
+        assert(physics.GetBVH().Height() == 0);
+
+        ecs.DestroyEntity(first);
+        ecs.FlushRemovals();
+        assert(physics.GetBVH().Validate());
+        assert(physics.GetBVH().Height() == -1);
+
+        // the runtime id is reused, a stale BVH entry would reject this insert
+        Entity second = CreatePlacedEntity(ecs, glm::vec3(0.0f));
+        assert(second.entityRuntimeIdx == first.entityRuntimeIdx);
+        ecs.AddComponent<BoxCollider>(second);
+        assert(physics.GetBVH().Height() == 0);
+
+        ecs.RemoveComponent<BoxCollider>(second);
+        ecs.FlushRemovals();
+        assert(physics.GetBVH().Validate());
+        assert(physics.GetBVH().Height() == -1);
+    }
+
+    void TestSecondColliderRejected() {
+        EcsManager ecs;
+        Profiler profiler;
+        PhysicsManager physics(ecs, profiler);
+
+        Entity entity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
+        SphereCollider sphere;
+        sphere.radius = 1.0f;
+        ecs.AddComponent<SphereCollider>(entity, sphere);
+        BoxCollider box;
+        box.halfExtents = glm::vec3(5.0f);
+        ecs.AddComponent<BoxCollider>(entity, box); // rejected, the sphere owns the leaf
+
+        assert(physics.GetBVH().Height() == 0);
+        AssertTightAABB(physics.GetBVH(), entity.entityRuntimeIdx, glm::vec3(-1.0f), glm::vec3(1.0f));
+
+        // a tick must not move the sphere's leaf to the box's bounds
+        Step(physics, profiler);
+        AssertTightAABB(physics.GetBVH(), entity.entityRuntimeIdx, glm::vec3(-1.0f), glm::vec3(1.0f));
+
+        // removing the rejected box keeps the sphere's leaf
+        ecs.RemoveComponent<BoxCollider>(entity);
+        ecs.FlushRemovals();
+        assert(physics.GetBVH().Height() == 0);
+
+        ecs.RemoveComponent<SphereCollider>(entity);
+        ecs.FlushRemovals();
+        assert(physics.GetBVH().Validate());
+        assert(physics.GetBVH().Height() == -1);
+    }
+
+    void TestBoxFollowsRigidbody() {
+        EcsManager ecs;
+        Profiler profiler;
+        PhysicsManager physics(ecs, profiler);
+
+        Entity entity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
+        ecs.AddComponent<Rigidbody>(entity);
+        ecs.AddComponent<BoxCollider>(entity);
+        const float startMinY = physics.GetBVH().GetFatAABB(entity.entityRuntimeIdx)->min.y;
+
+        for (int i = 0; i < 60; ++i) {
+            Step(physics, profiler);
+        }
+
+        const Rigidbody* rb = ecs.GetComponent<Rigidbody>(entity);
+        const std::optional<AABB> fat = physics.GetBVH().GetFatAABB(entity.entityRuntimeIdx);
+        assert(rb->position.y < -1.0f);
+        assert(fat->min.y < startMinY);
+        // the fat AABB still holds the box at the rigidbody's pose
+        assert(fat->min.y <= rb->position.y - 0.5f && fat->max.y >= rb->position.y + 0.5f);
+        assert(physics.GetBVH().Validate());
+    }
+}
+
+int main() {
+    TestBoxAABBAxisAligned();
+    TestBoxAABBRotated();
+    TestBoxRelativeOriginRotates();
+    TestBoxLifecycle();
+    TestSecondColliderRejected();
+    TestBoxFollowsRigidbody();
+    std::printf("collider_tests: all passed\n");
+    return 0;
+}

@@ -85,3 +85,11 @@ add_executable(contact_solver_tests
 target_link_libraries(contact_solver_tests PRIVATE engine)
 
 add_test(NAME contact_solver_tests COMMAND contact_solver_tests)
+
+add_executable(collider_tests
+    collider_tests.cpp
+)
+
+target_link_libraries(collider_tests PRIVATE engine)
+
+add_test(NAME collider_tests COMMAND collider_tests)

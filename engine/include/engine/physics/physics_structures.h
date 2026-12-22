@@ -19,8 +19,10 @@ const float PHYS_BAUMGARTE = 0.2f;              // fraction of the penetration c
 const float PHYS_PENETRATION_SLOP = 0.01f;      // penetration left uncorrected, avoids jitter at rest
                                                 // amt of "tolerance" for penetration values
 
-enum ColliderType {
-    SPHERE
+enum class ColliderType : uint8_t {
+    None,
+    Sphere,
+    Box
 };
 
 /**

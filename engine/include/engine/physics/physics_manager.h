@@ -2,6 +2,7 @@
 
 #include "engine/ecs/ecs_manager.h"
 #include "engine/physics/components/sphere_collider.h"
+#include "engine/physics/components/box_collider.h"
 #include "engine/physics/bvh.h"
 #include "engine/physics/pair_cache.h"
 #include "engine/physics/contact_solver.h"
@@ -19,7 +20,10 @@
  * Ticks modify Rigidbody data
  * SyncToTransforms writes the poses back to the Transforms once per frame
  *
- * Collider additions/deletions in the BVH are handled through ECS lifecycle hooks
+ * Collider additions/deletions in the BVH are handled through ECS lifecycle hooks.
+ * An entity can only have one collider (one BVH leaf per ECS_RID)
+ * ColliderTypes records
+ * which component owns the leaf, and a second collider added to the same entity is ignored
  *
  * Broadphase pairs persist across ticks in pairCache; each tick only the colliders whose
  * fat AABB changed (the BVH move buffer) are queried
@@ -51,6 +55,9 @@ private:
     std::vector<ECS_RID> movedIds;
     std::vector<ContactConstraint> contactConstraints; // rebuilt by the narrowphase every tick
 
+    // indexed by ECS_RID, grown on demand: which collider component owns the entity's BVH leaf
+    std::vector<ColliderType> colliderTypes;
+
     float accumulatedTime = 0.0f; // sits between 0 and PHYS_DT, since it resets after PHYS_DT
 
     /**
@@ -80,7 +87,24 @@ private:
      */
     void Broadphase();
 
+    /**
+     * @brief Inserts the entity's collider into the BVH and records its type, unless the
+     * entity already owns a collider, in which case the new one is rejected and logged
+     */
+    void AddCollider(ECS_RID rid, ColliderType type, const AABB& aabb);
+
+    /**
+     * @brief Removes the entity's BVH leaf if it is owned by a collider of this type,
+     * a rejected duplicate collider owns nothing and removes nothing
+     */
+    void RemoveCollider(ECS_RID rid, ColliderType type);
+
+    ColliderType GetColliderType(ECS_RID rid) const {
+        return rid < colliderTypes.size() ? colliderTypes[rid] : ColliderType::None;
+    }
+
     Pose ComputeHierarchyWorldPose(ECS_RID rid);
     Pose GetColliderPose(ECS_RID rid);
     static AABB ComputeSphereAABB(const Pose& pose, const SphereCollider& sphere);
+    static AABB ComputeBoxAABB(const Pose& pose, const BoxCollider& box);
 };
