@@ -77,3 +77,11 @@ add_executable(pair_cache_tests
 target_link_libraries(pair_cache_tests PRIVATE engine)
 
 add_test(NAME pair_cache_tests COMMAND pair_cache_tests)
+
+add_executable(contact_solver_tests
+    contact_solver_tests.cpp
+)
+
+target_link_libraries(contact_solver_tests PRIVATE engine)
+
+add_test(NAME contact_solver_tests COMMAND contact_solver_tests)

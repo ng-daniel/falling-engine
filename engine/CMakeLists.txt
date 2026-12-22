@@ -28,6 +28,7 @@ add_library(engine
     src/physics/components/rigidbody.cpp
     src/physics/bvh.cpp
     src/physics/pair_cache.cpp
+    src/physics/contact_solver.cpp
 
     src/renderer/components/mesh_renderer.cpp
     src/renderer/renderer.cpp

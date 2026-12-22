@@ -127,8 +127,8 @@ void PhysicsManager::Tick() {
         for (uint32_t i = 0; i < pairs.size(); i++) {
             ColliderPair& pair = pairs[i];
 
-            // take the cached impulse: every pair that is not in contact this tick is left at 0,
-            // and the solver writes the new impulse back for pairs that are
+            // save previous impulse for ContactConstraints
+            // reset cache pair's impulse for this tick
             const float warmImpulse = pair.impulse;
             pair.impulse = 0.0f;
 
@@ -156,6 +156,11 @@ void PhysicsManager::Tick() {
                 continue; // no collision detected
             }
 
+            // at this point there is definitely a contact between
+            // objects A and B
+            // so every contact constraint that exists represents 2 objects with
+            // overlapping colliders
+
             float distance = glm::sqrt(d2);
             float penetration = totalRadii - distance;
 
@@ -172,6 +177,17 @@ void PhysicsManager::Tick() {
             constraint.accumulatedImpulse = warmImpulse;
             contactConstraints.push_back(constraint);
         }
+    }
+
+    /// CONTACT SOLVER
+    /// -----------------------------------
+
+    {
+        ProfileScope scope(profiler, "Contact Solver");
+        ContactSolver::PreStep(contactConstraints, solverSettings, PHYS_DT);
+        ContactSolver::WarmStart(contactConstraints);
+        ContactSolver::Solve(contactConstraints, solverSettings.iterations);
+        ContactSolver::StoreImpulses(contactConstraints, pairCache.PairsMutable());
     }
 
     /// UPDATE POSITIONS

@@ -80,11 +80,11 @@ int main() {
         GameAssets::SAYJINBALL_MODEL.GetUUID(),
         GameAssets::SAYJINBALL_MATERIAL_001_MATERIAL.GetUUID(),
         10,
-        3,
+        1,
         10
     };
 
-    TestConfig testConfig = ryujin;
+    TestConfig testConfig = sayjin;
     
     
     Application app = Application("./game/assets");
@@ -99,9 +99,9 @@ int main() {
     const Entity * newEntity = ecsManager.CreateEntity();
     Initializer::Initialize(
         *scriptManager.AddScript<Initializer>(*newEntity),
-        testConfig.x, testConfig.y, testConfig.z, 1.0f,
+        testConfig.x, testConfig.y, testConfig.z, 2.0f,
         testConfig.model,
-        GameAssets::CUBE_MODEL.GetUUID()
+        GameAssets::SAYJINBALL_MODEL.GetUUID()
     );
     MaterialAsset * mat = assetManager.RequestAsset<MaterialAsset>(testConfig.material);
     mat->baseColorFactor = glm::vec4(1.0f,0.5f,0.5f,1.0f);

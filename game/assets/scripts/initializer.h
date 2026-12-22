@@ -49,13 +49,15 @@ struct Initializer : ScriptData {
             TFOps::SetWorldPosition(
                 context.ecs,
                 *floorTransform,
-                glm::vec3(0.0f, -15.0f, 0.0f)
+                glm::vec3(0.0f, -15.0f, -30.0f)
             );
             TFOps::SetWorldScale(
                 context.ecs,
                 *floorTransform,
-                glm::vec3(10.0f, 1.0f, 10.0f)
+                glm::vec3(10.0f, 10.0f, 10.0f)
             );
+            SphereCollider * sphereCollider = context.ecs.AddComponent<SphereCollider>(*floor);
+            sphereCollider->radius = 10.0f;
         }
         
         while (initializer.numToSpawn < initializer.totalCount) {
@@ -90,12 +92,12 @@ struct Initializer : ScriptData {
                 context.ecs.AddComponent<SphereCollider>(*modelRootEntity, sphereCollider);
 
                 // apply an impulse in a random upwards direction
-                glm::vec3 impulse = glm::vec3(
-                    Random::RandFloat(-1.0f, 1.0f),
-                    Random::RandFloat(0.5f, 1.0f),
-                    Random::RandFloat(-1.0f, 1.0f)
-                );
-                Rigidbody::AddImpulse(*rb, impulse * 10.0f);
+                // glm::vec3 impulse = glm::vec3(
+                //     Random::RandFloat(-1.0f, 1.0f),
+                //     Random::RandFloat(0.5f, 1.0f),
+                //     Random::RandFloat(-1.0f, 1.0f)
+                // );
+                // Rigidbody::AddImpulse(*rb, impulse * 10.0f);
             }
             else {
                 context.ecs.AddComponent<SphereCollider>(*modelRootEntity, sphereCollider);
