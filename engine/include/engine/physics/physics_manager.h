@@ -6,6 +6,8 @@
 #include "engine/physics/bvh.h"
 #include "engine/physics/pair_cache.h"
 #include "engine/physics/contact_solver.h"
+#include "engine/physics/narrowphase.h"
+#include <optional>
 #include <glm/vec3.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include "engine/debug/profiler.h"
@@ -105,6 +107,16 @@ private:
 
     Pose ComputeHierarchyWorldPose(ECS_RID rid);
     Pose GetColliderPose(ECS_RID rid);
+    /**
+     * @brief GetColliderPose for a caller that already looked up the entity's rigidbody (nullptr if none)
+     */
+    Pose GetColliderPose(ECS_RID rid, const Rigidbody* rb);
+
+    /**
+     * @brief The entity's collider as a world-space shape, nullopt if it owns no collider
+     * @param rb the entity's rigidbody, nullptr if it has none
+     */
+    std::optional<ColliderShape> BuildShape(ECS_RID rid, const Rigidbody* rb);
     static AABB ComputeSphereAABB(const Pose& pose, const SphereCollider& sphere);
     static AABB ComputeBoxAABB(const Pose& pose, const BoxCollider& box);
 };

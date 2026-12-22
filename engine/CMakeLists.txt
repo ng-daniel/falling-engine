@@ -29,6 +29,7 @@ add_library(engine
     src/physics/bvh.cpp
     src/physics/pair_cache.cpp
     src/physics/contact_solver.cpp
+    src/physics/narrowphase.cpp
 
     src/renderer/components/mesh_renderer.cpp
     src/renderer/renderer.cpp

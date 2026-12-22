@@ -2,6 +2,7 @@
 #include "engine/debug/logger.h"
 #include "engine/physics/components/rigidbody.h"
 #include "engine/physics/physics_structures.h"
+#include "engine/physics/narrowphase.h"
 #include "engine/physics/components/sphere_collider.h"
 #include "engine/physics/components/box_collider.h"
 #include "engine/ecs/components/transform.h"
@@ -97,10 +98,50 @@ PhysicsManager::Pose PhysicsManager::ComputeHierarchyWorldPose(ECS_RID rid) {
  * static at the entity's current world pose.
  */
 PhysicsManager::Pose PhysicsManager::GetColliderPose(ECS_RID rid) {
-    if (const Rigidbody* rb = ecsManager.GetComponent<Rigidbody>(rid)) {
-        return Pose{ rb->position, rb->rotation };
+    return GetColliderPose(rid, ecsManager.GetComponent<Rigidbody>(rid));
+}
+
+PhysicsManager::Pose PhysicsManager::GetColliderPose(ECS_RID rid, const Rigidbody* rb) {
+    if (rb) {
+        return Pose{
+            rb->position,
+            rb->rotation
+        };
     }
     return ComputeHierarchyWorldPose(rid);
+}
+
+/**
+ * @brief Creates a narrowphase-specific ColliderShape object based on 
+ * 
+ * @param rid 
+ * @param rb 
+ * @return std::optional<ColliderShape> 
+ */
+std::optional<ColliderShape> PhysicsManager::BuildShape(ECS_RID rid, const Rigidbody* rb) {
+    switch (GetColliderType(rid)) {
+        case ColliderType::Sphere: {
+            const SphereCollider* sphere = ecsManager.GetComponent<SphereCollider>(rid);
+            const Pose pose = GetColliderPose(rid, rb);
+            return SphereShape{
+                pose.position + pose.rotation * sphere->relativeOrigin,
+                sphere->radius
+            };
+        }
+        case ColliderType::Box: {
+            const BoxCollider* box = ecsManager.GetComponent<BoxCollider>(rid);
+            const Pose pose = GetColliderPose(rid, rb);
+            return BoxShape{
+                pose.position + pose.rotation * box->relativeOrigin,
+                pose.rotation,
+                box->halfExtents
+            };
+        }
+        case ColliderType::None: {
+            break;
+        }
+    }
+    return std::nullopt;
 }
 
 AABB PhysicsManager::ComputeSphereAABB(const Pose& pose, const SphereCollider& sphere) {
@@ -185,45 +226,26 @@ void PhysicsManager::Tick() {
             if (!rbA && !rbB) {
                 continue;
             }
-            // only sphere pairs collide for now, other collider types are broadphase only
-            if (GetColliderType(pair.a) != ColliderType::Sphere ||
-                GetColliderType(pair.b) != ColliderType::Sphere) {
+            
+            const std::optional<ColliderShape> shapeA = BuildShape(pair.a, rbA);
+            const std::optional<ColliderShape> shapeB = BuildShape(pair.b, rbB);
+            if (!shapeA || !shapeB) {
                 continue;
             }
-            SphereCollider* sphereA = ecsManager.GetComponent<SphereCollider>(pair.a);
-            SphereCollider* sphereB = ecsManager.GetComponent<SphereCollider>(pair.b);
 
-            // detect collisions via sphere centers and radii
-            
-            const Pose poseA = GetColliderPose(pair.a);
-            const Pose poseB = GetColliderPose(pair.b);
-            glm::vec3 centerA = poseA.position + poseA.rotation * sphereA->relativeOrigin;
-            glm::vec3 centerB = poseB.position + poseB.rotation * sphereB->relativeOrigin;
-            glm::vec3 d = centerB - centerA;
-            float d2 = glm::dot(d, d);
-            float totalRadii = sphereA->radius + sphereB->radius;
-            if (d2 >= totalRadii * totalRadii) {
+            const std::optional<ContactResult> contact = Narrowphase::Collide(*shapeA, *shapeB);
+            if (!contact) {
                 continue; // no collision detected
             }
 
-            // at this point there is definitely a contact between
-            // objects A and B
-            // so every contact constraint that exists represents 2 objects with
-            // overlapping colliders
-
-            float distance = glm::sqrt(d2);
-            float penetration = totalRadii - distance;
-
-            glm::vec3 normal = distance > 0.0f ? d / distance : glm::vec3(0.0f, 1.0f, 0.0f);
-            glm::vec3 midpoint = centerA + normal * (sphereA->radius - penetration * 0.5f);
-
+            // every contact constraint represents 2 objects with overlapping colliders
             ContactConstraint constraint;
             constraint.rbA = rbA;
             constraint.rbB = rbB;
             constraint.pairIndex = i;
-            constraint.contactPoint = midpoint;
-            constraint.contactNormal = normal;
-            constraint.penetrationDepth = penetration;
+            constraint.contactPoint = contact->point;
+            constraint.contactNormal = contact->normal;
+            constraint.penetrationDepth = contact->penetration;
             constraint.accumulatedImpulse = warmImpulse;
             contactConstraints.push_back(constraint);
         }
