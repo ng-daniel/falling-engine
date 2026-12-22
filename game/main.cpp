@@ -79,9 +79,9 @@ int main() {
     TestConfig sayjin = {
         GameAssets::SAYJINBALL_MODEL.GetUUID(),
         GameAssets::SAYJINBALL_MATERIAL_001_MATERIAL.GetUUID(),
-        10,
-        1,
-        10
+        22,
+        22,
+        22
     };
 
     TestConfig testConfig = sayjin;
