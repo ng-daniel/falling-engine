@@ -101,7 +101,7 @@ int main() {
         *scriptManager.AddScript<Initializer>(*newEntity),
         testConfig.x, testConfig.y, testConfig.z, 2.0f,
         testConfig.model,
-        GameAssets::SAYJINBALL_MODEL.GetUUID()
+        GameAssets::CUBE_MODEL.GetUUID()
     );
     MaterialAsset * mat = assetManager.RequestAsset<MaterialAsset>(testConfig.material);
     mat->baseColorFactor = glm::vec4(1.0f,0.5f,0.5f,1.0f);

@@ -8,6 +8,7 @@
 
 #include "engine/physics/components/rigidbody.h"
 #include "engine/physics/components/sphere_collider.h"
+#include "engine/physics/components/box_collider.h"
 
 #include "rotator.h"
 
@@ -56,8 +57,9 @@ struct Initializer : ScriptData {
                 *floorTransform,
                 glm::vec3(10.0f, 10.0f, 10.0f)
             );
-            SphereCollider * sphereCollider = context.ecs.AddComponent<SphereCollider>(*floor);
-            sphereCollider->radius = 10.0f;
+            BoxCollider floorBox;
+            floorBox.halfExtents = glm::vec3(10.0f); // cube.glb spans [-1, 1], scaled x10
+            context.ecs.AddComponent<BoxCollider>(*floor, floorBox);
         }
         
         while (initializer.numToSpawn < initializer.totalCount) {
