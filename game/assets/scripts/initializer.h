@@ -68,10 +68,9 @@ struct Initializer : ScriptData {
             TFOps::SetWorldScale(
                 context.ecs,
                 *floorTransform,
-                glm::vec3(10.0f, 10.0f, 10.0f)
+                glm::vec3(10.0f, 1.0f, 10.0f)
             );
             BoxCollider floorBox;
-            floorBox.halfExtents = glm::vec3(10.0f); // cube.glb spans [-1, 1], scaled x10
             context.ecs.AddComponent<BoxCollider>(*floor, floorBox);
         }
         

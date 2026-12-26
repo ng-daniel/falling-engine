@@ -419,6 +419,117 @@ namespace {
         assert(rb->position.x < 5.0f); // still on the floor
     }
 
+    Entity CreateScaledEntity(EcsManager& ecs, glm::vec3 position, glm::vec3 scale) {
+        Entity entity = CreatePlacedEntity(ecs, position);
+        TFOps::SetLocalScale(*ecs.GetComponent<Transform>(entity), scale);
+        return entity;
+    }
+
+    void TestScaledBoxAABB() {
+        EcsManager ecs;
+        Profiler profiler;
+        PhysicsManager physics(ecs, profiler);
+
+        Entity entity = CreateScaledEntity(ecs, glm::vec3(0.0f), glm::vec3(2.0f, 3.0f, 4.0f));
+        BoxCollider box;
+        box.halfExtents = glm::vec3(1.0f);
+        ecs.AddComponent<BoxCollider>(entity, box);
+        AssertTightAABB(physics.GetBVH(), entity.entityRuntimeIdx, glm::vec3(-2.0f, -3.0f, -4.0f), glm::vec3(2.0f, 3.0f, 4.0f));
+    }
+
+    // a sphere under non-uniform scale is sized by the largest axis
+    void TestScaledSphereAABB() {
+        EcsManager ecs;
+        Profiler profiler;
+        PhysicsManager physics(ecs, profiler);
+
+        Entity entity = CreateScaledEntity(ecs, glm::vec3(0.0f), glm::vec3(1.0f, 3.0f, 2.0f));
+        SphereCollider sphere;
+        sphere.radius = 1.0f;
+        ecs.AddComponent<SphereCollider>(entity, sphere);
+        AssertTightAABB(physics.GetBVH(), entity.entityRuntimeIdx, glm::vec3(-3.0f), glm::vec3(3.0f));
+    }
+
+    void TestScaledRelativeOrigin() {
+        EcsManager ecs;
+        Profiler profiler;
+        PhysicsManager physics(ecs, profiler);
+
+        Entity entity = CreateScaledEntity(ecs, glm::vec3(0.0f), glm::vec3(2.0f));
+        BoxCollider box;
+        box.halfExtents = glm::vec3(0.5f);
+        box.relativeOrigin = glm::vec3(1.0f, 0.0f, 0.0f);
+        ecs.AddComponent<BoxCollider>(entity, box);
+        // offset scaled to x = 2, half extents scaled to 1
+        AssertTightAABB(physics.GetBVH(), entity.entityRuntimeIdx, glm::vec3(1.0f, -1.0f, -1.0f), glm::vec3(3.0f, 1.0f, 1.0f));
+    }
+
+    // a unit box scaled (5, 1, 5) is the same floor as half extents (5, 1, 5)
+    void TestBoxRestsOnScaledFloor() {
+        EcsManager ecs;
+        Profiler profiler;
+        PhysicsManager physics(ecs, profiler);
+
+        Entity floorEntity = CreateScaledEntity(ecs, glm::vec3(0.0f), glm::vec3(5.0f, 1.0f, 5.0f));
+        BoxCollider floor;
+        floor.halfExtents = glm::vec3(1.0f);
+        ecs.AddComponent<BoxCollider>(floorEntity, floor);
+
+        Entity boxEntity = CreatePlacedEntity(ecs, glm::vec3(3.0f, 4.0f, 0.0f)); // past the unscaled floor's edge
+        BoxCollider box;
+        box.halfExtents = glm::vec3(0.5f);
+        ecs.AddComponent<Rigidbody>(boxEntity);
+        ecs.AddComponent<BoxCollider>(boxEntity, box);
+
+        for (int i = 0; i < 3 * PHYS_HZ; ++i) {
+            Step(physics, profiler);
+        }
+        const Rigidbody* rb = ecs.GetComponent<Rigidbody>(boxEntity);
+        assert(std::abs(rb->position.y - 1.5f) < 0.05f);
+        assert(std::abs(rb->velocity.y) < 0.1f);
+    }
+
+    // inertia uses the scaled size: half extents 0.5 at scale 2 is a box of half extents 1
+    void TestScaledBoxInertia() {
+        EcsManager ecs;
+        Profiler profiler;
+        PhysicsManager physics(ecs, profiler);
+
+        Entity entity = CreateScaledEntity(ecs, glm::vec3(0.0f), glm::vec3(2.0f));
+        BoxCollider box;
+        box.halfExtents = glm::vec3(0.5f);
+        ecs.AddComponent<Rigidbody>(entity);
+        ecs.AddComponent<BoxCollider>(entity, box);
+        AssertVector(ecs.GetComponent<Rigidbody>(entity)->inertiaPerMass, glm::vec3(2.0f / 3.0f));
+    }
+
+    // scaling a dynamic body's transform at runtime resizes its collider and inertia
+    void TestRuntimeScaleChange() {
+        EcsManager ecs;
+        Profiler profiler;
+        PhysicsManager physics(ecs, profiler);
+
+        Entity entity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
+        BoxCollider box;
+        box.halfExtents = glm::vec3(0.5f);
+        Rigidbody* rb = ecs.AddComponent<Rigidbody>(entity);
+        rb->hasGravity = false;
+        ecs.AddComponent<BoxCollider>(entity, box);
+        AssertVector(rb->inertiaPerMass, glm::vec3(1.0f / 6.0f));
+
+        // as the main loop does: a script edits the transform, then world matrices are synced
+        TFOps::SetLocalScale(*ecs.GetComponent<Transform>(entity), glm::vec3(2.0f));
+        TFOps::UpdateWorldMatrices(ecs);
+        Step(physics, profiler);
+
+        rb = ecs.GetComponent<Rigidbody>(entity);
+        AssertVector(rb->scale, glm::vec3(2.0f));
+        AssertVector(rb->inertiaPerMass, glm::vec3(2.0f / 3.0f));
+        const std::optional<AABB> fat = physics.GetBVH().GetFatAABB(entity.entityRuntimeIdx);
+        assert(fat.has_value());
+        assert(fat->min.x <= -1.0f && fat->max.x >= 1.0f && fat->min.y <= -1.0f && fat->max.z >= 1.0f);
+    }
+
     void TestInertiaFromBoxCollider() {
         EcsManager ecs;
         Profiler profiler;
@@ -506,6 +617,12 @@ int main() {
     TestSlidingBoxStops();
     TestSpinningBoxStops();
     TestSlidingSphereRolls();
+    TestScaledBoxAABB();
+    TestScaledSphereAABB();
+    TestScaledRelativeOrigin();
+    TestBoxRestsOnScaledFloor();
+    TestScaledBoxInertia();
+    TestRuntimeScaleChange();
     TestInertiaFromBoxCollider();
     TestInertiaFromSphereColliderAddedFirst();
     TestSpinningBoxRotatesAndSyncs();
