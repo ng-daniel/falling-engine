@@ -259,7 +259,9 @@ namespace {
         const Rigidbody* rb = ecs.GetComponent<Rigidbody>(fallingEntity);
         assert(std::abs(rb->position.y - 1.5f) < 0.05f);
         assert(std::abs(rb->velocity.y) < 0.1f);
-        assert(Near(rb->position.x, 0.0f) && Near(rb->position.z, 0.0f));
+        // the bounces push the 4 corners very slightly unevenly (they are solved one after
+        // another), and friction turns the resulting tiny spin into sub-millimetre drift
+        assert(std::abs(rb->position.x) < 0.01f && std::abs(rb->position.z) < 0.01f);
         // landing flat on 4 symmetric points does not turn it
         assert(std::abs(rb->rotation.w) > 0.9999f);
         assert(glm::length(rb->angularVelocity) < 0.01f);
@@ -280,7 +282,8 @@ namespace {
      * @brief A half-extent-0.5 box over the floor (5, 1, 5) at the origin, simulated for seconds.
      * @return the box's rigidbody state at the end
      */
-    Rigidbody DropBoxOnFloor(glm::vec3 position, glm::quat rotation, float seconds) {
+    Rigidbody DropBoxOnFloor(glm::vec3 position, glm::quat rotation, float seconds,
+                             glm::vec3 velocity = glm::vec3(0.0f), glm::vec3 angularVelocity = glm::vec3(0.0f)) {
         EcsManager ecs;
         Profiler profiler;
         PhysicsManager physics(ecs, profiler);
@@ -295,6 +298,9 @@ namespace {
         box.halfExtents = glm::vec3(0.5f);
         ecs.AddComponent<Rigidbody>(boxEntity);
         ecs.AddComponent<BoxCollider>(boxEntity, box);
+        Rigidbody* rb = ecs.GetComponent<Rigidbody>(boxEntity);
+        rb->velocity = velocity;
+        rb->angularVelocity = angularVelocity;
 
         for (int i = 0; i < static_cast<int>(seconds * PHYS_HZ); ++i) {
             Step(physics, profiler);
@@ -302,13 +308,14 @@ namespace {
         return *ecs.GetComponent<Rigidbody>(boxEntity);
     }
 
-    // a box dropped tilted lands on an edge and tips onto a face
+    // a box dropped tilted lands on an edge and tumbles onto a face
     void TestTiltedBoxSettlesFlat() {
         const glm::quat tilt = glm::angleAxis(glm::radians(20.0f), glm::vec3(0.0f, 0.0f, 1.0f));
         const Rigidbody rb = DropBoxOnFloor(glm::vec3(0.0f, 3.0f, 0.0f), tilt, 5.0f);
         assert(HasVerticalAxis(rb));
         assert(std::abs(rb.position.y - 1.5f) < 0.05f);
-        assert(std::abs(rb.position.x) < 4.0f && std::abs(rb.position.z) < 4.0f); // no friction, so it may slide a little
+        // landing on a corner with bounce and friction can tumble it over, it must stay on the floor
+        assert(std::abs(rb.position.x) < 4.0f && std::abs(rb.position.z) < 4.0f);
         assert(glm::length(rb.angularVelocity) < 0.1f);
     }
 
@@ -354,11 +361,62 @@ namespace {
             const Rigidbody* rb = ecs.GetComponent<Rigidbody>(boxes[i]);
             assert(std::abs(rb->position.y - (1.5f + i)) < 0.05f * (i + 1));
             assert(std::abs(rb->velocity.y) < 0.1f);
-            // without friction, small solver asymmetries tilt the boxes slightly and they
-            // slowly slide, so they only stay roughly centered and upright
-            assert(std::abs(rb->position.x) < 0.25f && std::abs(rb->position.z) < 0.25f);
+            // friction holds the stack nearly still. the top box lands about 0.02 off center and,
+            // with friction not warm started, still creeps ~0.0002 m/s
+            assert(std::abs(rb->position.x) < 0.05f && std::abs(rb->position.z) < 0.05f);
+            assert(glm::length(glm::vec2(rb->velocity.x, rb->velocity.z)) < 0.01f);
             assert(HasVerticalAxis(*rb));
         }
+    }
+
+    // a box launched along the floor slides v^2 / (2 * friction * g) and stops
+    void TestSlidingBoxStops() {
+        const float speed = 3.0f;
+        const Rigidbody rb = DropBoxOnFloor(glm::vec3(-2.0f, 1.5f, 0.0f), glm::quat(1.0f, 0.0f, 0.0f, 0.0f), 3.0f,
+                                            glm::vec3(speed, 0.0f, 0.0f));
+        const float expected = speed * speed / (2.0f * PHYS_FRICTION * PHYS_GRAVITY);
+        const float travelled = rb.position.x + 2.0f;
+        assert(std::abs(travelled - expected) < 0.15f * expected);
+        assert(glm::length(rb.velocity) < 0.01f);
+        assert(HasVerticalAxis(rb));
+    }
+
+    // friction at the 4 corners stops a box spinning in place on its face
+    void TestSpinningBoxStops() {
+        const Rigidbody rb = DropBoxOnFloor(glm::vec3(0.0f, 1.5f, 0.0f), glm::quat(1.0f, 0.0f, 0.0f, 0.0f), 2.0f,
+                                            glm::vec3(0.0f), glm::vec3(0.0f, 5.0f, 0.0f));
+        assert(glm::length(rb.angularVelocity) < 0.01f);
+        assert(std::abs(rb.position.x) < 0.05f && std::abs(rb.position.z) < 0.05f);
+    }
+
+    // a sphere launched along the floor skids, then rolls without slipping at 5/7 of its speed
+    void TestSlidingSphereRolls() {
+        EcsManager ecs;
+        Profiler profiler;
+        PhysicsManager physics(ecs, profiler);
+
+        Entity floorEntity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
+        BoxCollider floor;
+        floor.halfExtents = glm::vec3(5.0f, 1.0f, 5.0f);
+        ecs.AddComponent<BoxCollider>(floorEntity, floor);
+
+        const float radius = 0.5f;
+        Entity sphereEntity = CreatePlacedEntity(ecs, glm::vec3(-4.0f, 1.0f + radius, 0.0f));
+        SphereCollider sphere;
+        sphere.radius = radius;
+        ecs.AddComponent<Rigidbody>(sphereEntity);
+        ecs.AddComponent<SphereCollider>(sphereEntity, sphere);
+        ecs.GetComponent<Rigidbody>(sphereEntity)->velocity = glm::vec3(2.0f, 0.0f, 0.0f);
+
+        for (int i = 0; i < 2 * PHYS_HZ; ++i) {
+            Step(physics, profiler);
+        }
+
+        // rolling: the bottom point, velocity + angularVelocity x (0, -r, 0), stands still
+        const Rigidbody* rb = ecs.GetComponent<Rigidbody>(sphereEntity);
+        assert(std::abs(rb->velocity.x + rb->angularVelocity.z * radius) < 0.05f);
+        assert(std::abs(rb->velocity.x - 2.0f * 5.0f / 7.0f) < 0.05f * 2.0f);
+        assert(rb->position.x < 5.0f); // still on the floor
     }
 
     void TestInertiaFromBoxCollider() {
@@ -445,6 +503,9 @@ int main() {
     TestBoxStackSettles();
     TestTiltedBoxSettlesFlat();
     TestBoxOnLedge();
+    TestSlidingBoxStops();
+    TestSpinningBoxStops();
+    TestSlidingSphereRolls();
     TestInertiaFromBoxCollider();
     TestInertiaFromSphereColliderAddedFirst();
     TestSpinningBoxRotatesAndSyncs();

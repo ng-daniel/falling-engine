@@ -50,7 +50,7 @@ namespace {
         std::span<ContactConstraint> constraints(&c, 1);
         ContactSolver::PreStep(constraints, settings, PHYS_DT);
         ContactSolver::WarmStart(constraints);
-        ContactSolver::Solve(constraints, settings.iterations);
+        ContactSolver::Solve(constraints, settings.iterations, settings.friction);
     }
 
     void TestEffectiveMass() {
@@ -207,10 +207,87 @@ namespace {
         const ContactSolverSettings settings = WithRestitution(0.0f);
         ContactSolver::PreStep(constraints, settings, PHYS_DT);
         ContactSolver::WarmStart(constraints);
-        ContactSolver::Solve(constraints, settings.iterations);
+        ContactSolver::Solve(constraints, settings.iterations, settings.friction);
         assert(std::abs(b.angularVelocity.z) < 0.01f);
         assert(std::abs(b.velocity.x) < 0.01f);
         assert(Near(b.angularVelocity.x, 0.0f) && Near(b.angularVelocity.y, 0.0f));
+    }
+}
+
+namespace {
+    // a body on a static floor below it: normal +y, contact at the body's center unless offset
+    ContactConstraint FloorContact(Rigidbody* b, glm::vec3 offset = glm::vec3(0.0f)) {
+        ContactConstraint c;
+        c.rbB = b;
+        c.normal.direction = glm::vec3(0.0f, 1.0f, 0.0f);
+        c.contactPoint = b->position + offset;
+        return c;
+    }
+
+    // one tick of gravity, the downward speed a resting body starts each tick with
+    const float GRAVITY_STEP = PHYS_GRAVITY * PHYS_DT;
+
+    void TestTangentsAreOrthonormal() {
+        const std::array<glm::vec3, 6> normals{
+            glm::vec3(1.0f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f), glm::vec3(0.0f, 0.0f, -1.0f),
+            glm::vec3(-1.0f, 0.0f, 0.0f), glm::normalize(glm::vec3(1.0f, 1.0f, 1.0f)),
+            glm::normalize(glm::vec3(-0.2f, 0.9f, 0.4f)) };
+        for (const glm::vec3& n : normals) {
+            glm::vec3 t1, t2;
+            ContactSolver::ComputeTangents(n, t1, t2);
+            assert(Near(glm::length(t1), 1.0f) && Near(glm::length(t2), 1.0f));
+            assert(Near(glm::dot(n, t1), 0.0f) && Near(glm::dot(n, t2), 0.0f) && Near(glm::dot(t1, t2), 0.0f));
+        }
+    }
+
+    // sliding with a resting load of m * g * dt: friction takes off friction * g * dt of speed
+    void TestKineticFriction() {
+        Rigidbody b = Body(1.0f, glm::vec3(2.0f, -GRAVITY_STEP, 0.0f));
+        ContactConstraint c = FloorContact(&b);
+        const ContactSolverSettings settings;
+        Run(c, settings);
+        assert(Near(c.normal.accumulatedImpulse, GRAVITY_STEP));
+        AssertVector(b.velocity, glm::vec3(2.0f - settings.friction * GRAVITY_STEP, 0.0f, 0.0f));
+    }
+
+    // sliding slower than friction can stop in one tick: it grips and stops
+    void TestStaticFriction() {
+        Rigidbody b = Body(1.0f, glm::vec3(0.05f, -GRAVITY_STEP, 0.0f));
+        ContactConstraint c = FloorContact(&b);
+        Run(c, ContactSolverSettings{});
+        AssertVector(b.velocity, glm::vec3(0.0f));
+    }
+
+    // the friction limit is a circle: diagonal sliding slows along its direction, not per axis
+    void TestFrictionLimitIsCircular() {
+        Rigidbody b = Body(1.0f, glm::vec3(2.0f, -GRAVITY_STEP, 2.0f));
+        ContactConstraint c = FloorContact(&b);
+        const ContactSolverSettings settings;
+        Run(c, settings);
+        const float slowed = 2.0f - settings.friction * GRAVITY_STEP / std::sqrt(2.0f);
+        AssertVector(b.velocity, glm::vec3(slowed, 0.0f, slowed));
+        const float frictionLength = glm::length(glm::vec2(c.tangent1.accumulatedImpulse, c.tangent2.accumulatedImpulse));
+        assert(Near(frictionLength, settings.friction * c.normal.accumulatedImpulse));
+    }
+
+    // friction at the bottom of a sliding ball pushes back below its center, starting it rolling
+    void TestFrictionBelowCenterSpins() {
+        Rigidbody b = Body(1.0f, glm::vec3(2.0f, -GRAVITY_STEP, 0.0f));
+        ContactConstraint c = FloorContact(&b, glm::vec3(0.0f, -1.0f, 0.0f));
+        Run(c, ContactSolverSettings{});
+        assert(b.velocity.x < 2.0f);
+        assert(b.angularVelocity.z < 0.0f); // turning so its bottom moves along -x, its top along +x
+        assert(Near(b.angularVelocity.x, 0.0f) && Near(b.angularVelocity.y, 0.0f));
+    }
+
+    // no normal impulse, no friction
+    void TestNoLoadNoFriction() {
+        Rigidbody b = Body(1.0f, glm::vec3(2.0f, 1.0f, 0.0f)); // leaving the floor
+        ContactConstraint c = FloorContact(&b);
+        Run(c, ContactSolverSettings{});
+        assert(c.normal.accumulatedImpulse == 0.0f);
+        assert(c.tangent1.accumulatedImpulse == 0.0f && c.tangent2.accumulatedImpulse == 0.0f);
+        AssertVector(b.velocity, glm::vec3(2.0f, 1.0f, 0.0f));
     }
 }
 
@@ -228,6 +305,12 @@ int main() {
     TestOffCenterHitSpins();
     TestSpinAloneTriggersContact();
     TestSymmetricPointsDoNotSpin();
+    TestTangentsAreOrthonormal();
+    TestKineticFriction();
+    TestStaticFriction();
+    TestFrictionLimitIsCircular();
+    TestFrictionBelowCenterSpins();
+    TestNoLoadNoFriction();
     std::printf("contact_solver_tests: all passed\n");
     return 0;
 }

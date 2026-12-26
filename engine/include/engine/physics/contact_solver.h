@@ -8,11 +8,12 @@ struct ContactSolverSettings {
     float restitutionThreshold = PHYS_RESTITUTION_THRESHOLD;
     float baumgarte = PHYS_BAUMGARTE;
     float slop = PHYS_PENETRATION_SLOP;
+    float friction = PHYS_FRICTION;
     int iterations = PHYS_SOLVER_ITERATIONS;
 };
 
 /**
- * @brief Projected Gauss-Seidel solver for contact constraints. Impulses act at the contact
+ * @brief Projected Gauss-Seidel solver for contact constraints with Coulomb friction. Impulses act at the contact
  * point, so they change both linear and angular velocity.
  *
  * Works on constraints built by the narrowphase and never touches the ECS. Each tick, call
@@ -48,7 +49,13 @@ namespace ContactSolver {
     void ApplyImpulse(const ContactConstraint& c, const ContactAxis& axis, float impulse);
 
     /**
-     * @brief Computes each constraint's lever arms, the normal axis' angular terms and effective mass, and target
+     * @brief Two unit tangents perpendicular to the unit normal and to each other, spanning
+     * the contact plane. They only depend on the normal.
+     */
+    void ComputeTangents(const glm::vec3& normal, glm::vec3& tangent1, glm::vec3& tangent2);
+
+    /**
+     * @brief Computes each constraint's lever arms and tangents, each axis' angular terms and effective mass, and target
      * separation velocity, the larger of the restitution bounce and the Baumgarte penetration push-out.
      * Reads each body's invInertiaWorld, which must be current.
      * Must run before WarmStart: restitution reads the incoming velocity.
@@ -61,9 +68,11 @@ namespace ContactSolver {
     void WarmStart(std::span<const ContactConstraint> constraints);
 
     /**
-     * @brief Runs the solver passes, keeping each accumulated impulse nonnegative.
+     * @brief Runs the solver passes. For each constraint, friction first: the impulse that stops
+     * the contact point sliding, its length clamped to friction * normal impulse. Then the
+     * normal, keeping its accumulated impulse nonnegative.
      */
-    void Solve(std::span<ContactConstraint> constraints, int iterations);
+    void Solve(std::span<ContactConstraint> constraints, int iterations, float friction);
 
     /**
      * @brief Writes each constraint's accumulated impulse to its pair, for next tick's warm start.
