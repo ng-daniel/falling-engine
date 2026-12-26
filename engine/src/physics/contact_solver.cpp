@@ -130,6 +130,6 @@ void ContactSolver::Solve(std::span<ContactConstraint> constraints, int iteratio
  */
 void ContactSolver::StoreImpulses(std::span<const ContactConstraint> constraints, std::span<ColliderPair> pairs) {
     for (const ContactConstraint& c : constraints) {
-        pairs[c.pairIndex].impulse = c.accumulatedImpulse;
+        pairs[c.pairIndex].cache.impulses[c.pointIndex] = c.accumulatedImpulse;
     }
 }

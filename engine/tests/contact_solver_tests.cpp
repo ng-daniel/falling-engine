@@ -114,19 +114,21 @@ namespace {
         AssertVector(b.velocity, glm::vec3(expected, 0.0f, 0.0f));
     }
 
-    // warm start applies last tick's impulse, and StoreImpulses writes the result to the right pair
+    // warm start applies last tick's impulse, and StoreImpulses writes the result to the right pair and point
     void TestWarmStartAndStore() {
         Rigidbody b = Body(2.0f, glm::vec3(0.0f));
         ContactConstraint c = Contact(nullptr, &b);
         c.accumulatedImpulse = 3.0f;
         c.pairIndex = 1;
+        c.pointIndex = 2;
         ContactSolver::WarmStart(std::span<const ContactConstraint>(&c, 1));
         AssertVector(b.velocity, glm::vec3(1.5f, 0.0f, 0.0f));
 
         std::vector<ColliderPair> pairs{ { 0, 1 }, { 0, 2 } };
         ContactSolver::StoreImpulses(std::span<const ContactConstraint>(&c, 1), pairs);
-        assert(pairs[0].impulse == 0.0f);
-        assert(pairs[1].impulse == 3.0f);
+        assert(pairs[0].cache.impulses[2] == 0.0f);
+        assert(pairs[1].cache.impulses[0] == 0.0f);
+        assert(pairs[1].cache.impulses[2] == 3.0f);
     }
 
     // a body resting on a static one under gravity: once warm started, the stored

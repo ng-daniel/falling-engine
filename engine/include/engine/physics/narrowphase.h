@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include <cstdint>
 #include <optional>
 #include <variant>
 #include <glm/vec3.hpp>
@@ -21,13 +23,21 @@ struct BoxShape {
 
 using ColliderShape = std::variant<SphereShape, BoxShape>;
 
+// a box face clipped by another box face's 4 sides has at most 8 corners
+constexpr int MAX_MANIFOLD_POINTS = 8;
+
+struct ContactPoint {
+    glm::vec3 point = glm::vec3(0.0f); // midway through the overlap
+    float penetration = 0.0f;          // overlap depth along the manifold normal, > 0
+};
+
 /**
- * @brief A contact found between shapes A and B.
+ * @brief The contact between shapes A and B: up to 8 points sharing one normal.
  */
-struct ContactResult {
+struct ContactManifold {
     glm::vec3 normal = glm::vec3(0.0f); // unit, points from A to B
-    glm::vec3 point = glm::vec3(0.0f);
-    float penetration = 0.0f;           // overlap depth along the normal, > 0
+    std::array<ContactPoint, MAX_MANIFOLD_POINTS> points{};
+    uint8_t count = 0;
 };
 
 /**
@@ -39,8 +49,8 @@ struct ContactResult {
  */
 namespace Narrowphase {
     /**
-     * @brief The contact between a and b, or nullopt if they do not overlap.
+     * @brief The contact manifold of a and b, or nullopt if they do not overlap.
      * Shapes that only touch do not overlap.
      */
-    std::optional<ContactResult> Collide(const ColliderShape& a, const ColliderShape& b);
+    std::optional<ContactManifold> Collide(const ColliderShape& a, const ColliderShape& b);
 }
