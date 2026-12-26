@@ -24,6 +24,7 @@ struct OpenGLShaderProgram : IGraphicsDeviceShader {
     int modelUniform = -1;
     int viewUniform = -1;
     int projectionUniform = -1;
+    int baseColorFactorUniform = -1;
 };
 
 class OpenGLDevice : public GraphicsDevice {
@@ -54,6 +55,7 @@ private:
     WindowManager* window = nullptr;
     std::unordered_map<SPDEVICE_RID, std::unique_ptr<OpenGLShaderProgram>> shaderPrograms;
     std::unordered_set<TDEVICE_RID> textures;
-    
+    TDEVICE_RID defaultWhiteTexture = 0;
+
     OpenGLShaderProgram * FindShaderProgram(SPDEVICE_RID programId);
 };

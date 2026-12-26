@@ -20,8 +20,16 @@ add_library(engine
     src/ecs/ecs_scene_service.cpp
     src/ecs/ecs_warehouse.cpp
     src/ecs/ecs_manager.cpp
+    src/ecs/tfops.cpp
 
     src/input/input_manager.cpp
+
+    src/physics/physics_manager.cpp
+    src/physics/components/rigidbody.cpp
+    src/physics/bvh.cpp
+    src/physics/pair_cache.cpp
+    src/physics/contact_solver.cpp
+    src/physics/narrowphase.cpp
 
     src/renderer/components/mesh_renderer.cpp
     src/renderer/renderer.cpp
@@ -33,8 +41,6 @@ add_library(engine
     src/serialization/jsonarchive.cpp
     src/serialization/serialization_helpers.cpp
     src/serialization/scene_serializer.cpp
-    src/serialization/vector_serializer.cpp
-    src/serialization/quaternion_serializer.cpp
     src/serialization/matrix_serializer.cpp
 
     src/tools/ecs_extras.cpp
@@ -42,9 +48,6 @@ add_library(engine
     src/utils/uuid.cpp
     src/utils/random.cpp
     src/utils/time.cpp
-    src/utils/vector.cpp
-    src/utils/quaternion.cpp
-    src/utils/matrix.cpp
     src/utils/transform_utils.cpp
 )
 

@@ -1,7 +1,11 @@
+#pragma once
+
 #include "engine/scripting/components/script_data.h"
 #include "engine/scripting/script_manager.h"
 #include "engine/ecs/components/transform.h"
-#include "engine/utils/quaternion.h"
+#include "engine/ecs/tfops.h"
+#include <glm/vec3.hpp>
+#include <glm/gtc/quaternion.hpp>
 #include "engine/utils/time.h"
 #include <string>
 #include "engine/debug/logger.h"
@@ -11,18 +15,19 @@ struct Rotator : ScriptData {
     float hoverOscillationSpeed;
     float hoverOscillationAmplitude;
     float timer;
-    Vector3 initialPosition;
-    Vector3 rotationAxis;
+    glm::vec3 initialPosition = glm::vec3(0.0f);
+    glm::vec3 rotationAxis = glm::vec3(0.0f);
     
     std::string GetType() const override { return "Rotator"; }
 
-    static void RotateAmount(Transform& transform, float amount, const Vector3& axis) {
+    static void RotateAmount(EcsManager& ecs, Transform& transform, float amount, const glm::vec3& axis) {
         // use quaternion math to rotate the transform by the given amount around the specified axis
-        Quaternion currentRotation = transform.GetRotation();
-        Quaternion deltaRotation = Quaternion::AngleAxis(amount, axis);
-        Quaternion newRotation = deltaRotation * currentRotation;
+        glm::quat currentRotation = transform.GetLocalRotation();
+        glm::quat deltaRotation = glm::angleAxis(glm::radians(amount), axis);
+        glm::quat newRotation = deltaRotation * currentRotation;
         
-        Transform::SetRotation(
+        TFOps::SetWorldRotation(
+            ecs,
             transform,
             newRotation
         );
@@ -34,23 +39,21 @@ struct Rotator : ScriptData {
         rotator.hoverOscillationSpeed = 1.0f; // Default hover oscillation speed
         rotator.hoverOscillationAmplitude = 1.0f; // Default hover oscillation amplitude
         rotator.timer = 0.0f; // Initialize timer
-        rotator.initialPosition = context.GetComponent<Transform>(entity)->GetPosition();
-        rotator.rotationAxis = Vector3(0.0f, 1.0f, 0.0f); // Default rotation axis
+        rotator.initialPosition = context.GetComponent<Transform>(entity.entityRuntimeIdx)->GetLocalPosition();
+        rotator.rotationAxis = glm::vec3(0.0f, 1.0f, 0.0f); // Default rotation axis
     }
 
     static void OnUpdate(ScriptContext& context, Entity entity, ScriptData& scriptData) {
         Rotator& rotator = static_cast<Rotator&>(scriptData);
-        Transform * transform = context.GetComponent<Transform>(entity);
-        Rotator::RotateAmount(*transform, rotator.speed * Time::GetDeltaTime(), rotator.rotationAxis);
+        Transform * transform = context.GetComponent<Transform>(entity.entityRuntimeIdx);
+        Rotator::RotateAmount(context.ecs, *transform, rotator.speed * Time::GetDeltaTime(), rotator.rotationAxis);
         float hoverOffset = std::sin(
             rotator.timer * rotator.hoverOscillationSpeed
         ) * rotator.hoverOscillationAmplitude;
-        if (entity.entityRuntimeIdx == 101) {
-            // Logger::Info("rotator", "Hover offset: " + std::to_string(hoverOffset));
-        }
-        Transform::SetPosition(
+        TFOps::SetWorldPosition(
+            context.ecs,
             *transform,
-            Vector3(
+            glm::vec3(
                 rotator.initialPosition.x,
                 rotator.initialPosition.y + hoverOffset,
                 rotator.initialPosition.z
@@ -74,7 +77,7 @@ struct Rotator : ScriptData {
         rotator.hoverOscillationAmplitude = newAmplitude;
     }
 
-    static void SetRotationAxis(ScriptData& scriptData, const Vector3& newAxis) {
+    static void SetRotationAxis(ScriptData& scriptData, const glm::vec3& newAxis) {
         Rotator& rotator = static_cast<Rotator&>(scriptData);
         rotator.rotationAxis = newAxis;
     }
