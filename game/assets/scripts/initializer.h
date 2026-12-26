@@ -63,7 +63,7 @@ struct Initializer : ScriptData {
             TFOps::SetWorldPosition(
                 context.ecs,
                 *floorTransform,
-                glm::vec3(0.0f, -15.0f, -30.0f)
+                glm::vec3(0.0f, -10.0f, -30.0f)
             );
             TFOps::SetWorldScale(
                 context.ecs,
