@@ -57,9 +57,9 @@ int main() {
     TestConfig ryujinPhys = {
         GameAssets::RYUJIN7_M_MODEL.GetUUID(),
         GameAssets::RYUJIN7_M_MATERIAL_MATERIAL.GetUUID(),
-        13,
-        13,
-        13,
+        5,
+        100,
+        5,
         2.5f,
         true
     };
