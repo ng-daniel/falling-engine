@@ -30,11 +30,24 @@ struct Initializer : ScriptData {
     int numToSpawn = 0;
     int totalCount;
 
+    bool useBoxColliders = false; // spawned models get a BoxCollider instead of a SphereCollider
+
     bool firstUpdate = true;
     
     std::string GetType() const override { return "Initializer"; }
     
     static void OnCreate(ScriptContext& context, Entity entity, ScriptData& scriptData) {}
+
+    static void AddSpawnCollider(ScriptContext& context, const Initializer& initializer, Entity& entity) {
+        if (initializer.useBoxColliders) {
+            BoxCollider box;
+            box.halfExtents = glm::vec3(1.0f); // cube.glb spans [-1, 1]
+            context.ecs.AddComponent<BoxCollider>(entity, box);
+        }
+        else {
+            context.ecs.AddComponent<SphereCollider>(entity, SphereCollider{});
+        }
+    }
 
     static void OnUpdate(ScriptContext& context, Entity entity, ScriptData& scriptData) {
         Initializer& initializer = static_cast<Initializer&>(scriptData);
@@ -86,12 +99,10 @@ struct Initializer : ScriptData {
                 )
             );
 
-            SphereCollider sphereCollider;
-
             const bool hasGravity = true;
             if (hasGravity) {
                 Rigidbody * rb = context.ecs.AddComponent<Rigidbody>(*modelRootEntity);
-                context.ecs.AddComponent<SphereCollider>(*modelRootEntity, sphereCollider);
+                AddSpawnCollider(context, initializer, *modelRootEntity);
 
                 // apply an impulse in a random upwards direction
                 // glm::vec3 impulse = glm::vec3(
@@ -102,7 +113,7 @@ struct Initializer : ScriptData {
                 // Rigidbody::AddImpulse(*rb, impulse * 10.0f);
             }
             else {
-                context.ecs.AddComponent<SphereCollider>(*modelRootEntity, sphereCollider);
+                AddSpawnCollider(context, initializer, *modelRootEntity);
                 Rotator * rotator = context.scripts.AddScript<Rotator>(*modelRootEntity);
                 Rotator::SetSpeed(*rotator, Random::RandFloat(10.0f, 20.0f));
                 Rotator::SetHoverOscillationSpeed(*rotator, 1.0f);
@@ -119,11 +130,13 @@ struct Initializer : ScriptData {
         ScriptData& scriptData,
         int x, int y, int z, float dist,
         UUID modelUUID,
-        UUID floorUUID
+        UUID floorUUID,
+        bool useBoxColliders = false
     ) {
         Initializer& initializer = static_cast<Initializer&>(scriptData);
         initializer.modelUUID = modelUUID;
         initializer.floorUUID = floorUUID;
+        initializer.useBoxColliders = useBoxColliders;
 
         initializer.distance = dist;
         initializer.xSize = x;

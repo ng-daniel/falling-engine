@@ -218,6 +218,46 @@ namespace {
         assert(std::abs(rb->velocity.y) < 0.1f);
         assert(Near(rb->position.x, 0.0f) && Near(rb->position.z, 0.0f));
     }
+
+    /**
+     * @brief A box dropped on a static box comes to rest on its top face.
+     * The pair is ordered by runtime id, so creating the falling box first makes it A.
+     */
+    void TestBoxRestsOnBox(bool fallingFirst) {
+        EcsManager ecs;
+        Profiler profiler;
+        PhysicsManager physics(ecs, profiler);
+
+        Entity fallingEntity;
+        Entity floorEntity;
+        if (fallingFirst) {
+            fallingEntity = CreatePlacedEntity(ecs, glm::vec3(0.0f, 4.0f, 0.0f));
+            floorEntity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
+        }
+        else {
+            floorEntity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
+            fallingEntity = CreatePlacedEntity(ecs, glm::vec3(0.0f, 4.0f, 0.0f));
+        }
+
+        BoxCollider floor;
+        floor.halfExtents = glm::vec3(5.0f, 1.0f, 5.0f); // top face at y = 1
+        ecs.AddComponent<BoxCollider>(floorEntity, floor);
+
+        BoxCollider box;
+        box.halfExtents = glm::vec3(0.5f);
+        ecs.AddComponent<Rigidbody>(fallingEntity);
+        ecs.AddComponent<BoxCollider>(fallingEntity, box);
+
+        for (int i = 0; i < 3 * PHYS_HZ; ++i) {
+            Step(physics, profiler);
+        }
+
+        // the solver leaves about PHYS_PENETRATION_SLOP of overlap at rest
+        const Rigidbody* rb = ecs.GetComponent<Rigidbody>(fallingEntity);
+        assert(std::abs(rb->position.y - 1.5f) < 0.05f);
+        assert(std::abs(rb->velocity.y) < 0.1f);
+        assert(Near(rb->position.x, 0.0f) && Near(rb->position.z, 0.0f));
+    }
 }
 
 int main() {
@@ -229,6 +269,8 @@ int main() {
     TestBoxFollowsRigidbody();
     TestSphereRestsOnBox(false);
     TestSphereRestsOnBox(true);
+    TestBoxRestsOnBox(false);
+    TestBoxRestsOnBox(true);
     std::printf("collider_tests: all passed\n");
     return 0;
 }

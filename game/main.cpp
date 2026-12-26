@@ -21,6 +21,8 @@ struct TestConfig {
     int x;
     int y;
     int z;
+    float spacing = 2.0f;
+    bool boxColliders = false;
 };
 
 void PrintModelNodeTree(ModelNode node, int depth = 0) {
@@ -84,7 +86,18 @@ int main() {
         22
     };
 
-    TestConfig testConfig = sayjin;
+    // cubes are spaced apart so their unit-extent boxes do not start face to face
+    TestConfig cube = {
+        GameAssets::CUBE_MODEL.GetUUID(),
+        GameAssets::CUBE_MATERIAL_MATERIAL.GetUUID(),
+        8,
+        8,
+        8,
+        2.5f,
+        true
+    };
+
+    TestConfig testConfig = cube;
     
     
     Application app = Application("./game/assets");
@@ -99,9 +112,10 @@ int main() {
     const Entity * newEntity = ecsManager.CreateEntity();
     Initializer::Initialize(
         *scriptManager.AddScript<Initializer>(*newEntity),
-        testConfig.x, testConfig.y, testConfig.z, 2.0f,
+        testConfig.x, testConfig.y, testConfig.z, testConfig.spacing,
         testConfig.model,
-        GameAssets::CUBE_MODEL.GetUUID()
+        GameAssets::CUBE_MODEL.GetUUID(),
+        testConfig.boxColliders
     );
     MaterialAsset * mat = assetManager.RequestAsset<MaterialAsset>(testConfig.material);
     mat->baseColorFactor = glm::vec4(1.0f,0.5f,0.5f,1.0f);
