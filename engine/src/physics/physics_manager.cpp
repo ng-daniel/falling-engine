@@ -28,6 +28,7 @@ PhysicsManager::PhysicsManager(EcsManager& ecsManager, Profiler& profiler)
                 rb->prevLocalPosition = transform->GetLocalPosition();
                 rb->prevLocalRotation = transform->GetLocalRotation();
             }
+            UpdateInertia(rid);
         },
         {}
     );
@@ -71,6 +72,7 @@ void PhysicsManager::AddCollider(ECS_RID rid, ColliderType type, const AABB& aab
     }
     colliderTypes[rid] = type;
     bvh.Insert(rid, aabb);
+    UpdateInertia(rid);
 }
 
 void PhysicsManager::RemoveCollider(ECS_RID rid, ColliderType type) {
@@ -80,6 +82,36 @@ void PhysicsManager::RemoveCollider(ECS_RID rid, ColliderType type) {
     colliderTypes[rid] = ColliderType::None;
     bvh.Remove(rid);
     pairCache.Invalidate(rid);
+    UpdateInertia(rid);
+}
+
+/**
+ * @brief Solid sphere: 2/5 r^2 about every axis.
+ * Solid box: 1/12 (w^2 + d^2) about each axis, which is 1/3 (h1^2 + h2^2) in half extents.
+ */
+void PhysicsManager::UpdateInertia(ECS_RID rid) {
+    Rigidbody* rb = ecsManager.GetComponent<Rigidbody>(rid);
+    if (!rb) {
+        return;
+    }
+
+    glm::vec3 inertiaPerMass(0.4f); // unit sphere
+    switch (GetColliderType(rid)) {
+        case ColliderType::Sphere: {
+            const float radius = ecsManager.GetComponent<SphereCollider>(rid)->radius;
+            inertiaPerMass = glm::vec3(0.4f * radius * radius);
+            break;
+        }
+        case ColliderType::Box: {
+            const glm::vec3 h = ecsManager.GetComponent<BoxCollider>(rid)->halfExtents;
+            const glm::vec3 h2 = h * h;
+            inertiaPerMass = glm::vec3(h2.y + h2.z, h2.x + h2.z, h2.x + h2.y) / 3.0f;
+            break;
+        }
+        case ColliderType::None:
+            break;
+    }
+    Rigidbody::SetInertiaPerMass(*rb, inertiaPerMass);
 }
 
 /**
@@ -194,6 +226,8 @@ void PhysicsManager::Tick() {
             if (rb.hasGravity) {
                 Rigidbody::AddForce(rb, {0.0f, -PHYS_GRAVITY * rb.mass, 0.0f});
             }
+            // rotation changed last tick (or by a transform edit), refresh once for this tick
+            Rigidbody::UpdateInvInertiaWorld(rb);
             Rigidbody::ResolveForces(rb, PHYS_DT);
         }
     }
@@ -268,7 +302,7 @@ void PhysicsManager::Tick() {
     {
         ProfileScope scope(profiler, "Update Positions");
         for (auto [entityId, rb] : ecsManager.GetEntityComponentView<Rigidbody>()) {
-            rb.position += rb.velocity * PHYS_DT;
+            Rigidbody::Integrate(rb, PHYS_DT);
         }
     }
     
