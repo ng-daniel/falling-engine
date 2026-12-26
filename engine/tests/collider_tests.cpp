@@ -8,6 +8,7 @@
 #include "engine/ecs/tfops.h"
 #include "engine/debug/profiler.h"
 
+#include <array>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -259,6 +260,39 @@ namespace {
         assert(Near(rb->position.x, 0.0f) && Near(rb->position.z, 0.0f));
     }
 
+    // each box rests on the one below through a 4 point manifold
+    void TestBoxStackSettles() {
+        EcsManager ecs;
+        Profiler profiler;
+        PhysicsManager physics(ecs, profiler);
+
+        Entity floorEntity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
+        BoxCollider floor;
+        floor.halfExtents = glm::vec3(5.0f, 1.0f, 5.0f); // top face at y = 1
+        ecs.AddComponent<BoxCollider>(floorEntity, floor);
+
+        BoxCollider box;
+        box.halfExtents = glm::vec3(0.5f);
+        std::array<Entity, 3> boxes;
+        for (int i = 0; i < 3; ++i) {
+            boxes[i] = CreatePlacedEntity(ecs, glm::vec3(0.0f, 2.0f + 1.5f * i, 0.0f));
+            ecs.AddComponent<Rigidbody>(boxes[i]);
+            ecs.AddComponent<BoxCollider>(boxes[i], box);
+        }
+
+        for (int i = 0; i < 4 * PHYS_HZ; ++i) {
+            Step(physics, profiler);
+        }
+
+        // resting at 1.5, 2.5 and 3.5, less about PHYS_PENETRATION_SLOP per contact below
+        for (int i = 0; i < 3; ++i) {
+            const Rigidbody* rb = ecs.GetComponent<Rigidbody>(boxes[i]);
+            assert(std::abs(rb->position.y - (1.5f + i)) < 0.05f * (i + 1));
+            assert(std::abs(rb->velocity.y) < 0.1f);
+            assert(Near(rb->position.x, 0.0f) && Near(rb->position.z, 0.0f));
+        }
+    }
+
     void TestInertiaFromBoxCollider() {
         EcsManager ecs;
         Profiler profiler;
@@ -340,6 +374,7 @@ int main() {
     TestSphereRestsOnBox(true);
     TestBoxRestsOnBox(false);
     TestBoxRestsOnBox(true);
+    TestBoxStackSettles();
     TestInertiaFromBoxCollider();
     TestInertiaFromSphereColliderAddedFirst();
     TestSpinningBoxRotatesAndSyncs();

@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <initializer_list>
 #include <cstdio>
 #include <random>
 #include <vector>
@@ -95,14 +96,85 @@ namespace {
         cache.Invalidate(4);
         std::vector<ColliderPair> found{ { 1, 2 }, { 4, 5 } };
         cache.Update(found);
-        Find(cache, 1, 2)->impulse = 3.0f;
-        Find(cache, 4, 5)->impulse = 7.0f;
+        Find(cache, 1, 2)->cache.impulses[0] = 3.0f;
+        Find(cache, 4, 5)->cache.impulses[0] = 7.0f;
 
         cache.Invalidate(1);
         found = { { 1, 2 } };
         cache.Update(found);
-        assert(Find(cache, 1, 2) && Find(cache, 1, 2)->impulse == 3.0f);
-        assert(Find(cache, 4, 5) && Find(cache, 4, 5)->impulse == 7.0f);
+        assert(Find(cache, 1, 2) && Find(cache, 1, 2)->cache.impulses[0] == 3.0f);
+        assert(Find(cache, 4, 5) && Find(cache, 4, 5)->cache.impulses[0] == 7.0f);
+    }
+
+    // the whole contact cache is carried over: count, points and every impulse
+    void TestRefoundPairKeepsWholeCache() {
+        PairCache cache;
+        cache.Invalidate(1);
+        std::vector<ColliderPair> found{ { 1, 2 } };
+        cache.Update(found);
+        ContactCache& stored = Find(cache, 1, 2)->cache;
+        stored.count = 2;
+        stored.points[1] = glm::vec3(1.0f, 2.0f, 3.0f);
+        stored.impulses = { 1.0f, 2.0f, 0.0f, 0.0f };
+
+        cache.Invalidate(1);
+        cache.Update(found);
+        const ContactCache& kept = Find(cache, 1, 2)->cache;
+        assert(kept.count == 2);
+        assert(kept.points[1] == glm::vec3(1.0f, 2.0f, 3.0f));
+        assert(kept.impulses[0] == 1.0f && kept.impulses[1] == 2.0f);
+    }
+
+    ContactManifold Manifold(std::initializer_list<glm::vec3> points) {
+        ContactManifold manifold;
+        for (const glm::vec3& point : points) {
+            manifold.points[manifold.count++] = ContactPoint{ point, 0.1f };
+        }
+        return manifold;
+    }
+
+    // a new point takes the impulse of the nearest old point within the match distance,
+    // whatever order the points come in
+    void TestMatchImpulses() {
+        ContactCache cache;
+        assert(cache.MatchImpulses(Manifold({ glm::vec3(0.0f) }))[0] == 0.0f); // empty cache
+
+        cache.count = 3;
+        cache.points = { glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f), glm::vec3(0.0f, 0.0f, 1.0f), glm::vec3(0.0f) };
+        cache.impulses = { 1.0f, 2.0f, 3.0f, 9.0f };
+
+        const float shift = 0.5f * PHYS_CONTACT_MATCH_DISTANCE;
+        const std::array<float, MAX_MANIFOLD_POINTS> matched = cache.MatchImpulses(Manifold({
+            glm::vec3(0.0f, 0.0f, 1.0f + shift),          // old point 2, moved a little
+            glm::vec3(1.0f, shift, 0.0f),                 // old point 1
+            glm::vec3(0.0f),                              // old point 0
+            glm::vec3(5.0f, 0.0f, 0.0f),                  // new: nothing near it
+        }));
+        assert(matched[0] == 3.0f);
+        assert(matched[1] == 2.0f);
+        assert(matched[2] == 1.0f);
+        assert(matched[3] == 0.0f); // slot 3 is past count, so its 9 is never matched
+    }
+
+    // a point that moved farther than the match distance starts at 0
+    void TestMatchImpulsesBeyondDistance() {
+        ContactCache cache;
+        cache.count = 1;
+        cache.impulses[0] = 1.0f;
+        const glm::vec3 moved(2.0f * PHYS_CONTACT_MATCH_DISTANCE, 0.0f, 0.0f);
+        assert(cache.MatchImpulses(Manifold({ moved }))[0] == 0.0f);
+    }
+
+    // two new points near one old point: only the nearer takes its impulse
+    void TestMatchImpulsesUsesOldPointOnce() {
+        ContactCache cache;
+        cache.count = 1;
+        cache.impulses[0] = 1.0f;
+        const float d = 0.2f * PHYS_CONTACT_MATCH_DISTANCE;
+        const std::array<float, MAX_MANIFOLD_POINTS> matched = cache.MatchImpulses(Manifold({
+            glm::vec3(d, 0.0f, 0.0f), glm::vec3(2.0f * d, 0.0f, 0.0f) }));
+        assert(matched[0] == 1.0f);
+        assert(matched[1] == 0.0f);
     }
 
     // a pair that is no longer found is dropped, and a new pair starts at 0
@@ -111,13 +183,13 @@ namespace {
         cache.Invalidate(1);
         std::vector<ColliderPair> found{ { 1, 2 } };
         cache.Update(found);
-        Find(cache, 1, 2)->impulse = 3.0f;
+        Find(cache, 1, 2)->cache.impulses[0] = 3.0f;
 
         cache.Invalidate(1);
         found = { { 1, 3 } };
         cache.Update(found);
         assert(Find(cache, 1, 2) == nullptr);
-        assert(Find(cache, 1, 3) && Find(cache, 1, 3)->impulse == 0.0f);
+        assert(Find(cache, 1, 3) && Find(cache, 1, 3)->cache.impulses[0] == 0.0f);
     }
 
     // a removed collider drops its pairs even if they hold an impulse
@@ -126,8 +198,8 @@ namespace {
         cache.Invalidate(2);
         std::vector<ColliderPair> found{ { 1, 2 }, { 2, 3 } };
         cache.Update(found);
-        Find(cache, 1, 2)->impulse = 3.0f;
-        Find(cache, 2, 3)->impulse = 4.0f;
+        Find(cache, 1, 2)->cache.impulses[0] = 3.0f;
+        Find(cache, 2, 3)->cache.impulses[0] = 4.0f;
 
         cache.Invalidate(2);
         cache.Update({});
@@ -216,6 +288,10 @@ int main() {
     TestUpdateReplacesInvalidatedPairs();
     TestRemovedColliderDropsItsPairs();
     TestRefoundPairKeepsImpulse();
+    TestRefoundPairKeepsWholeCache();
+    TestMatchImpulses();
+    TestMatchImpulsesBeyondDistance();
+    TestMatchImpulsesUsesOldPointOnce();
     TestNewPairStartsAtZero();
     TestRemovedColliderDropsImpulse();
     TestStaticColliderWithLowerId();

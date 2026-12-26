@@ -250,10 +250,10 @@ void PhysicsManager::Tick() {
         for (uint32_t i = 0; i < pairs.size(); i++) {
             ColliderPair& pair = pairs[i];
 
-            // save previous impulse for ContactConstraints
-            // reset cache pair's impulse for this tick
-            const float warmImpulse = pair.impulse;
-            pair.impulse = 0.0f;
+            // last tick's points warm start the matching points of this tick,
+            // the cache is reset here and refilled below and by ContactSolver::StoreImpulses
+            const ContactCache previous = pair.cache;
+            pair.cache = ContactCache{};
 
             Rigidbody* rbA = ecsManager.GetComponent<Rigidbody>(pair.a);
             Rigidbody* rbB = ecsManager.GetComponent<Rigidbody>(pair.b);
@@ -267,21 +267,30 @@ void PhysicsManager::Tick() {
                 continue;
             }
 
-            const std::optional<ContactResult> contact = Narrowphase::Collide(*shapeA, *shapeB);
-            if (!contact) {
+            const std::optional<ContactManifold> manifold = Narrowphase::Collide(*shapeA, *shapeB);
+            if (!manifold) {
                 continue; // no collision detected
             }
 
-            // every contact constraint represents 2 objects with overlapping colliders
-            ContactConstraint constraint;
-            constraint.rbA = rbA;
-            constraint.rbB = rbB;
-            constraint.pairIndex = i;
-            constraint.contactPoint = contact->point;
-            constraint.contactNormal = contact->normal;
-            constraint.penetrationDepth = contact->penetration;
-            constraint.accumulatedImpulse = warmImpulse;
-            contactConstraints.push_back(constraint);
+            const std::array<float, MAX_MANIFOLD_POINTS> warmImpulses = previous.MatchImpulses(*manifold);
+            pair.cache.count = manifold->count;
+
+            // one contact constraint per manifold point
+            for (uint8_t p = 0; p < manifold->count; ++p) {
+                const ContactPoint& point = manifold->points[p];
+                pair.cache.points[p] = point.point;
+
+                ContactConstraint constraint;
+                constraint.rbA = rbA;
+                constraint.rbB = rbB;
+                constraint.pairIndex = i;
+                constraint.pointIndex = p;
+                constraint.contactPoint = point.point;
+                constraint.contactNormal = manifold->normal;
+                constraint.penetrationDepth = point.penetration;
+                constraint.accumulatedImpulse = warmImpulses[p];
+                contactConstraints.push_back(constraint);
+            }
         }
     }
 

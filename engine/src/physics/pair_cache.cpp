@@ -21,13 +21,13 @@ void PairCache::Invalidate(ECS_RID id) {
 
 /**
  * @brief Replaces the pairs involving dirty colliders with found, carrying over the
- * impulse of every found pair that was already cached
+ * contact cache of every found pair that was already cached
  *
  * Only the dirty pairs are compared against found, by sorting both and walking them
  * together, so the cost is O(k log k) in the number of dirty pairs
  *
  * @note if a removed collider's id is reused by a new collider in the same tick, a new pair
- * can inherit the old pair's impulse. the solver corrects it within a tick, so it is ignored
+ * can inherit the old pair's contact cache. the solver corrects it within a tick, so it is ignored
  *
  * @param found
  */
@@ -46,7 +46,7 @@ void PairCache::Update(std::span<const ColliderPair> found) {
     merged.assign(found.begin(), found.end());
     std::sort(merged.begin(), merged.end());
 
-    // a found pair that matches an old dirty pair keeps its impulse,
+    // a found pair that matches an old dirty pair keeps its contact cache,
     // old pairs with no match stopped overlapping and are dropped
     auto old = dirtyBegin;
     for (ColliderPair& pair : merged) {
@@ -54,7 +54,7 @@ void PairCache::Update(std::span<const ColliderPair> found) {
         while (old != pairs.end() && *old < pair) {
             ++old;
         }
-        pair.impulse = (old != pairs.end() && *old == pair) ? old->impulse : 0.0f;
+        pair.cache = (old != pairs.end() && *old == pair) ? old->cache : ContactCache{};
     }
 
     pairs.erase(dirtyBegin, pairs.end());

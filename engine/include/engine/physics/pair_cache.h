@@ -11,9 +11,9 @@
  *
  * A pair can only change when one of its colliders changes its fat AABB or is removed.
  * Those colliders are invalidated, and Update replaces every stored pair involving one of
- * them with the pairs found for them this tick (BVH::UpdatePairs), keeping the accumulated
- * impulse of pairs that are found again. Pairs between colliders that did not change are
- * kept as is.
+ * them with the pairs found for them this tick (BVH::UpdatePairs), keeping the contact
+ * cache (warm start impulses) of pairs that are found again. Pairs between colliders that
+ * did not change are kept as is.
  */
 class PairCache {
 public:
@@ -25,7 +25,7 @@ public:
     /**
      * @brief Replaces every pair involving an invalidated collider with found, which
      * must hold every overlap involving an invalidated collider, each exactly once, with a < b.
-     * A found pair that was already cached keeps its impulse, a new one starts at 0.
+     * A found pair that was already cached keeps its contact cache, a new one starts empty.
      * Clears the invalidated set.
      */
     void Update(std::span<const ColliderPair> found);
@@ -42,7 +42,7 @@ private:
     std::vector<ColliderPair> pairs;
     std::vector<uint8_t> dirty;     // indexed by ECS_RID, grown on demand
     std::vector<ECS_RID> dirtyIds;  // which dirty flags to reset, so Update never scans all of dirty
-    std::vector<ColliderPair> merged; // Update scratch: sorted found pairs with carried-over impulses
+    std::vector<ColliderPair> merged; // Update scratch: sorted found pairs with carried-over contact caches
 
     bool IsDirty(ECS_RID id) const { return id < dirty.size() && dirty[id]; }
 };
