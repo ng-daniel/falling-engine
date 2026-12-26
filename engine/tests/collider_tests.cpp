@@ -258,6 +258,75 @@ namespace {
         assert(std::abs(rb->velocity.y) < 0.1f);
         assert(Near(rb->position.x, 0.0f) && Near(rb->position.z, 0.0f));
     }
+
+    void TestInertiaFromBoxCollider() {
+        EcsManager ecs;
+        Profiler profiler;
+        PhysicsManager physics(ecs, profiler);
+
+        // rigidbody first, as the game's initializer adds them
+        Entity entity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
+        Rigidbody* rb = ecs.AddComponent<Rigidbody>(entity);
+        AssertVector(rb->inertiaPerMass, glm::vec3(0.4f)); // no collider yet
+
+        BoxCollider box;
+        box.halfExtents = glm::vec3(1.0f, 2.0f, 3.0f);
+        ecs.AddComponent<BoxCollider>(entity, box);
+        rb = ecs.GetComponent<Rigidbody>(entity);
+        // 1/3 (hy^2 + hz^2, hx^2 + hz^2, hx^2 + hy^2)
+        AssertVector(rb->inertiaPerMass, glm::vec3(13.0f, 10.0f, 5.0f) / 3.0f);
+
+        // without its collider the body falls back to a unit sphere
+        ecs.RemoveComponent<BoxCollider>(entity);
+        ecs.FlushRemovals();
+        rb = ecs.GetComponent<Rigidbody>(entity);
+        AssertVector(rb->inertiaPerMass, glm::vec3(0.4f));
+    }
+
+    void TestInertiaFromSphereColliderAddedFirst() {
+        EcsManager ecs;
+        Profiler profiler;
+        PhysicsManager physics(ecs, profiler);
+
+        Entity entity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
+        SphereCollider sphere;
+        sphere.radius = 2.0f;
+        ecs.AddComponent<SphereCollider>(entity, sphere);
+        const Rigidbody* rb = ecs.AddComponent<Rigidbody>(entity);
+        AssertVector(rb->inertiaPerMass, glm::vec3(0.4f * 4.0f));
+    }
+
+    void TestSpinningBoxRotatesAndSyncs() {
+        EcsManager ecs;
+        Profiler profiler;
+        PhysicsManager physics(ecs, profiler);
+
+        Entity entity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
+        Rigidbody* rb = ecs.AddComponent<Rigidbody>(entity);
+        rb->hasGravity = false;
+        rb->angularVelocity = glm::vec3(0.0f, glm::half_pi<float>(), 0.0f); // a quarter turn per second
+        BoxCollider box;
+        box.halfExtents = glm::vec3(2.0f, 0.5f, 0.5f); // long along x
+        ecs.AddComponent<BoxCollider>(entity, box);
+
+        for (int i = 0; i < PHYS_HZ; ++i) {
+            Step(physics, profiler);
+        }
+
+        // after a quarter turn about y, local x points along world -z
+        rb = ecs.GetComponent<Rigidbody>(entity);
+        const glm::vec3 longAxis = rb->rotation * glm::vec3(1.0f, 0.0f, 0.0f);
+        assert(std::abs(longAxis.z + 1.0f) < 0.01f);
+
+        // the fat AABB must now hold the box's long side along z
+        const std::optional<AABB> fat = physics.GetBVH().GetFatAABB(entity.entityRuntimeIdx);
+        assert(fat->max.z >= 2.0f - 0.01f && fat->min.z <= -2.0f + 0.01f);
+        assert(physics.GetBVH().Validate());
+
+        // the rotation is written back to the transform (no parent, so local is world)
+        const glm::quat local = ecs.GetComponent<Transform>(entity)->GetLocalRotation();
+        assert(std::abs(std::abs(glm::dot(local, rb->rotation)) - 1.0f) < 1e-5f);
+    }
 }
 
 int main() {
@@ -271,6 +340,9 @@ int main() {
     TestSphereRestsOnBox(true);
     TestBoxRestsOnBox(false);
     TestBoxRestsOnBox(true);
+    TestInertiaFromBoxCollider();
+    TestInertiaFromSphereColliderAddedFirst();
+    TestSpinningBoxRotatesAndSyncs();
     std::printf("collider_tests: all passed\n");
     return 0;
 }

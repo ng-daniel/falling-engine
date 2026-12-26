@@ -101,6 +101,12 @@ private:
      */
     void RemoveCollider(ECS_RID rid, ColliderType type);
 
+    /**
+     * @brief Sets the entity's rigidbody inertia from its collider's shape,
+     * a unit sphere if it has no collider. Does nothing without a rigidbody.
+     */
+    void UpdateInertia(ECS_RID rid);
+
     ColliderType GetColliderType(ECS_RID rid) const {
         return rid < colliderTypes.size() ? colliderTypes[rid] : ColliderType::None;
     }

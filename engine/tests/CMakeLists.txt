@@ -101,3 +101,11 @@ add_executable(narrowphase_tests
 target_link_libraries(narrowphase_tests PRIVATE engine)
 
 add_test(NAME narrowphase_tests COMMAND narrowphase_tests)
+
+add_executable(rigidbody_tests
+    rigidbody_tests.cpp
+)
+
+target_link_libraries(rigidbody_tests PRIVATE engine)
+
+add_test(NAME rigidbody_tests COMMAND rigidbody_tests)
