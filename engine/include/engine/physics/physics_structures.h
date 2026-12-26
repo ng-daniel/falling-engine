@@ -15,7 +15,7 @@ const float PHYS_GRAVITY = 9.81f; // Gravity constant
 const int PHYS_MAX_STEPS = 4; // maximum physics steps per frame
 
 // contact solver defaults, see ContactSolverSettings
-const int PHYS_SOLVER_ITERATIONS = 10;          // solver passes over the contacts per tick
+const int PHYS_SOLVER_ITERATIONS = 30;          // solver passes over the contacts per tick
 const float PHYS_RESTITUTION = 0.5f;            // bounciness, 0 = no bounce, 1 = elastic
 const float PHYS_RESTITUTION_THRESHOLD = 1.0f;  // speed in m/s, slow collisions never bounce
 const float PHYS_BAUMGARTE = 0.2f;              // fraction of the penetration corrected per tick
