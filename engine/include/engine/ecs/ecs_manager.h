@@ -1,14 +1,16 @@
 #pragma once
 
 #include "engine/ecs/components/component.h"
+#include "engine/ecs/ecs_runtime_id.h"
 #include "engine/ecs/ecs_structures.h"
 #include "engine/ecs/ecs_warehouse.h"
 #include "engine/ecs/ecs_component_registry.h"
 #include <string>
 #include <utility>
 #include <vector>
+#include <glm/mat4x4.hpp>
 
-#include "engine/ecs/components/transform.h"
+
 class EcsManager {
 public:
 
@@ -30,7 +32,7 @@ public:
 	 * Component references may be invalidated by the removals.
 	 */
 	void FlushRemovals();
-	bool IsEntityAlive(Entity entity) const;
+	bool IsEntityAlive(const Entity& entity) const;
 
 	Entity * GetEntity(UUID entityId);
 	Entity * GetEntity(ECS_RID entityRid);
@@ -40,23 +42,63 @@ public:
     /// pretty self explanatory these ones
     /// ----------------------------------------------
 
-	/**
-	 * @brief This is only used by scene serializer/builder
-	 * DNI for now idk what im gonna do with scene serialization
-	 * 
-	 * @param entity 
-	 * @param type 
-	 * @return Component* 
-	 */
-	Component * AddComponent(Entity entity, std::string type) {
-		if (type == "Transform") {
-			return AddComponent<Transform>(entity);
+	// /**
+	//  * @brief This is only used by scene serializer/builder
+	//  * DNI for now idk what im gonna do with scene serialization
+	//  * 
+	//  * @param entity 
+	//  * @param type 
+	//  * @return Component* 
+	//  */
+	// Component * AddComponent(const Entity& entity, const std::string& type) {
+	// 	if (type == "Transform") {
+	// 		return AddComponent<Transform>(entity);
+	// 	}
+	// 	return nullptr;
+	// }
+
+	template <typename T>
+	T * AddComponent(UUID uuid) {
+		Entity * entity = warehouse.FindEntity(uuid);
+		if (!entity) {
+			return nullptr;
 		}
-		return nullptr;
+		T* component = warehouse.AddComponent<T>(*entity);
+		if (component) {
+			componentRegistry.OnCreate(*entity, *component);
+		}
+		return component;
 	}
 
 	template <typename T>
-	T * AddComponent(Entity entity) {
+	T * AddComponent(ECS_RID rid) {
+		Entity * entity = warehouse.FindEntityByRuntimeId(rid);
+		if (!entity) {
+			return nullptr;
+		}
+		T* component = warehouse.AddComponent<T>(*entity);
+		if (component) {
+			componentRegistry.OnCreate(*entity, *component);
+		}
+		return component;
+	}
+
+	template <typename T>
+	T * AddComponent(const ECS_RID rid, T initialValue) {
+		Entity * entity = warehouse.FindEntityByRuntimeId(rid);
+		if (!entity) {
+			return nullptr;
+		}
+		T* component = warehouse.AddComponent<T>(*entity);
+		if (component) {
+			*component = std::move(initialValue);
+			componentRegistry.OnCreate(*entity, *component);
+		}
+		return component;
+	}
+
+	template <typename T>
+	T * AddComponent(const Entity& entity) {
 		T* component = warehouse.AddComponent<T>(entity);
 		if (component) {
 			componentRegistry.OnCreate(entity, *component);
@@ -65,7 +107,7 @@ public:
 	}
 	
 	template <typename T>
-	T * AddComponent(Entity entity, T initialValue) {
+	T * AddComponent(const Entity& entity, T initialValue) {
 		T* component = warehouse.AddComponent<T>(entity);
 		if (component) {
 			*component = std::move(initialValue);
@@ -73,27 +115,56 @@ public:
 		}
 		return component;
 	}
-	
-	/** @brief Queues a component for removal at the next FlushRemovals call. */
+
 	template <typename T>
-	void RemoveComponent(Entity entity) {
+	void RemoveComponent(UUID uuid) {
+		Entity * entity = warehouse.FindEntity(uuid);
+		if (entity && warehouse.GetComponent<T>(*entity)) {
+			pendingRemovals.push_back({entity->entityId, entity->entityRuntimeIdx, &RemoveComponentNow<T>});
+		}
+	}
+	
+	template <typename T>
+	void RemoveComponent(ECS_RID rid) {
+		Entity * entity = warehouse.FindEntityByRuntimeId(rid);
+		if (entity && warehouse.GetComponent<T>(*entity)) {
+			pendingRemovals.push_back({entity->entityId, entity->entityRuntimeIdx, &RemoveComponentNow<T>});
+		}
+	}
+
+	template <typename T>
+	void RemoveComponent(const Entity& entity) {
 		if (warehouse.GetComponent<T>(entity)) {
 			pendingRemovals.push_back({entity.entityId, entity.entityRuntimeIdx, &RemoveComponentNow<T>});
 		}
 	}
 
 	template <typename T>
-	T * GetComponent(Entity entity) {
+	T * GetComponent(UUID id) {
+		Entity * e = warehouse.FindEntity(id);
+		if (e == nullptr) {
+			return nullptr;
+		}
+		return warehouse.GetComponent<T>(*e);
+	}
+
+	template <typename T>
+	T * GetComponent(ECS_RID rid) {
+		return warehouse.GetComponentByRuntimeId<T>(rid);
+	}
+
+	template <typename T>
+	T * GetComponent(const Entity& entity) {
 		return warehouse.GetComponent<T>(entity);
 	}
 	
 	template <typename T>
-	const T * GetComponentReadOnly(Entity entity) const {
+	const T * GetComponentReadOnly(const Entity& entity) const {
 		return warehouse.GetComponentReadOnly<T>(entity);
 	}
 	
 	template <typename T>
-	bool HasComponent(Entity entity) const {
+	bool HasComponent(const Entity& entity) const {
 		return warehouse.HasComponent<T>(entity);
 	}
 
@@ -108,7 +179,7 @@ public:
 		return componentRegistry;
 	}
 
-	void GetAllComponents(Entity entity, std::vector<const Component*>& components) const {
+	void GetAllComponents(const Entity& entity, std::vector<const Component*>& components) const {
 		warehouse.GetAllComponents(entity, components);
 	}
 
@@ -134,7 +205,9 @@ public:
 	void Parent(Entity& parent, Entity& child);
 	// Removes child from its current parent. The child becomes root-level.
 	void UnParent(Entity& child);
-	Transform ComputeWorldTransform(Entity entity);
+	// Computes the world matrix of a live entity by walking up its parent chain.
+	// Entities without a parent are treated as root-level.
+	glm::mat4 ComputeWorldMatrix(ECS_RID entityRuntimeIdx);
 	Entity* GetParent(Entity& child);
 	std::vector<Entity*> GetChildren(Entity& parent);
 
@@ -142,6 +215,7 @@ public:
 	/// ----------------------------------------------
 
 	void SetScene(Entity& entity);
+	UUID GetScene();
 
 private:
 	struct PendingRemoval {

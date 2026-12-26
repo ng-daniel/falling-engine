@@ -53,3 +53,59 @@ add_executable(profiler_tests
 target_link_libraries(profiler_tests PRIVATE engine)
 
 add_test(NAME profiler_tests COMMAND profiler_tests)
+
+add_executable(bvh_tests
+    bvh_tests.cpp
+)
+
+target_link_libraries(bvh_tests PRIVATE engine)
+
+add_test(NAME bvh_tests COMMAND bvh_tests)
+
+add_executable(physics_tests
+    physics_tests.cpp
+)
+
+target_link_libraries(physics_tests PRIVATE engine)
+
+add_test(NAME physics_tests COMMAND physics_tests)
+
+add_executable(pair_cache_tests
+    pair_cache_tests.cpp
+)
+
+target_link_libraries(pair_cache_tests PRIVATE engine)
+
+add_test(NAME pair_cache_tests COMMAND pair_cache_tests)
+
+add_executable(contact_solver_tests
+    contact_solver_tests.cpp
+)
+
+target_link_libraries(contact_solver_tests PRIVATE engine)
+
+add_test(NAME contact_solver_tests COMMAND contact_solver_tests)
+
+add_executable(collider_tests
+    collider_tests.cpp
+)
+
+target_link_libraries(collider_tests PRIVATE engine)
+
+add_test(NAME collider_tests COMMAND collider_tests)
+
+add_executable(narrowphase_tests
+    narrowphase_tests.cpp
+)
+
+target_link_libraries(narrowphase_tests PRIVATE engine)
+
+add_test(NAME narrowphase_tests COMMAND narrowphase_tests)
+
+add_executable(rigidbody_tests
+    rigidbody_tests.cpp
+)
+
+target_link_libraries(rigidbody_tests PRIVATE engine)
+
+add_test(NAME rigidbody_tests COMMAND rigidbody_tests)

@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include <glm/gtc/type_ptr.hpp>
+
 namespace {
 
     unsigned int CompileShader(unsigned int shaderType, std::string_view source, const char* stageName) {
@@ -195,11 +197,20 @@ bool OpenGLDevice::Init(WindowManager& window) {
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
     glCullFace(GL_BACK);
+
+    // default white texture for materials without a base color texture
+    const unsigned char whitePixel[4] = { 255, 255, 255, 255 };
+    glGenTextures(1, &defaultWhiteTexture);
+    glBindTexture(GL_TEXTURE_2D, defaultWhiteTexture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, whitePixel);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glBindTexture(GL_TEXTURE_2D, 0);
     return true;
 }
 
 void OpenGLDevice::BeginFrame() {
-    glClearColor(0.5f, 0.1f, 0.1f, 1.0f);
+    glClearColor(0.5f, 0.7f, 1.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
@@ -219,17 +230,19 @@ RenderStats OpenGLDevice::Render(const RenderData& renderData) {
         const OpenGLShaderProgram* shaderProgram = shaderIt->second.get();
         glUseProgram(shaderProgram->programId);
 
-        // set base color texture
-        if (command.material.HasTexture(MaterialTextureSlot::BaseColor)) {
-            const TDEVICE_RID textureId = command.material.textures[static_cast<std::size_t>(MaterialTextureSlot::BaseColor)];
-            glActiveTexture(GL_TEXTURE0);
-            glBindTexture(GL_TEXTURE_2D, textureId);
-        }
+        // always bind something so a previous draw's texture doesn't leak into this one
+        const TDEVICE_RID baseColorTexture = command.material.HasTexture(MaterialTextureSlot::BaseColor)
+            ? command.material.textures[static_cast<std::size_t>(MaterialTextureSlot::BaseColor)]
+            : defaultWhiteTexture;
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, baseColorTexture);
+        // set base color
+        glUniform4fv(shaderProgram->baseColorFactorUniform, 1, glm::value_ptr(command.material.baseColorFactor));
 
         // set orientation/3d space matrix values
-        glUniformMatrix4fv(shaderProgram->viewUniform, 1, GL_FALSE, renderData.frame.view.Data());
-        glUniformMatrix4fv(shaderProgram->projectionUniform, 1, GL_FALSE, renderData.frame.projection.Data());
-        // glUniformMatrix4fv(shaderProgram->projectionUniform, 1, GL_FALSE, Matrix4(0.0f).Data());
+        glUniformMatrix4fv(shaderProgram->viewUniform, 1, GL_FALSE, glm::value_ptr(renderData.frame.view));
+        glUniformMatrix4fv(shaderProgram->projectionUniform, 1, GL_FALSE, glm::value_ptr(renderData.frame.projection));
+        // glUniformMatrix4fv(shaderProgram->projectionUniform, 1, GL_FALSE, glm::value_ptr(glm::mat4(0.0f)));
         
         // retrieve and bind vertex buffers
         const OpenGLDeviceData* deviceData = static_cast<const OpenGLDeviceData*>(command.primitive->graphicsDeviceData.get());
@@ -268,6 +281,9 @@ void OpenGLDevice::Close() {
         glDeleteTextures(1, &textureId);
     }
     textures.clear();
+
+    glDeleteTextures(1, &defaultWhiteTexture);
+    defaultWhiteTexture = 0;
 }
 
 /**
@@ -318,6 +334,7 @@ SPDEVICE_RID OpenGLDevice::CreateShaderProgram(
     shaderProgram->modelUniform = glGetUniformLocation(programId, "model");
     shaderProgram->viewUniform = glGetUniformLocation(programId, "view");
     shaderProgram->projectionUniform = glGetUniformLocation(programId, "projection");
+    shaderProgram->baseColorFactorUniform = glGetUniformLocation(programId, "baseColor");
     shaderPrograms.emplace(programId, std::move(shaderProgram));
     Logger::Info("OpenGLDevice", "Created shader program " + std::to_string(programId));
     return programId;
