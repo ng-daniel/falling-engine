@@ -18,8 +18,8 @@ struct ContactSolverSettings {
  * Works on constraints built by the narrowphase and never touches the ECS. Each tick, call
  * PreStep, WarmStart, Solve and StoreImpulses in that order, then integrate positions.
  *
- * Only the building blocks (InvMass, ComputeEffectiveMass, RelativeNormalVelocity,
- * ApplyNormalImpulse) know how a body moves, so rotation only changes those.
+ * Only the building blocks (InvMass, ComputeEffectiveMass, RelativeVelocity, ApplyImpulse)
+ * know how a body moves. They work along any ContactAxis of a constraint.
  */
 namespace ContactSolver {
     /**
@@ -28,27 +28,27 @@ namespace ContactSolver {
     float InvMass(const Rigidbody* rb);
 
     /**
-     * @brief Mass felt by an impulse along the contact normal at the contact point:
+     * @brief Mass felt by an impulse along the axis at the contact point:
      * 1 / (invMassA + invMassB + the angular terms of each body).
      * An off-center push also turns the body, so it feels lighter than at the center.
-     * Needs rA, rB, angularA and angularB set (PreStep).
+     * Needs rA, rB and the axis' angularA, angularB set (PreStep).
      */
-    float ComputeEffectiveMass(const ContactConstraint& c);
+    float ComputeEffectiveMass(const ContactConstraint& c, const ContactAxis& axis);
 
     /**
-     * @brief Velocity of B's contact point relative to A's along the normal (A -> B),
-     * negative when approaching. Includes each body's spin about its center.
+     * @brief Velocity of B's contact point relative to A's along the axis, including each
+     * body's spin about its center. Along the normal (A -> B) it is negative when approaching.
      */
-    float RelativeNormalVelocity(const ContactConstraint& c);
+    float RelativeVelocity(const ContactConstraint& c, const ContactAxis& axis);
 
     /**
-     * @brief Applies an impulse along the normal at the contact point, pushing B along +n
-     * and A along -n, and turning each body by its lever arm.
+     * @brief Applies an impulse along the axis at the contact point, pushing B along +axis
+     * and A along -axis, and turning each body by its lever arm.
      */
-    void ApplyNormalImpulse(const ContactConstraint& c, float impulse);
+    void ApplyImpulse(const ContactConstraint& c, const ContactAxis& axis, float impulse);
 
     /**
-     * @brief Computes each constraint's lever arms and angular terms, effective mass and target
+     * @brief Computes each constraint's lever arms, the normal axis' angular terms and effective mass, and target
      * separation velocity, the larger of the restitution bounce and the Baumgarte penetration push-out.
      * Reads each body's invInertiaWorld, which must be current.
      * Must run before WarmStart: restitution reads the incoming velocity.
