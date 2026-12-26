@@ -177,6 +177,93 @@ namespace {
         assert(Near(contact->penetration, 0.25f));
         AssertVector(contact->point, glm::vec3(5.375f, 0.0f, 0.0f));
     }
+
+    void TestBoxesFaceAxisAligned() {
+        const std::optional<ContactResult> contact = Narrowphase::Collide(
+            UnitBox(), Box(glm::vec3(1.5f, 0.0f, 0.0f), glm::vec3(1.0f)));
+        assert(contact.has_value());
+        // parallel edges are skipped, so nothing turns NaN
+        AssertVector(contact->normal, glm::vec3(1.0f, 0.0f, 0.0f));
+        assert(Near(contact->penetration, 0.5f));
+        // overlap spans x in [0.5, 1]
+        assert(Near(contact->point.x, 0.75f));
+    }
+
+    void TestSwappingBoxesFlipsNormal() {
+        const ColliderShape b = Box(glm::vec3(1.5f, 0.0f, 0.0f), glm::vec3(1.0f));
+        const std::optional<ContactResult> ab = Narrowphase::Collide(UnitBox(), b);
+        const std::optional<ContactResult> ba = Narrowphase::Collide(b, UnitBox());
+        assert(ab.has_value() && ba.has_value());
+        AssertVector(ba->normal, glm::vec3(-1.0f, 0.0f, 0.0f));
+        assert(Near(ab->penetration, ba->penetration));
+    }
+
+    void TestBoxesLeastOverlapAxisWins() {
+        // overlap is 0.2 along x and 0.5 along y
+        const std::optional<ContactResult> contact = Narrowphase::Collide(
+            UnitBox(), Box(glm::vec3(1.8f, 1.5f, 0.0f), glm::vec3(1.0f)));
+        assert(contact.has_value());
+        AssertVector(contact->normal, glm::vec3(1.0f, 0.0f, 0.0f));
+        assert(Near(contact->penetration, 0.2f));
+    }
+
+    void TestBoxesTouchingDoNotCollide() {
+        assert(!Narrowphase::Collide(UnitBox(), Box(glm::vec3(2.0f, 0.0f, 0.0f), glm::vec3(1.0f))));
+    }
+
+    void TestBoxesSeparated() {
+        assert(!Narrowphase::Collide(UnitBox(), Box(glm::vec3(2.5f, 0.0f, 0.0f), glm::vec3(1.0f))));
+    }
+
+    void TestTurnedBoxRestingOnBox() {
+        const glm::quat eighthTurnY = glm::angleAxis(glm::quarter_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
+        const std::optional<ContactResult> contact = Narrowphase::Collide(
+            UnitBox(), Box(glm::vec3(0.0f, 1.9f, 0.0f), glm::vec3(1.0f), eighthTurnY));
+        assert(contact.has_value());
+        AssertVector(contact->normal, glm::vec3(0.0f, 1.0f, 0.0f));
+        assert(Near(contact->penetration, 0.1f));
+    }
+
+    // A turned 45 degrees about Z has its top edge along z at y = sqrt(2),
+    // B turned 45 degrees about X has its bottom edge along x, sqrt(2) below its center
+    ColliderShape EdgeUpBox() {
+        const glm::quat eighthTurnZ = glm::angleAxis(glm::quarter_pi<float>(), glm::vec3(0.0f, 0.0f, 1.0f));
+        return Box(glm::vec3(0.0f), glm::vec3(1.0f), eighthTurnZ);
+    }
+
+    ColliderShape EdgeDownBox(float centerY) {
+        const glm::quat eighthTurnX = glm::angleAxis(glm::quarter_pi<float>(), glm::vec3(1.0f, 0.0f, 0.0f));
+        return Box(glm::vec3(0.0f, centerY, 0.0f), glm::vec3(1.0f), eighthTurnX);
+    }
+
+    void TestBoxesCrossedEdges() {
+        // only the edge axis z cross x = y sees the 0.1 overlap, face axes overlap by ~0.78
+        const float edgeGap = 2.0f * std::sqrt(2.0f);
+        const std::optional<ContactResult> contact = Narrowphase::Collide(
+            EdgeUpBox(), EdgeDownBox(edgeGap - 0.1f));
+        assert(contact.has_value());
+        AssertVector(contact->normal, glm::vec3(0.0f, 1.0f, 0.0f));
+        assert(Near(contact->penetration, 0.1f));
+        assert(Near(contact->point.y, std::sqrt(2.0f) - 0.05f));
+    }
+
+    void TestBoxesSeparatedOnlyByEdgeAxis() {
+        // every face axis still overlaps (by ~0.64), only the edge axis separates
+        const float edgeGap = 2.0f * std::sqrt(2.0f);
+        assert(!Narrowphase::Collide(EdgeUpBox(), EdgeDownBox(edgeGap + 0.1f)));
+    }
+
+    void TestBoxesOffsetRotatedUnequalExtents() {
+        // turned a quarter about Y, A's local z (half extent 0.5) faces world +x
+        const glm::quat quarterTurnY = glm::angleAxis(glm::half_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
+        const std::optional<ContactResult> contact = Narrowphase::Collide(
+            Box(glm::vec3(5.0f, 0.0f, 0.0f), glm::vec3(2.0f, 1.0f, 0.5f), quarterTurnY),
+            Box(glm::vec3(6.25f, 0.0f, 0.0f), glm::vec3(1.0f)));
+        assert(contact.has_value());
+        AssertVector(contact->normal, glm::vec3(1.0f, 0.0f, 0.0f));
+        assert(Near(contact->penetration, 0.25f));
+        assert(Near(contact->point.x, 5.375f));
+    }
 }
 
 int main() {
@@ -196,6 +283,15 @@ int main() {
     TestSphereBoxCenterOnSurface();
     TestSphereRotatedBox();
     TestSphereOffsetRotatedBox();
+    TestBoxesFaceAxisAligned();
+    TestSwappingBoxesFlipsNormal();
+    TestBoxesLeastOverlapAxisWins();
+    TestBoxesTouchingDoNotCollide();
+    TestBoxesSeparated();
+    TestTurnedBoxRestingOnBox();
+    TestBoxesCrossedEdges();
+    TestBoxesSeparatedOnlyByEdgeAxis();
+    TestBoxesOffsetRotatedUnequalExtents();
     std::printf("narrowphase_tests: all passed\n");
     return 0;
 }
