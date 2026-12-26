@@ -84,6 +84,20 @@ public:
 	}
 
 	template <typename T>
+	T * AddComponent(const ECS_RID rid, T initialValue) {
+		Entity * entity = warehouse.FindEntityByRuntimeId(rid);
+		if (!entity) {
+			return nullptr;
+		}
+		T* component = warehouse.AddComponent<T>(*entity);
+		if (component) {
+			*component = std::move(initialValue);
+			componentRegistry.OnCreate(*entity, *component);
+		}
+		return component;
+	}
+
+	template <typename T>
 	T * AddComponent(const Entity& entity) {
 		T* component = warehouse.AddComponent<T>(entity);
 		if (component) {

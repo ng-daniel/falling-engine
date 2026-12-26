@@ -144,9 +144,10 @@ struct Initializer : ScriptData {
             // }
 
             Rigidbody * rb = context.ecs.AddComponent<Rigidbody>(*modelRootEntity);
-            BoxCollider * col = context.ecs.AddComponent<BoxCollider>(modelRootEntity->entityRuntimeIdx);
-            col->halfExtents = {0.45f, 1.0f, 0.1f};
-            col->relativeOrigin = {0.0f, 0.0f, 0.0f};
+            BoxCollider col;
+            col.halfExtents = {0.45f, 1.0f, 0.1f};
+            col.relativeOrigin = {0.0f, 0.0f, 0.0f};
+            context.ecs.AddComponent<BoxCollider>(modelRootEntity->entityRuntimeIdx, col);
             
             initializer.numToSpawn++;
         }
