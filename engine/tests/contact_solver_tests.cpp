@@ -30,9 +30,13 @@ namespace {
         ContactConstraint c;
         c.rbA = a;
         c.rbB = b;
-        c.contactNormal = glm::vec3(1.0f, 0.0f, 0.0f);
+        c.normal.direction = glm::vec3(1.0f, 0.0f, 0.0f);
         c.penetrationDepth = penetration;
         return c;
+    }
+
+    float EffectiveMass(const ContactConstraint& c) {
+        return ContactSolver::ComputeEffectiveMass(c, c.normal);
     }
 
     ContactSolverSettings WithRestitution(float restitution) {
@@ -52,9 +56,9 @@ namespace {
     void TestEffectiveMass() {
         Rigidbody a = Body(1.0f, glm::vec3(0.0f));
         Rigidbody b = Body(3.0f, glm::vec3(0.0f));
-        assert(Near(ContactSolver::ComputeEffectiveMass(Contact(&a, &b)), 0.75f));
-        assert(Near(ContactSolver::ComputeEffectiveMass(Contact(&a, nullptr)), 1.0f));
-        assert(Near(ContactSolver::ComputeEffectiveMass(Contact(nullptr, &b)), 3.0f));
+        assert(Near(EffectiveMass(Contact(&a, &b)), 0.75f));
+        assert(Near(EffectiveMass(Contact(&a, nullptr)), 1.0f));
+        assert(Near(EffectiveMass(Contact(nullptr, &b)), 3.0f));
     }
 
     // equal masses, fully elastic: the velocities swap
@@ -99,7 +103,7 @@ namespace {
         Rigidbody b = Body(1.0f, glm::vec3(1.0f, 0.0f, 0.0f));
         ContactConstraint c = Contact(&a, &b);
         Run(c, ContactSolverSettings{});
-        assert(c.accumulatedImpulse == 0.0f);
+        assert(c.normal.accumulatedImpulse == 0.0f);
         AssertVector(a.velocity, glm::vec3(-1.0f, 0.0f, 0.0f));
         AssertVector(b.velocity, glm::vec3(1.0f, 0.0f, 0.0f));
     }
@@ -119,7 +123,7 @@ namespace {
     void TestWarmStartAndStore() {
         Rigidbody b = Body(2.0f, glm::vec3(0.0f));
         ContactConstraint c = Contact(nullptr, &b);
-        c.accumulatedImpulse = 3.0f;
+        c.normal.accumulatedImpulse = 3.0f;
         c.pairIndex = 1;
         c.pointIndex = 2;
         ContactSolver::WarmStart(std::span<const ContactConstraint>(&c, 1));
@@ -141,9 +145,9 @@ namespace {
         for (int tick = 0; tick < 3; ++tick) {
             b.velocity += gravityStep;
             ContactConstraint c = Contact(nullptr, &b);
-            c.accumulatedImpulse = stored;
+            c.normal.accumulatedImpulse = stored;
             Run(c, ContactSolverSettings{});
-            stored = c.accumulatedImpulse;
+            stored = c.normal.accumulatedImpulse;
             AssertVector(b.velocity, glm::vec3(0.0f));
         }
         assert(Near(stored, PHYS_GRAVITY * PHYS_DT));
@@ -163,8 +167,8 @@ namespace {
         c.contactPoint = glm::vec3(0.0f, 1.0f, 0.0f);
         PreStep(c, ContactSolverSettings{});
         AssertVector(c.rB, glm::vec3(0.0f, 1.0f, 0.0f));
-        AssertVector(c.angularB, glm::vec3(0.0f, 0.0f, -2.5f));
-        assert(Near(c.effectiveMass, 1.0f / 3.5f));
+        AssertVector(c.normal.angularB, glm::vec3(0.0f, 0.0f, -2.5f));
+        assert(Near(c.normal.effectiveMass, 1.0f / 3.5f));
     }
 
     // a body sliding into a static wall, hit above its center: it slows less than a
@@ -174,9 +178,9 @@ namespace {
         ContactConstraint c = Contact(nullptr, &b);
         c.contactPoint = glm::vec3(0.0f, 1.0f, 0.0f);
         Run(c, WithRestitution(0.0f));
-        assert(Near(ContactSolver::RelativeNormalVelocity(c), 0.0f));
+        assert(Near(ContactSolver::RelativeVelocity(c, c.normal), 0.0f));
         const float impulse = 2.0f / 3.5f;
-        assert(Near(c.accumulatedImpulse, impulse));
+        assert(Near(c.normal.accumulatedImpulse, impulse));
         AssertVector(b.velocity, glm::vec3(-2.0f + impulse, 0.0f, 0.0f));
         AssertVector(b.angularVelocity, glm::vec3(0.0f, 0.0f, -2.5f * impulse));
     }
@@ -188,8 +192,8 @@ namespace {
         ContactConstraint c = Contact(nullptr, &b);
         c.contactPoint = glm::vec3(0.0f, 1.0f, 0.0f);
         Run(c, WithRestitution(0.0f));
-        assert(c.accumulatedImpulse > 0.0f);
-        assert(Near(ContactSolver::RelativeNormalVelocity(c), 0.0f));
+        assert(c.normal.accumulatedImpulse > 0.0f);
+        assert(Near(ContactSolver::RelativeVelocity(c, c.normal), 0.0f));
         assert(b.velocity.x > 0.0f);
         assert(b.angularVelocity.z < 2.0f);
     }

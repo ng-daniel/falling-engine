@@ -13,50 +13,53 @@ float ContactSolver::InvMass(const Rigidbody* rb) {
  * @brief 1 / (invA + invB + angular terms)
  *
  * An angular term is how much a unit impulse's spin speeds up the contact point along the
- * normal: dot((invInertia * (r x n)) x r, n). A static body has none.
+ * axis: dot((invInertia * (r x d)) x r, d). A static body has none.
  *
  * @param c
+ * @param axis
  * @return float
  */
-float ContactSolver::ComputeEffectiveMass(const ContactConstraint& c) {
+float ContactSolver::ComputeEffectiveMass(const ContactConstraint& c, const ContactAxis& axis) {
     float invMassSum = InvMass(c.rbA) + InvMass(c.rbB);
-    invMassSum += glm::dot(glm::cross(c.angularA, c.rA), c.contactNormal);
-    invMassSum += glm::dot(glm::cross(c.angularB, c.rB), c.contactNormal);
+    invMassSum += glm::dot(glm::cross(axis.angularA, c.rA), axis.direction);
+    invMassSum += glm::dot(glm::cross(axis.angularB, c.rB), axis.direction);
     assert(invMassSum > 0.0f); // the narrowphase skips pairs of two static colliders
     return 1.0f / invMassSum;
 }
 
 /**
  * @brief Computes relative velocity of B's contact point in relation to A's along
- * the contact normal. A point's velocity is its body's velocity plus spin x lever arm.
+ * the axis. A point's velocity is its body's velocity plus spin x lever arm.
  *
  * @param c
+ * @param axis
  * @return float
  */
-float ContactSolver::RelativeNormalVelocity(const ContactConstraint& c) {
+float ContactSolver::RelativeVelocity(const ContactConstraint& c, const ContactAxis& axis) {
     const glm::vec3 velocityA = c.rbA ? c.rbA->velocity + glm::cross(c.rbA->angularVelocity, c.rA) : glm::vec3(0.0f);
     const glm::vec3 velocityB = c.rbB ? c.rbB->velocity + glm::cross(c.rbB->angularVelocity, c.rB) : glm::vec3(0.0f);
-    return glm::dot(velocityB - velocityA, c.contactNormal);
+    return glm::dot(velocityB - velocityA, axis.direction);
 }
 
 /**
  * @brief Converts the given impulse into real rigidbody velocity changes
- * along the contact normal, applying it instantly at the contact point.
- * angularA / angularB are the spin changes per unit impulse, precomputed in PreStep.
+ * along the axis, applying it instantly at the contact point.
+ * The axis' angularA / angularB are the spin changes per unit impulse, precomputed in PreStep.
  *
  * Is negative for rbA because impulse is the value for B relative to A.
  * 
- * @param c 
- * @param impulse 
+ * @param c
+ * @param axis
+ * @param impulse
  */
-void ContactSolver::ApplyNormalImpulse(const ContactConstraint& c, float impulse) {
+void ContactSolver::ApplyImpulse(const ContactConstraint& c, const ContactAxis& axis, float impulse) {
     if (c.rbA) {
-        c.rbA->velocity -= c.contactNormal * (impulse * c.rbA->invMass);
-        c.rbA->angularVelocity -= c.angularA * impulse;
+        c.rbA->velocity -= axis.direction * (impulse * c.rbA->invMass);
+        c.rbA->angularVelocity -= axis.angularA * impulse;
     }
     if (c.rbB) {
-        c.rbB->velocity += c.contactNormal * (impulse * c.rbB->invMass);
-        c.rbB->angularVelocity += c.angularB * impulse;
+        c.rbB->velocity += axis.direction * (impulse * c.rbB->invMass);
+        c.rbB->angularVelocity += axis.angularB * impulse;
     }
 }
 
@@ -72,20 +75,21 @@ void ContactSolver::PreStep(std::span<ContactConstraint> constraints, const Cont
     for (ContactConstraint& c : constraints) {
         // lever arms from each center of mass (the entity origin) to the contact point,
         // and the spin a unit impulse along the normal gives each body
+        ContactAxis& normal = c.normal;
         if (c.rbA) {
             c.rA = c.contactPoint - c.rbA->position;
-            c.angularA = c.rbA->invInertiaWorld * glm::cross(c.rA, c.contactNormal);
+            normal.angularA = c.rbA->invInertiaWorld * glm::cross(c.rA, normal.direction);
         }
         if (c.rbB) {
             c.rB = c.contactPoint - c.rbB->position;
-            c.angularB = c.rbB->invInertiaWorld * glm::cross(c.rB, c.contactNormal);
+            normal.angularB = c.rbB->invInertiaWorld * glm::cross(c.rB, normal.direction);
         }
 
-        c.effectiveMass = ComputeEffectiveMass(c); // 1 / (invA + invB + angular terms)
+        normal.effectiveMass = ComputeEffectiveMass(c, normal); // 1 / (invA + invB + angular terms)
         
         // 1. compute bounce if applicable
         
-        const float incomingVelocity = RelativeNormalVelocity(c); // negative = B moving towards A
+        const float incomingVelocity = RelativeVelocity(c, c.normal); // negative = B moving towards A
                                                                   // positve = B moving away from B
         float bounce = 0.0f;
         if (incomingVelocity < -settings.restitutionThreshold) {
@@ -113,7 +117,7 @@ void ContactSolver::PreStep(std::span<ContactConstraint> constraints, const Cont
  */
 void ContactSolver::WarmStart(std::span<const ContactConstraint> constraints) {
     for (const ContactConstraint& c : constraints) {
-        ApplyNormalImpulse(c, c.accumulatedImpulse);
+        ApplyImpulse(c, c.normal, c.normal.accumulatedImpulse);
     }
 }
 
@@ -130,12 +134,13 @@ void ContactSolver::WarmStart(std::span<const ContactConstraint> constraints) {
 void ContactSolver::Solve(std::span<ContactConstraint> constraints, int iterations) {
     for (int iteration = 0; iteration < iterations; ++iteration) {
         for (ContactConstraint& c : constraints) {
-            const float deltaImpulse = c.effectiveMass * (c.targetVelocity - RelativeNormalVelocity(c));
-            
-            const float prevImpulse = c.accumulatedImpulse;
-            c.accumulatedImpulse = std::max(prevImpulse + deltaImpulse, 0.0f);
-            
-            ApplyNormalImpulse(c, c.accumulatedImpulse - prevImpulse);
+            ContactAxis& normal = c.normal;
+            const float deltaImpulse = normal.effectiveMass * (c.targetVelocity - RelativeVelocity(c, normal));
+
+            const float prevImpulse = normal.accumulatedImpulse;
+            normal.accumulatedImpulse = std::max(prevImpulse + deltaImpulse, 0.0f);
+
+            ApplyImpulse(c, normal, normal.accumulatedImpulse - prevImpulse);
         }
     }
 }
@@ -149,6 +154,6 @@ void ContactSolver::Solve(std::span<ContactConstraint> constraints, int iteratio
  */
 void ContactSolver::StoreImpulses(std::span<const ContactConstraint> constraints, std::span<ColliderPair> pairs) {
     for (const ContactConstraint& c : constraints) {
-        pairs[c.pairIndex].cache.impulses[c.pointIndex] = c.accumulatedImpulse;
+        pairs[c.pairIndex].cache.impulses[c.pointIndex] = c.normal.accumulatedImpulse;
     }
 }

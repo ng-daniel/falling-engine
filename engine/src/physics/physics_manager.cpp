@@ -286,9 +286,9 @@ void PhysicsManager::Tick() {
                 constraint.pairIndex = i;
                 constraint.pointIndex = p;
                 constraint.contactPoint = point.point;
-                constraint.contactNormal = manifold->normal;
+                constraint.normal.direction = manifold->normal;
                 constraint.penetrationDepth = point.penetration;
-                constraint.accumulatedImpulse = warmImpulses[p];
+                constraint.normal.accumulatedImpulse = warmImpulses[p];
                 contactConstraints.push_back(constraint);
             }
         }
