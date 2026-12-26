@@ -57,9 +57,11 @@ int main() {
     TestConfig ryujinPhys = {
         GameAssets::RYUJIN7_M_MODEL.GetUUID(),
         GameAssets::RYUJIN7_M_MATERIAL_MATERIAL.GetUUID(),
-        18,
-        18,
-        18
+        13,
+        13,
+        13,
+        2.5f,
+        true
     };
 
     TestConfig ryujinPlane = {
@@ -97,7 +99,7 @@ int main() {
         true
     };
 
-    TestConfig testConfig = cube;
+    TestConfig testConfig = ryujinPhys;
     
     
     Application app = Application("./game/assets");
@@ -118,7 +120,7 @@ int main() {
         testConfig.boxColliders
     );
     MaterialAsset * mat = assetManager.RequestAsset<MaterialAsset>(testConfig.material);
-    mat->baseColorFactor = glm::vec4(1.0f,0.5f,0.5f,1.0f);
+    mat->baseColorFactor = glm::vec4(1.0f,1.0f,1.0f,1.0f);
     
     const ShaderProgramData basicShaderProgram = MaterialShaderService::CompileMaterial(
         testConfig.material,
