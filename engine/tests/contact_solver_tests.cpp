@@ -1,6 +1,7 @@
 #include "engine/physics/contact_solver.h"
 #include "engine/physics/components/rigidbody.h"
 
+#include <array>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -149,6 +150,66 @@ namespace {
     }
 }
 
+namespace {
+    void PreStep(ContactConstraint& c, const ContactSolverSettings& settings) {
+        ContactSolver::PreStep(std::span<ContactConstraint>(&c, 1), settings, PHYS_DT);
+    }
+
+    // unit mass, default inertia 0.4: a push along +x one unit above the center also turns
+    // the body, adding 1 / 0.4 = 2.5 to the inverse mass
+    void TestEffectiveMassOffsetPoint() {
+        Rigidbody b = Body(1.0f, glm::vec3(0.0f));
+        ContactConstraint c = Contact(nullptr, &b);
+        c.contactPoint = glm::vec3(0.0f, 1.0f, 0.0f);
+        PreStep(c, ContactSolverSettings{});
+        AssertVector(c.rB, glm::vec3(0.0f, 1.0f, 0.0f));
+        AssertVector(c.angularB, glm::vec3(0.0f, 0.0f, -2.5f));
+        assert(Near(c.effectiveMass, 1.0f / 3.5f));
+    }
+
+    // a body sliding into a static wall, hit above its center: it slows less than a
+    // center hit and starts turning, until its contact point stops moving into the wall
+    void TestOffCenterHitSpins() {
+        Rigidbody b = Body(1.0f, glm::vec3(-2.0f, 0.0f, 0.0f));
+        ContactConstraint c = Contact(nullptr, &b);
+        c.contactPoint = glm::vec3(0.0f, 1.0f, 0.0f);
+        Run(c, WithRestitution(0.0f));
+        assert(Near(ContactSolver::RelativeNormalVelocity(c), 0.0f));
+        const float impulse = 2.0f / 3.5f;
+        assert(Near(c.accumulatedImpulse, impulse));
+        AssertVector(b.velocity, glm::vec3(-2.0f + impulse, 0.0f, 0.0f));
+        AssertVector(b.angularVelocity, glm::vec3(0.0f, 0.0f, -2.5f * impulse));
+    }
+
+    // a body that is only spinning, with its contact point moving into the wall, is pushed
+    void TestSpinAloneTriggersContact() {
+        Rigidbody b = Body(1.0f, glm::vec3(0.0f));
+        b.angularVelocity = glm::vec3(0.0f, 0.0f, 2.0f); // point (0, 1, 0) moves along -x
+        ContactConstraint c = Contact(nullptr, &b);
+        c.contactPoint = glm::vec3(0.0f, 1.0f, 0.0f);
+        Run(c, WithRestitution(0.0f));
+        assert(c.accumulatedImpulse > 0.0f);
+        assert(Near(ContactSolver::RelativeNormalVelocity(c), 0.0f));
+        assert(b.velocity.x > 0.0f);
+        assert(b.angularVelocity.z < 2.0f);
+    }
+
+    // two points the same distance either side of the center: their spins cancel
+    void TestSymmetricPointsDoNotSpin() {
+        Rigidbody b = Body(1.0f, glm::vec3(-2.0f, 0.0f, 0.0f));
+        std::array<ContactConstraint, 2> constraints{ Contact(nullptr, &b), Contact(nullptr, &b) };
+        constraints[0].contactPoint = glm::vec3(0.0f, 1.0f, 0.0f);
+        constraints[1].contactPoint = glm::vec3(0.0f, -1.0f, 0.0f);
+        const ContactSolverSettings settings = WithRestitution(0.0f);
+        ContactSolver::PreStep(constraints, settings, PHYS_DT);
+        ContactSolver::WarmStart(constraints);
+        ContactSolver::Solve(constraints, settings.iterations);
+        assert(std::abs(b.angularVelocity.z) < 0.01f);
+        assert(std::abs(b.velocity.x) < 0.01f);
+        assert(Near(b.angularVelocity.x, 0.0f) && Near(b.angularVelocity.y, 0.0f));
+    }
+}
+
 int main() {
     TestEffectiveMass();
     TestElasticSwap();
@@ -159,6 +220,10 @@ int main() {
     TestPushOut();
     TestWarmStartAndStore();
     TestRestingContactConverges();
+    TestEffectiveMassOffsetPoint();
+    TestOffCenterHitSpins();
+    TestSpinAloneTriggersContact();
+    TestSymmetricPointsDoNotSpin();
     std::printf("contact_solver_tests: all passed\n");
     return 0;
 }

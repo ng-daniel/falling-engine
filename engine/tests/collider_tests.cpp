@@ -218,6 +218,8 @@ namespace {
         assert(std::abs(rb->position.y - 1.5f) < 0.05f);
         assert(std::abs(rb->velocity.y) < 0.1f);
         assert(Near(rb->position.x, 0.0f) && Near(rb->position.z, 0.0f));
+        // the normal passes through the sphere's center, so contacts never turn it
+        AssertVector(rb->angularVelocity, glm::vec3(0.0f));
     }
 
     /**
@@ -258,6 +260,69 @@ namespace {
         assert(std::abs(rb->position.y - 1.5f) < 0.05f);
         assert(std::abs(rb->velocity.y) < 0.1f);
         assert(Near(rb->position.x, 0.0f) && Near(rb->position.z, 0.0f));
+        // landing flat on 4 symmetric points does not turn it
+        assert(std::abs(rb->rotation.w) > 0.9999f);
+        assert(glm::length(rb->angularVelocity) < 0.01f);
+    }
+
+    // whether one of the body's axes points (up or down) along world y
+    bool HasVerticalAxis(const Rigidbody& rb) {
+        const glm::mat3 axes = glm::mat3_cast(rb.rotation);
+        for (int i = 0; i < 3; ++i) {
+            if (std::abs(axes[i].y) > 0.999f) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @brief A half-extent-0.5 box over the floor (5, 1, 5) at the origin, simulated for seconds.
+     * @return the box's rigidbody state at the end
+     */
+    Rigidbody DropBoxOnFloor(glm::vec3 position, glm::quat rotation, float seconds) {
+        EcsManager ecs;
+        Profiler profiler;
+        PhysicsManager physics(ecs, profiler);
+
+        Entity floorEntity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
+        BoxCollider floor;
+        floor.halfExtents = glm::vec3(5.0f, 1.0f, 5.0f); // top face at y = 1, edges at x, z = +-5
+        ecs.AddComponent<BoxCollider>(floorEntity, floor);
+
+        Entity boxEntity = CreatePlacedEntity(ecs, position, rotation);
+        BoxCollider box;
+        box.halfExtents = glm::vec3(0.5f);
+        ecs.AddComponent<Rigidbody>(boxEntity);
+        ecs.AddComponent<BoxCollider>(boxEntity, box);
+
+        for (int i = 0; i < static_cast<int>(seconds * PHYS_HZ); ++i) {
+            Step(physics, profiler);
+        }
+        return *ecs.GetComponent<Rigidbody>(boxEntity);
+    }
+
+    // a box dropped tilted lands on an edge and tips onto a face
+    void TestTiltedBoxSettlesFlat() {
+        const glm::quat tilt = glm::angleAxis(glm::radians(20.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+        const Rigidbody rb = DropBoxOnFloor(glm::vec3(0.0f, 3.0f, 0.0f), tilt, 5.0f);
+        assert(HasVerticalAxis(rb));
+        assert(std::abs(rb.position.y - 1.5f) < 0.05f);
+        assert(std::abs(rb.position.x) < 4.0f && std::abs(rb.position.z) < 4.0f); // no friction, so it may slide a little
+        assert(glm::length(rb.angularVelocity) < 0.1f);
+    }
+
+    // a box whose center is over the floor stays on the edge, past it the box topples off
+    void TestBoxOnLedge() {
+        const glm::quat upright(1.0f, 0.0f, 0.0f, 0.0f);
+        const Rigidbody supported = DropBoxOnFloor(glm::vec3(4.8f, 1.6f, 0.0f), upright, 3.0f);
+        assert(std::abs(supported.position.y - 1.5f) < 0.05f);
+        assert(HasVerticalAxis(supported));
+        assert(supported.position.x < 5.0f);
+
+        const Rigidbody overhanging = DropBoxOnFloor(glm::vec3(5.3f, 1.6f, 0.0f), upright, 3.0f);
+        assert(overhanging.position.y < 0.5f); // fell past the floor's top
+        assert(glm::length(overhanging.angularVelocity) > 0.1f || !HasVerticalAxis(overhanging));
     }
 
     // each box rests on the one below through a 4 point manifold
@@ -289,7 +354,10 @@ namespace {
             const Rigidbody* rb = ecs.GetComponent<Rigidbody>(boxes[i]);
             assert(std::abs(rb->position.y - (1.5f + i)) < 0.05f * (i + 1));
             assert(std::abs(rb->velocity.y) < 0.1f);
-            assert(Near(rb->position.x, 0.0f) && Near(rb->position.z, 0.0f));
+            // without friction, small solver asymmetries tilt the boxes slightly and they
+            // slowly slide, so they only stay roughly centered and upright
+            assert(std::abs(rb->position.x) < 0.25f && std::abs(rb->position.z) < 0.25f);
+            assert(HasVerticalAxis(*rb));
         }
     }
 
@@ -375,6 +443,8 @@ int main() {
     TestBoxRestsOnBox(false);
     TestBoxRestsOnBox(true);
     TestBoxStackSettles();
+    TestTiltedBoxSettlesFlat();
+    TestBoxOnLedge();
     TestInertiaFromBoxCollider();
     TestInertiaFromSphereColliderAddedFirst();
     TestSpinningBoxRotatesAndSyncs();
