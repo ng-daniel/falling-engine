@@ -144,7 +144,9 @@ PhysicsManager::Pose PhysicsManager::GetColliderPose(ECS_RID rid, const Rigidbod
 }
 
 /**
- * @brief Creates a narrowphase-specific ColliderShape object based on 
+ * @brief Creates a narrowphase-specific ColliderShape object based on
+ * the collider type attached to the RID, and the position + rotation of
+ * the rigidbody 
  * 
  * @param rid 
  * @param rb 
@@ -301,7 +303,7 @@ void PhysicsManager::Tick() {
         ProfileScope scope(profiler, "Contact Solver");
         ContactSolver::PreStep(contactConstraints, solverSettings, PHYS_DT);
         ContactSolver::WarmStart(contactConstraints);
-        ContactSolver::Solve(contactConstraints, solverSettings.iterations);
+        ContactSolver::Solve(contactConstraints, solverSettings.iterations, solverSettings.friction);
         ContactSolver::StoreImpulses(contactConstraints, pairCache.PairsMutable());
     }
 

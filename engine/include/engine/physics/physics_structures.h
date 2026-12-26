@@ -21,6 +21,7 @@ const float PHYS_RESTITUTION_THRESHOLD = 1.0f;  // speed in m/s, slow collisions
 const float PHYS_BAUMGARTE = 0.2f;              // fraction of the penetration corrected per tick
 const float PHYS_PENETRATION_SLOP = 0.01f;      // penetration left uncorrected, avoids jitter at rest
                                                 // amt of "tolerance" for penetration values
+const float PHYS_FRICTION = 0.5f;               // friction coefficient: max friction impulse / normal impulse
 const float PHYS_CONTACT_MATCH_DISTANCE = 0.05f; // a contact point moved less than this keeps its warm start impulse
 
 enum class ColliderType : uint8_t {
@@ -114,7 +115,9 @@ struct ContactConstraint {
     glm::vec3 contactPoint = glm::vec3(0.0f);
     float penetrationDepth = 0.0f;
 
-    ContactAxis normal; // direction a -> b, set by the narrowphase
+    ContactAxis normal;   // direction a -> b, set by the narrowphase
+    ContactAxis tangent1; // friction directions in the contact plane, set by ContactSolver::PreStep,
+    ContactAxis tangent2; // impulses start at 0 every tick (not warm started)
 
     // set by ContactSolver::PreStep
     glm::vec3 rA = glm::vec3(0.0f); // contact point - A's center of mass

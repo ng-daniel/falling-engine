@@ -3,7 +3,9 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <glm/geometric.hpp>
+#include <glm/vec2.hpp>
 
 float ContactSolver::InvMass(const Rigidbody* rb) {
     return rb ? rb->invMass : 0.0f;
@@ -71,22 +73,44 @@ void ContactSolver::ApplyImpulse(const ContactConstraint& c, const ContactAxis& 
  * @param settings 
  * @param dt 
  */
+/**
+ * @brief Picks the first tangent from two normal components that are not both small,
+ * so it never normalizes a near-zero vector, then completes the basis with a cross product.
+ */
+void ContactSolver::ComputeTangents(const glm::vec3& normal, glm::vec3& tangent1, glm::vec3& tangent2) {
+    // 0.57735 = 1 / sqrt(3): some component of a unit vector is at least this large
+    if (std::abs(normal.x) >= 0.57735f) {
+        tangent1 = glm::normalize(glm::vec3(normal.y, -normal.x, 0.0f));
+    }
+    else {
+        tangent1 = glm::normalize(glm::vec3(0.0f, normal.z, -normal.y));
+    }
+    tangent2 = glm::cross(normal, tangent1);
+}
+
+namespace {
+    /**
+     * @brief Fills the axis' spin changes per unit impulse and its effective mass.
+     * The constraint's rA and rB must be set.
+     */
+    void PrepareAxis(const ContactConstraint& c, ContactAxis& axis) {
+        axis.angularA = c.rbA ? c.rbA->invInertiaWorld * glm::cross(c.rA, axis.direction) : glm::vec3(0.0f);
+        axis.angularB = c.rbB ? c.rbB->invInertiaWorld * glm::cross(c.rB, axis.direction) : glm::vec3(0.0f);
+        axis.effectiveMass = ContactSolver::ComputeEffectiveMass(c, axis); // 1 / (invA + invB + angular terms)
+    }
+}
+
 void ContactSolver::PreStep(std::span<ContactConstraint> constraints, const ContactSolverSettings& settings, float dt) {
     for (ContactConstraint& c : constraints) {
-        // lever arms from each center of mass (the entity origin) to the contact point,
-        // and the spin a unit impulse along the normal gives each body
-        ContactAxis& normal = c.normal;
-        if (c.rbA) {
-            c.rA = c.contactPoint - c.rbA->position;
-            normal.angularA = c.rbA->invInertiaWorld * glm::cross(c.rA, normal.direction);
-        }
-        if (c.rbB) {
-            c.rB = c.contactPoint - c.rbB->position;
-            normal.angularB = c.rbB->invInertiaWorld * glm::cross(c.rB, normal.direction);
-        }
+        // lever arms from each center of mass (the entity origin) to the contact point
+        c.rA = c.rbA ? c.contactPoint - c.rbA->position : glm::vec3(0.0f);
+        c.rB = c.rbB ? c.contactPoint - c.rbB->position : glm::vec3(0.0f);
 
-        normal.effectiveMass = ComputeEffectiveMass(c, normal); // 1 / (invA + invB + angular terms)
-        
+        ComputeTangents(c.normal.direction, c.tangent1.direction, c.tangent2.direction);
+        PrepareAxis(c, c.normal);
+        PrepareAxis(c, c.tangent1);
+        PrepareAxis(c, c.tangent2);
+
         // 1. compute bounce if applicable
         
         const float incomingVelocity = RelativeVelocity(c, c.normal); // negative = B moving towards A
@@ -122,18 +146,41 @@ void ContactSolver::WarmStart(std::span<const ContactConstraint> constraints) {
 }
 
 /**
- * @brief Computes desired change in impulse based on effectiveMass * (targetV - currentV)
- * along the contact normal.
+ * @brief Each pass, for each constraint: friction along both tangents, then the normal, whose
+ * change in impulse is effectiveMass * (targetV - currentV).
  * 
- * Clamps the new accumulated impulse to be >= 0, since PGS should only introduce
- * repelling forces.
- * 
- * @param constraints 
- * @param iterations 
+ * Clamps the normal's accumulated impulse to be >= 0, since PGS should only introduce
+ * repelling forces, and the friction impulse to at most friction * that normal impulse.
+ *
+ * @param constraints
+ * @param iterations
+ * @param friction friction coefficient
  */
-void ContactSolver::Solve(std::span<ContactConstraint> constraints, int iterations) {
+void ContactSolver::Solve(std::span<ContactConstraint> constraints, int iterations, float friction) {
     for (int iteration = 0; iteration < iterations; ++iteration) {
         for (ContactConstraint& c : constraints) {
+            // 1. friction: the impulse that would stop the contact point sliding, with the
+            // accumulated friction (both tangents together) clamped to a circle of radius
+            // friction * normal impulse. inside it the contact grips, on it the contact slides
+
+            const glm::vec2 prevFriction(c.tangent1.accumulatedImpulse, c.tangent2.accumulatedImpulse);
+            glm::vec2 newFriction = prevFriction + glm::vec2(
+                -c.tangent1.effectiveMass * RelativeVelocity(c, c.tangent1),
+                -c.tangent2.effectiveMass * RelativeVelocity(c, c.tangent2));
+
+            const float maxFriction = friction * c.normal.accumulatedImpulse;
+            const float length2 = glm::dot(newFriction, newFriction);
+            if (length2 > maxFriction * maxFriction) {
+                newFriction *= maxFriction / std::sqrt(length2);
+            }
+
+            c.tangent1.accumulatedImpulse = newFriction.x;
+            c.tangent2.accumulatedImpulse = newFriction.y;
+            ApplyImpulse(c, c.tangent1, newFriction.x - prevFriction.x);
+            ApplyImpulse(c, c.tangent2, newFriction.y - prevFriction.y);
+
+            // 2. normal, last since not sinking matters more than not sliding
+
             ContactAxis& normal = c.normal;
             const float deltaImpulse = normal.effectiveMass * (c.targetVelocity - RelativeVelocity(c, normal));
 
