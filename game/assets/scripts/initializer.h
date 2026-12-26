@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/ecs/ecs_manager.h"
+#include "engine/ecs/ecs_runtime_id.h"
 #include "engine/scripting/components/script_data.h"
 #include "engine/scripting/script_manager.h"
 #include "engine/tools/ecs_extras.h"
@@ -12,6 +14,8 @@
 
 #include "rotator.h"
 
+#include <glm/detail/qualifier.hpp>
+#include <glm/ext/vector_float3.hpp>
 #include <string>
 
 struct Initializer : ScriptData { 
@@ -38,16 +42,17 @@ struct Initializer : ScriptData {
     
     static void OnCreate(ScriptContext& context, Entity entity, ScriptData& scriptData) {}
 
-    static void AddSpawnCollider(ScriptContext& context, const Initializer& initializer, Entity& entity) {
-        if (initializer.useBoxColliders) {
-            BoxCollider box;
-            box.halfExtents = glm::vec3(1.0f); // cube.glb spans [-1, 1]
-            context.ecs.AddComponent<BoxCollider>(entity, box);
-        }
-        else {
-            context.ecs.AddComponent<SphereCollider>(entity, SphereCollider{});
-        }
-    }
+    // static void AddSpawnCollider(ScriptContext& context, const Initializer& initializer, Entity& entity) {
+    //     if (initializer.useBoxColliders) {
+    //         BoxCollider box;
+    //         // box.halfExtents = glm::vec3(0.2f, 0.5f, 0.5f);
+    //         box.halfExtents = glm::vec3(1.0f);
+    //         context.ecs.AddComponent<BoxCollider>(entity, box);
+    //     }
+    //     else {
+    //         context.ecs.AddComponent<SphereCollider>(entity, SphereCollider{});
+    //     }
+    // }
 
     static void OnUpdate(ScriptContext& context, Entity entity, ScriptData& scriptData) {
         Initializer& initializer = static_cast<Initializer&>(scriptData);
@@ -63,14 +68,15 @@ struct Initializer : ScriptData {
             TFOps::SetWorldPosition(
                 context.ecs,
                 *floorTransform,
-                glm::vec3(0.0f, -10.0f, -30.0f)
+                glm::vec3(0.0f, -20.0f, -0.0f)
             );
             TFOps::SetWorldScale(
                 context.ecs,
                 *floorTransform,
-                glm::vec3(10.0f, 1.0f, 10.0f)
+                glm::vec3(100.0f, 1.0f, 100.0f)
             );
             BoxCollider floorBox;
+            floorBox.halfExtents = {1.0f, 1.0f, 1.0f};
             context.ecs.AddComponent<BoxCollider>(*floor, floorBox);
         }
         
@@ -81,13 +87,29 @@ struct Initializer : ScriptData {
                 context.ecs,
                 initializer.modelUUID
             );
+
+            // shift all meshes rooted at the model root entity down 1 unit
+            Transform * modelRootTransform = context.ecs.GetComponent<Transform>(*modelRootEntity);
+            ECS_RID firstChild = modelRootTransform->firstChildRid;
+            ECS_RID child = firstChild;
+            bool firstIteration = true;
+            while (child != firstChild || firstIteration) {
+                Transform * childTransform = context.ecs.GetComponent<Transform>(child);
+                TFOps::ChangeWorldPosition(
+                    context.ecs,
+                    *childTransform,
+                    glm::vec3(0.0f, -1.0f, 0.0f)
+                );
+                child = childTransform->nextSiblingRid;
+                firstIteration = false;
+            }
+
             Entity * root = context.ecs.GetEntity(context.ecs.GetScene());
             context.ecs.Parent(*root, *modelRootEntity);
-            Transform  * modelRootTransform = context.ecs.GetComponent<Transform>(*modelRootEntity);
             
             int x = initializer.numToSpawn % initializer.xSize;
             int y = (initializer.numToSpawn / initializer.xSize) % initializer.ySize;
-            int z = initializer.numToSpawn / (initializer.xSize * initializer.ySize) - 15;
+            int z = initializer.numToSpawn / (initializer.xSize * initializer.ySize);
             TFOps::ChangeWorldPosition(
                 context.ecs,
                 *modelRootTransform,
@@ -98,28 +120,33 @@ struct Initializer : ScriptData {
                 )
             );
 
-            const bool hasGravity = true;
-            if (hasGravity) {
-                Rigidbody * rb = context.ecs.AddComponent<Rigidbody>(*modelRootEntity);
-                AddSpawnCollider(context, initializer, *modelRootEntity);
+            // const bool hasGravity = true;
+            // if (hasGravity) {
+            //     Rigidbody * rb = context.ecs.AddComponent<Rigidbody>(*modelRootEntity);
+            //     AddSpawnCollider(context, initializer, *modelRootEntity);
 
-                // apply an impulse in a random upwards direction
-                // glm::vec3 impulse = glm::vec3(
-                //     Random::RandFloat(-1.0f, 1.0f),
-                //     Random::RandFloat(0.5f, 1.0f),
-                //     Random::RandFloat(-1.0f, 1.0f)
-                // );
-                // Rigidbody::AddImpulse(*rb, impulse * 10.0f);
-            }
-            else {
-                AddSpawnCollider(context, initializer, *modelRootEntity);
-                Rotator * rotator = context.scripts.AddScript<Rotator>(*modelRootEntity);
-                Rotator::SetSpeed(*rotator, Random::RandFloat(10.0f, 20.0f));
-                Rotator::SetHoverOscillationSpeed(*rotator, 1.0f);
-                Rotator::SetHoverOscillationAmplitude(*rotator, 0.5f);
-                Rotator::SetRotationAxis(*rotator, glm::vec3(0.0f, 1.0f, 0.0f));
-                Rotator::SetInitialTimer(*rotator, float(x + z + y) / 2.0f);
-            }
+            //     // apply an impulse in a random upwards direction
+            //     // glm::vec3 impulse = glm::vec3(
+            //     //     Random::RandFloat(-1.0f, 1.0f),
+            //     //     Random::RandFloat(0.5f, 1.0f),
+            //     //     Random::RandFloat(-1.0f, 1.0f)
+            //     // );
+            //     // Rigidbody::AddImpulse(*rb, impulse * 10.0f);
+            // }
+            // else {
+            //     AddSpawnCollider(context, initializer, *modelRootEntity);
+            //     Rotator * rotator = context.scripts.AddScript<Rotator>(*modelRootEntity);
+            //     Rotator::SetSpeed(*rotator, Random::RandFloat(10.0f, 20.0f));
+            //     Rotator::SetHoverOscillationSpeed(*rotator, 1.0f);
+            //     Rotator::SetHoverOscillationAmplitude(*rotator, 0.5f);
+            //     Rotator::SetRotationAxis(*rotator, glm::vec3(0.0f, 1.0f, 0.0f));
+            //     Rotator::SetInitialTimer(*rotator, float(x + z + y) / 2.0f);
+            // }
+
+            Rigidbody * rb = context.ecs.AddComponent<Rigidbody>(*modelRootEntity);
+            BoxCollider * col = context.ecs.AddComponent<BoxCollider>(modelRootEntity->entityRuntimeIdx);
+            col->halfExtents = {0.45f, 1.0f, 0.1f};
+            col->relativeOrigin = {0.0f, 0.0f, 0.0f};
             
             initializer.numToSpawn++;
         }
