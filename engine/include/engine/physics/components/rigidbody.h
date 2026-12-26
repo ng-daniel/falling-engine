@@ -11,10 +11,12 @@ public:
 
     glm::vec3 position = glm::vec3(0.0f);
     glm::quat rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+    glm::vec3 scale = glm::vec3(1.0f); // mirrors the transform's world scale, set by the physics manager
 
     // used to detect changes in scene transforms for SyncFromTransforms
     glm::vec3 prevLocalPosition = glm::vec3(0.0f);
     glm::quat prevLocalRotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+    glm::vec3 prevLocalScale = glm::vec3(1.0f);
 
     float mass = 1.0f;
     float invMass = 1.0f / mass;

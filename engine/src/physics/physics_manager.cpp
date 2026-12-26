@@ -24,9 +24,11 @@ PhysicsManager::PhysicsManager(EcsManager& ecsManager, Profiler& profiler)
             const Pose pose = ComputeHierarchyWorldPose(rid);
             rb->position = pose.position;
             rb->rotation = pose.rotation;
+            rb->scale = pose.scale;
             if (const Transform* transform = this->ecsManager.GetComponent<Transform>(rid)) {
                 rb->prevLocalPosition = transform->GetLocalPosition();
                 rb->prevLocalRotation = transform->GetLocalRotation();
+                rb->prevLocalScale = transform->GetLocalScale();
             }
             UpdateInertia(rid);
         },
@@ -95,15 +97,16 @@ void PhysicsManager::UpdateInertia(ECS_RID rid) {
         return;
     }
 
+    const Pose pose = GetColliderPose(rid, rb);
     glm::vec3 inertiaPerMass(0.4f); // unit sphere
     switch (GetColliderType(rid)) {
         case ColliderType::Sphere: {
-            const float radius = ecsManager.GetComponent<SphereCollider>(rid)->radius;
+            const float radius = ScaledRadius(pose, *ecsManager.GetComponent<SphereCollider>(rid));
             inertiaPerMass = glm::vec3(0.4f * radius * radius);
             break;
         }
         case ColliderType::Box: {
-            const glm::vec3 h = ecsManager.GetComponent<BoxCollider>(rid)->halfExtents;
+            const glm::vec3 h = ScaledHalfExtents(pose, *ecsManager.GetComponent<BoxCollider>(rid));
             const glm::vec3 h2 = h * h;
             inertiaPerMass = glm::vec3(h2.y + h2.z, h2.x + h2.z, h2.x + h2.y) / 3.0f;
             break;
@@ -122,7 +125,7 @@ PhysicsManager::Pose PhysicsManager::ComputeHierarchyWorldPose(ECS_RID rid) {
     const TransformDecomposition world = TransformUtils::Decompose(
         ecsManager.ComputeWorldMatrix(rid)
     );
-    return Pose{ world.translation, world.rotation };
+    return Pose{ world.translation, world.rotation, world.scale };
 }
 
 /**
@@ -137,7 +140,8 @@ PhysicsManager::Pose PhysicsManager::GetColliderPose(ECS_RID rid, const Rigidbod
     if (rb) {
         return Pose{
             rb->position,
-            rb->rotation
+            rb->rotation,
+            rb->scale
         };
     }
     return ComputeHierarchyWorldPose(rid);
@@ -158,17 +162,17 @@ std::optional<ColliderShape> PhysicsManager::BuildShape(ECS_RID rid, const Rigid
             const SphereCollider* sphere = ecsManager.GetComponent<SphereCollider>(rid);
             const Pose pose = GetColliderPose(rid, rb);
             return SphereShape{
-                pose.position + pose.rotation * sphere->relativeOrigin,
-                sphere->radius
+                ColliderCenter(pose, sphere->relativeOrigin),
+                ScaledRadius(pose, *sphere)
             };
         }
         case ColliderType::Box: {
             const BoxCollider* box = ecsManager.GetComponent<BoxCollider>(rid);
             const Pose pose = GetColliderPose(rid, rb);
             return BoxShape{
-                pose.position + pose.rotation * box->relativeOrigin,
+                ColliderCenter(pose, box->relativeOrigin),
                 pose.rotation,
-                box->halfExtents
+                ScaledHalfExtents(pose, *box)
             };
         }
         case ColliderType::None: {
@@ -178,11 +182,25 @@ std::optional<ColliderShape> PhysicsManager::BuildShape(ECS_RID rid, const Rigid
     return std::nullopt;
 }
 
+glm::vec3 PhysicsManager::ColliderCenter(const Pose& pose, const glm::vec3& relativeOrigin) {
+    return pose.position + pose.rotation * (pose.scale * relativeOrigin);
+}
+
+glm::vec3 PhysicsManager::ScaledHalfExtents(const Pose& pose, const BoxCollider& box) {
+    return box.halfExtents * glm::abs(pose.scale);
+}
+
+float PhysicsManager::ScaledRadius(const Pose& pose, const SphereCollider& sphere) {
+    const glm::vec3 scale = glm::abs(pose.scale);
+    return sphere.radius * glm::max(scale.x, glm::max(scale.y, scale.z));
+}
+
 AABB PhysicsManager::ComputeSphereAABB(const Pose& pose, const SphereCollider& sphere) {
-    const glm::vec3 center = pose.position + pose.rotation * sphere.relativeOrigin;
+    const glm::vec3 center = ColliderCenter(pose, sphere.relativeOrigin);
+    const float radius = ScaledRadius(pose, sphere);
     return {
-        center - glm::vec3(sphere.radius),
-        center + glm::vec3(sphere.radius)
+        center - glm::vec3(radius),
+        center + glm::vec3(radius)
     };
 }
 
@@ -191,11 +209,12 @@ AABB PhysicsManager::ComputeSphereAABB(const Pose& pose, const SphereCollider& s
  * projected onto it, sum over j of |R[j][i]| * h[j], where column R[j] is local axis j in world space.
  */
 AABB PhysicsManager::ComputeBoxAABB(const Pose& pose, const BoxCollider& box) {
-    const glm::vec3 center = pose.position + pose.rotation * box.relativeOrigin;
+    const glm::vec3 center = ColliderCenter(pose, box.relativeOrigin);
+    const glm::vec3 halfExtents = ScaledHalfExtents(pose, box);
     const glm::mat3 rotation = glm::mat3_cast(pose.rotation);
     glm::vec3 extent(0.0f);
     for (int j = 0; j < 3; ++j) {
-        extent += glm::abs(rotation[j]) * box.halfExtents[j];
+        extent += glm::abs(rotation[j]) * halfExtents[j];
     }
     return { center - extent, center + extent };
 }
@@ -372,6 +391,15 @@ void PhysicsManager::SyncFromTransforms() {
     EntityComponentView view = ecsManager.GetEntityComponentView<Rigidbody>();
     for (auto [entityId, rb] : view) {
         const Transform& transform = *ecsManager.GetComponent<Transform>(entityId);
+
+        // a scale edit resizes the collider, and with it the inertia. like position, the cached
+        // world scale is only read after an edit, since it is valid once the main loop has synced it
+        const glm::vec3 localScale = transform.GetLocalScale();
+        if (localScale != rb.prevLocalScale) {
+            rb.scale = transform.GetWorldScale();
+            rb.prevLocalScale = localScale;
+            UpdateInertia(entityId);
+        }
 
         const glm::vec3 localPosition = transform.GetLocalPosition();
         const glm::quat localRotation = transform.GetLocalRotation();

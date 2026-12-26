@@ -44,6 +44,7 @@ private:
     struct Pose {
         glm::vec3 position = glm::vec3(0.0f);
         glm::quat rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+        glm::vec3 scale = glm::vec3(1.0f); // world scale, applied to collider sizes and offsets
     };
 
     EcsManager& ecsManager;
@@ -125,4 +126,16 @@ private:
     std::optional<ColliderShape> BuildShape(ECS_RID rid, const Rigidbody* rb);
     static AABB ComputeSphereAABB(const Pose& pose, const SphereCollider& sphere);
     static AABB ComputeBoxAABB(const Pose& pose, const BoxCollider& box);
+
+    // collider sizes and offsets under the pose's scale, shared by the AABB, the shape and the inertia
+
+    /**
+     * @brief World center of a collider: its offset is scaled, then rotated.
+     */
+    static glm::vec3 ColliderCenter(const Pose& pose, const glm::vec3& relativeOrigin);
+    static glm::vec3 ScaledHalfExtents(const Pose& pose, const BoxCollider& box);
+    /**
+     * @brief A sphere stays a sphere under non-uniform scale, sized by the largest scale axis.
+     */
+    static float ScaledRadius(const Pose& pose, const SphereCollider& sphere);
 };
