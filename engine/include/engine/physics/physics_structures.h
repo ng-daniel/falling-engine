@@ -9,7 +9,7 @@
 
 struct Rigidbody;
 
-const int PHYS_HZ = 60; // 60 hz physics simulation
+const int PHYS_HZ = 120; // 60 hz physics simulation
 const float PHYS_DT = 1.0f / PHYS_HZ;
 const float PHYS_GRAVITY = 9.81f; // Gravity constant
 const int PHYS_MAX_STEPS = 4; // maximum physics steps per frame
