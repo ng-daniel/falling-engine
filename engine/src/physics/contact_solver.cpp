@@ -10,33 +10,39 @@ float ContactSolver::InvMass(const Rigidbody* rb) {
 }
 
 /**
- * @brief 1 / (invA + invB)
- * 
- * @param c 
- * @return float 
+ * @brief 1 / (invA + invB + angular terms)
+ *
+ * An angular term is how much a unit impulse's spin speeds up the contact point along the
+ * normal: dot((invInertia * (r x n)) x r, n). A static body has none.
+ *
+ * @param c
+ * @return float
  */
 float ContactSolver::ComputeEffectiveMass(const ContactConstraint& c) {
-    const float invMassSum = InvMass(c.rbA) + InvMass(c.rbB);
+    float invMassSum = InvMass(c.rbA) + InvMass(c.rbB);
+    invMassSum += glm::dot(glm::cross(c.angularA, c.rA), c.contactNormal);
+    invMassSum += glm::dot(glm::cross(c.angularB, c.rB), c.contactNormal);
     assert(invMassSum > 0.0f); // the narrowphase skips pairs of two static colliders
     return 1.0f / invMassSum;
 }
 
 /**
- * @brief Computes relative velocity of B in relation to A along
- * the contact normal.
- * 
- * @param c 
- * @return float 
+ * @brief Computes relative velocity of B's contact point in relation to A's along
+ * the contact normal. A point's velocity is its body's velocity plus spin x lever arm.
+ *
+ * @param c
+ * @return float
  */
 float ContactSolver::RelativeNormalVelocity(const ContactConstraint& c) {
-    const glm::vec3 velocityA = c.rbA ? c.rbA->velocity : glm::vec3(0.0f);
-    const glm::vec3 velocityB = c.rbB ? c.rbB->velocity : glm::vec3(0.0f);
+    const glm::vec3 velocityA = c.rbA ? c.rbA->velocity + glm::cross(c.rbA->angularVelocity, c.rA) : glm::vec3(0.0f);
+    const glm::vec3 velocityB = c.rbB ? c.rbB->velocity + glm::cross(c.rbB->angularVelocity, c.rB) : glm::vec3(0.0f);
     return glm::dot(velocityB - velocityA, c.contactNormal);
 }
 
 /**
  * @brief Converts the given impulse into real rigidbody velocity changes
- * along the contact normal, applying it instantly.
+ * along the contact normal, applying it instantly at the contact point.
+ * angularA / angularB are the spin changes per unit impulse, precomputed in PreStep.
  *
  * Is negative for rbA because impulse is the value for B relative to A.
  * 
@@ -46,9 +52,11 @@ float ContactSolver::RelativeNormalVelocity(const ContactConstraint& c) {
 void ContactSolver::ApplyNormalImpulse(const ContactConstraint& c, float impulse) {
     if (c.rbA) {
         c.rbA->velocity -= c.contactNormal * (impulse * c.rbA->invMass);
+        c.rbA->angularVelocity -= c.angularA * impulse;
     }
     if (c.rbB) {
         c.rbB->velocity += c.contactNormal * (impulse * c.rbB->invMass);
+        c.rbB->angularVelocity += c.angularB * impulse;
     }
 }
 
@@ -62,7 +70,18 @@ void ContactSolver::ApplyNormalImpulse(const ContactConstraint& c, float impulse
  */
 void ContactSolver::PreStep(std::span<ContactConstraint> constraints, const ContactSolverSettings& settings, float dt) {
     for (ContactConstraint& c : constraints) {
-        c.effectiveMass = ComputeEffectiveMass(c); // 1 / (invA + invB)
+        // lever arms from each center of mass (the entity origin) to the contact point,
+        // and the spin a unit impulse along the normal gives each body
+        if (c.rbA) {
+            c.rA = c.contactPoint - c.rbA->position;
+            c.angularA = c.rbA->invInertiaWorld * glm::cross(c.rA, c.contactNormal);
+        }
+        if (c.rbB) {
+            c.rB = c.contactPoint - c.rbB->position;
+            c.angularB = c.rbB->invInertiaWorld * glm::cross(c.rB, c.contactNormal);
+        }
+
+        c.effectiveMass = ComputeEffectiveMass(c); // 1 / (invA + invB + angular terms)
         
         // 1. compute bounce if applicable
         

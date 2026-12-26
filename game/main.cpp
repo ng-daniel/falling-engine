@@ -90,9 +90,9 @@ int main() {
     TestConfig cube = {
         GameAssets::CUBE_MODEL.GetUUID(),
         GameAssets::CUBE_MATERIAL_MATERIAL.GetUUID(),
-        8,
-        8,
-        8,
+        20,
+        20,
+        20,
         2.5f,
         true
     };

@@ -103,6 +103,11 @@ struct ContactConstraint {
     glm::vec3 contactNormal = glm::vec3(0.0f); // a -> b
     float penetrationDepth = 0.0f;
 
+    // set by ContactSolver::PreStep
+    glm::vec3 rA = glm::vec3(0.0f);       // contact point - A's center of mass
+    glm::vec3 rB = glm::vec3(0.0f);       // contact point - B's center of mass
+    glm::vec3 angularA = glm::vec3(0.0f); // invInertiaWorldA * (rA x n): A's spin change per unit impulse
+    glm::vec3 angularB = glm::vec3(0.0f); // invInertiaWorldB * (rB x n): B's spin change per unit impulse
     float effectiveMass = 0.0f;
     float targetVelocity = 0.0f;
     float accumulatedImpulse = 0.0f; // warm start prev tick impulse
