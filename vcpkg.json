@@ -4,14 +4,6 @@
   "dependencies": [
     "opengl",
     "glfw3",
-    "glad",
-    "glm",
-    {
-      "name": "imgui",
-      "features": [
-        "glfw-binding",
-        "opengl3-binding"
-      ]
-    }
+    "glm"
   ]
 }

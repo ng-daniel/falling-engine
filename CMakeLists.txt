@@ -1,21 +1,26 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.24)
 
-project(FallingEngine)
+project(FallingEngine VERSION 0.1.0 LANGUAGES C CXX)
 
-set(CMAKE_CXX_STANDARD 20)
+# builds demos, tests, and tools when working in this repository
+# skips these if using as a library and part of cmake in your own project
+option(FALLING_BUILD_EXAMPLES "Build the demo game" ${PROJECT_IS_TOP_LEVEL})
+option(FALLING_BUILD_TOOLS "Build the asset header generator" ${PROJECT_IS_TOP_LEVEL})
+option(FALLING_BUILD_TESTS "Build the engine tests" ${PROJECT_IS_TOP_LEVEL})
 
-include(CTest)
-
-find_package(glfw3 REQUIRED)
-find_package(OpenGL REQUIRED)
-find_package(glad REQUIRED)
-find_package(glm REQUIRED)
-find_package(imgui REQUIRED)
+include(cmake/dependencies.cmake)
 
 add_subdirectory(engine)
-add_subdirectory(game)
-add_subdirectory(tools)
 
-if(BUILD_TESTING)
+if(FALLING_BUILD_EXAMPLES)
+    add_subdirectory(game)
+endif()
+
+if(FALLING_BUILD_TOOLS)
+    add_subdirectory(tools)
+endif()
+
+if(FALLING_BUILD_TESTS)
+    enable_testing()
     add_subdirectory(engine/tests)
 endif()

@@ -4,5 +4,5 @@ add_executable(asset_header_generator
 )
 
 target_link_libraries(asset_header_generator PRIVATE
-    engine
+    falling::engine
 )

@@ -1,5 +1,6 @@
-add_library(engine
-    
+add_library(falling_engine
+    external/glad/src/glad.c
+
     src/assets/importers/image_importer.cpp
     src/assets/importers/texture_importer.cpp
     src/assets/importers/shader_importer.cpp
@@ -51,16 +52,22 @@ add_library(engine
     src/utils/transform_utils.cpp
 )
 
-target_include_directories(engine PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
+add_library(falling::engine ALIAS falling_engine)
+
+target_compile_features(falling_engine PUBLIC cxx_std_20)
+
+target_include_directories(falling_engine
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/external/glad/include
 )
 
-target_link_libraries(engine PRIVATE 
-    glfw 
-    OpenGL::GL
-    glad::glad
-)
-
-target_link_libraries(engine PUBLIC
-    glm::glm
+target_link_libraries(falling_engine
+    PUBLIC
+        glm::glm
+    PRIVATE
+        glfw
+        OpenGL::GL
+        ${CMAKE_DL_LIBS}
 )
