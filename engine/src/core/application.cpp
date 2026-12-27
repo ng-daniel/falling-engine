@@ -14,7 +14,7 @@ namespace falling {
 
 Application::Application(std::filesystem::path assetRoot, const ApplicationConfig& config)
     : assetManager(assetRoot)
-    , scriptSystem(ecsManager, assetManager, inputManager)
+    , scriptSystem(ecsManager, assetManager, inputManager, window)
     , renderer(assetManager, config.renderer)
     , physicsManager(ecsManager, config.physics)
     {

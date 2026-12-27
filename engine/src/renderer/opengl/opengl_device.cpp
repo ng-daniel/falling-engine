@@ -189,11 +189,9 @@ void OpenGLDevice::ConfigureWindow() {
 /**
  * @brief Initializes OpenGL
  */
-bool OpenGLDevice::Init(WindowManager& window) {
-    this->window = &window;
+bool OpenGLDevice::Init() {
     if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
         // failed to initialize GLAD
-        this->window->ForceClose();
         return false;
     }
     glEnable(GL_DEPTH_TEST);

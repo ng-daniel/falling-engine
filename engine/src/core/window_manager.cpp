@@ -9,7 +9,10 @@
 namespace falling {
 
 WindowManager::~WindowManager() {
-    Close();
+    if (handle) {
+        glfwDestroyWindow(handle);
+        glfwTerminate();
+    }
 }
 
 /**
@@ -42,11 +45,7 @@ bool WindowManager::Init(
         return false;
     }
     glfwMakeContextCurrent(handle);
-    
-    if (config.vsync)
-        glfwSwapInterval(1);
-    else
-        glfwSwapInterval(0);
+    SetVsync(config.vsync);
 
     // set callbacks
     this->inputManager = &inputManager;
@@ -60,21 +59,32 @@ bool WindowManager::Init(
     return true;
 }
 
-void WindowManager::Close() {
-    if (handle) {
-        glfwDestroyWindow(handle);
-        glfwTerminate();
-        handle = nullptr;
-    }
-    inputManager = nullptr;
-}
-
 bool WindowManager::ShouldClose() const {
-    return forceClose || (handle ? glfwWindowShouldClose(handle) : true);
+    return !handle || glfwWindowShouldClose(handle);
 }
 
-void WindowManager::ForceClose() {
-    forceClose = true;
+void WindowManager::RequestClose() {
+    if (handle) {
+        glfwSetWindowShouldClose(handle, GLFW_TRUE);
+    }
+}
+
+void WindowManager::SetTitle(const std::string& title) {
+    if (handle) {
+        glfwSetWindowTitle(handle, title.c_str());
+    }
+}
+
+void WindowManager::SetSize(int width, int height) {
+    if (handle) {
+        glfwSetWindowSize(handle, width, height);
+    }
+}
+
+void WindowManager::SetVsync(bool enabled) {
+    if (handle) {
+        glfwSwapInterval(enabled ? 1 : 0);
+    }
 }
 
 void WindowManager::EndFrame() {
@@ -83,13 +93,12 @@ void WindowManager::EndFrame() {
     }
 }
 
-void WindowManager::GetFramebufferSize(int& width, int& height) const {
-    if (!handle) {
-        width = 0;
-        height = 0;
-        return;
+glm::ivec2 WindowManager::GetFramebufferSize() const {
+    glm::ivec2 size(0);
+    if (handle) {
+        glfwGetFramebufferSize(handle, &size.x, &size.y);
     }
-    glfwGetFramebufferSize(handle, &width, &height);
+    return size;
 }
 
 /**

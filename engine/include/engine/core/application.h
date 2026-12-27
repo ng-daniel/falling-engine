@@ -38,6 +38,7 @@ public:
     ScriptManager& GetScriptSystem() { return scriptSystem; }
     Renderer& GetRenderer() { return renderer; }
     InputManager& GetInputManager() { return inputManager; }
+    WindowManager& GetWindow() { return window; }
     PhysicsManager& GetPhysicsManager() { return physicsManager; }
 private:
     InputManager inputManager;

@@ -95,11 +95,9 @@ FrameUniformData DebugCamera::Update(WindowManager& window, const InputManager& 
         position -= WORLD_UP * movement;
     }
 
-    int framebufferWidth = 0;
-    int framebufferHeight = 0;
-    window.GetFramebufferSize(framebufferWidth, framebufferHeight);
-    if (framebufferWidth > 0 && framebufferHeight > 0) {
-        aspectRatio = static_cast<float>(framebufferWidth) / static_cast<float>(framebufferHeight);
+    const glm::ivec2 framebufferSize = window.GetFramebufferSize();
+    if (framebufferSize.x > 0 && framebufferSize.y > 0) {
+        aspectRatio = static_cast<float>(framebufferSize.x) / static_cast<float>(framebufferSize.y);
     }
 
     FrameUniformData frame;
