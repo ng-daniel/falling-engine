@@ -1,6 +1,7 @@
 #include "engine/core/application.h"
 #include "engine/core/window_manager.h"
 #include "engine/debug/logger.h"
+#include "engine/debug/profiler.h"
 #include "engine/ecs/components/transform.h"
 #include "engine/ecs/tfops.h"
 #include "engine/renderer/components/mesh_renderer.h"
@@ -15,10 +16,11 @@ Application::Application(std::filesystem::path assetRoot, const ApplicationConfi
     : assetManager(assetRoot)
     , scriptSystem(ecsManager, assetManager)
     , renderer(assetManager, config.renderer)
-    , physicsManager(ecsManager, profiler, config.physics)
-    , logFps(config.logFps)
-    , logProfiler(config.logProfiler)
+    , physicsManager(ecsManager, config.physics)
     {
+    Profiler::SetFpsLogging(config.logFps);
+    Profiler::SetReportLogging(config.logProfiler);
+
     // 1. assetManager and ECS are initialized first
 
     // 2. initialize the window and apply target graphics configuration
@@ -37,42 +39,39 @@ Application::Application(std::filesystem::path assetRoot, const ApplicationConfi
 Application::~Application() = default;
 
 void Application::Run() {
-    Time::SetFpsTrackingInterval(1.0f);
-    Time::ToggleFPSTracking(true);
-    Time::ToggleFPSLogging(logFps);
     Time::Reset();
-    unsigned int framesSinceLog = 0;
+    Profiler::Reset();
 
     while (!window.ShouldClose()) {
         Time::Update();
-        profiler.BeginFrame();
+        Profiler::BeginFrame();
 
         {
-            ProfileScope scope(profiler, "CPU TIME");
+            ProfileScope scope("CPU TIME");
         
             {
-                ProfileScope scope(profiler, "Input Update");
+                ProfileScope scope("Input Update");
                 inputManager.Update();
             }
 
             {
-                ProfileScope scope(profiler, "Physics Update");
+                ProfileScope scope("Physics Update");
                 physicsManager.Update(Time::GetDeltaTime());
             }
                     
             {
-                ProfileScope scope(profiler, "Script Update");
+                ProfileScope scope("Script Update");
                 scriptSystem.UpdateAllScripts();
             }
 
             {
-                ProfileScope scope(profiler, "World Transform Sync");
+                ProfileScope scope("World Transform Sync");
                 TFOps::UpdateWorldMatrices(ecsManager);
             }
 
             renderer.BeginFrame(inputManager);
             {
-                ProfileScope scope(profiler, "Mesh Submission");            
+                ProfileScope scope("Mesh Submission");            
 
                 EntityComponentView<MeshRenderer> meshRenderers = ecsManager.GetEntityComponentView<MeshRenderer>();
                 for (auto [entityRuntimeId, meshRenderer] : meshRenderers) {
@@ -85,8 +84,8 @@ void Application::Run() {
             }
             
             {
-                ProfileScope scope(profiler, "Render (CPU side)");
-                profiler.AddRenderStats(renderer.Render());
+                ProfileScope scope("Render (CPU side)");
+                Profiler::AddRenderStats(renderer.Render());
             }
 
             renderer.EndFrame();
@@ -95,12 +94,7 @@ void Application::Run() {
 
         window.EndFrame();
 
-        profiler.EndFrame();
-        if (logProfiler && framesSinceLog >= 60) {
-            profiler.LogLastFrame();
-            framesSinceLog = 0;
-        }
-        framesSinceLog++;
+        Profiler::EndFrame();
     }
 }
 

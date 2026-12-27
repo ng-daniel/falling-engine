@@ -7,7 +7,6 @@
 #include "engine/assets/asset_manager.h"
 #include "engine/ecs/ecs_manager.h"
 #include "engine/scripting/script_manager.h"
-#include "engine/debug/profiler.h"
 #include "engine/physics/physics_manager.h"
 
 namespace falling {
@@ -39,7 +38,6 @@ public:
     ScriptManager& GetScriptSystem() { return scriptSystem; }
     Renderer& GetRenderer() { return renderer; }
     InputManager& GetInputManager() { return inputManager; }
-    Profiler& GetProfiler() { return profiler; }
     PhysicsManager& GetPhysicsManager() { return physicsManager; }
 private:
     InputManager inputManager;
@@ -48,11 +46,7 @@ private:
     EcsManager ecsManager;
     ScriptManager scriptSystem;
     Renderer renderer;
-    Profiler profiler;
     PhysicsManager physicsManager;
-
-    bool logFps;
-    bool logProfiler;
 };
 
 } // namespace falling
