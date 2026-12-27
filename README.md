@@ -17,15 +17,15 @@ You will need:
 
 - Git, CMake 3.24 or newer, Ninja, and a C++20-compatible compiler
 - A machine with OpenGL 3.3 support
-- Linux dev. packages used by GLFW and OpenGL
+- Linux dev. packages used by GLFW
+- Internet connection if GLFW or GLM aren't already installed (`dependencies.cmake` will install these for you)
 
 Install the system dependencies:
 
 ```bash
 sudo apt update
-sudo apt install build-essential cmake ninja-build git curl zip unzip tar \
-  pkg-config libgl1-mesa-dev libglu1-mesa-dev libxinerama-dev \
-  libxcursor-dev xorg-dev
+sudo apt install build-essential cmake ninja-build git pkg-config \
+  libxinerama-dev libxcursor-dev xorg-dev
 ```
 
 Clone the repository, then configure and build a debug version of the game:
@@ -68,13 +68,6 @@ Run the executable from the repository root because the demo loads assets from
 `./game/assets`. Use `WASD` to move,
 `Q/E` to move vertically, and the arrow keys to look around.
 Close the window to exit.
-
-### Using vcpkg (optional)
-
-If you prefer to get GLFW and GLM from [vcpkg](https://github.com/microsoft/vcpkg),
-set `VCPKG_ROOT` to its absolute path and use the `debug-vcpkg` or
-`release-vcpkg` preset. They build into `build/debug-vcpkg` and
-`build/release-vcpkg`.
 
 ## Using the Engine in Your Project
 
