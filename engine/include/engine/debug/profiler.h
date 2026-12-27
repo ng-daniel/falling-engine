@@ -10,6 +10,11 @@
 
 namespace falling {
 
+struct ProfilerConfig {
+    bool logFps = true;
+    bool logReport = true;
+};
+
 /**
  * @brief Represents the resulting recording from a single ProfileScope
  * Is like a node in a tree, but the tree is represented like a vector
