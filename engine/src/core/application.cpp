@@ -18,8 +18,8 @@ Application::Application(std::filesystem::path assetRoot, const ApplicationConfi
     , renderer(assetManager, config.renderer)
     , physicsManager(ecsManager, config.physics)
     {
-    Profiler::SetFpsLogging(config.logFps);
-    Profiler::SetReportLogging(config.logProfiler);
+    Profiler::SetFpsLogging(config.profiler.logFps);
+    Profiler::SetReportLogging(config.profiler.logReport);
 
     // 1. assetManager and ECS are initialized first
 

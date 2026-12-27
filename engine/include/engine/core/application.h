@@ -8,6 +8,7 @@
 #include "engine/ecs/ecs_manager.h"
 #include "engine/scripting/script_manager.h"
 #include "engine/physics/physics_manager.h"
+#include "engine/debug/profiler.h"
 
 namespace falling {
 
@@ -19,8 +20,7 @@ struct ApplicationConfig {
     WindowConfig window = {};
     RendererConfig renderer = {};
     PhysicsConfig physics = {};
-    bool logFps = true;
-    bool logProfiler = true;
+    ProfilerConfig profiler = {};
 };
 
 /**
