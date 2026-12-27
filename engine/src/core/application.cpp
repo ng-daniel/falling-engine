@@ -11,16 +11,18 @@
 
 namespace falling {
 
-Application::Application(std::filesystem::path assetRoot) 
+Application::Application(std::filesystem::path assetRoot, const ApplicationConfig& config)
     : assetManager(assetRoot)
     , scriptSystem(ecsManager, assetManager)
-    , renderer(assetManager)
-    , physicsManager(ecsManager, profiler)
+    , renderer(assetManager, config.renderer)
+    , physicsManager(ecsManager, profiler, config.physics)
+    , logFps(config.logFps)
+    , logProfiler(config.logProfiler)
     {
     // 1. assetManager and ECS are initialized first
 
     // 2. initialize the window and apply target graphics configuration
-    if (!window.Init(inputManager, [this]() { renderer.ConfigureWindow(); })) {
+    if (!window.Init(inputManager, config.window, [this]() { renderer.ConfigureWindow(); })) {
         throw std::runtime_error("Failed to initialize the application window");
     }
 
@@ -37,7 +39,7 @@ Application::~Application() = default;
 void Application::Run() {
     Time::SetFpsTrackingInterval(1.0f);
     Time::ToggleFPSTracking(true);
-    Time::ToggleFPSLogging(true);
+    Time::ToggleFPSLogging(logFps);
     Time::Reset();
     unsigned int framesSinceLog = 0;
 
@@ -94,7 +96,7 @@ void Application::Run() {
         window.EndFrame();
 
         profiler.EndFrame();
-        if (framesSinceLog == 60) {
+        if (logProfiler && framesSinceLog >= 60) {
             profiler.LogLastFrame();
             framesSinceLog = 0;
         }

@@ -9,6 +9,7 @@
 #include "engine/renderer/renderer_structures.h"
 #include "engine/renderer/graphics_device.h"
 #include <glm/mat4x4.hpp>
+#include <glm/vec3.hpp>
 
 #include "engine/assets/asset_manager.h"
 
@@ -17,9 +18,13 @@ namespace falling {
 class WindowManager;
 class InputManager;
 
+struct RendererConfig {
+    glm::vec3 clearColor = glm::vec3(0.0f);
+};
+
 class Renderer {
 public:
-    Renderer(AssetManager& assetManager);
+    explicit Renderer(AssetManager& assetManager, const RendererConfig& config = {});
     ~Renderer();
 
     void ConfigureWindow();
@@ -42,6 +47,7 @@ private:
     // dependencies to external systems
     AssetManager& assetManagerRef;
     WindowManager* window = nullptr;
+    RendererConfig config;
     DebugCamera debugCamera;
 
     // graphics device and caches

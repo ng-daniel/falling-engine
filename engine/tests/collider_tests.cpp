@@ -383,6 +383,45 @@ namespace {
         assert(HasVerticalAxis(rb));
     }
 
+    // gravity and the solver settings come from the config: with gravity along -z and no
+    // friction, a box pressed against a wall slides along it without slowing down
+    void TestPhysicsConfigIsUsed() {
+        PhysicsConfig config;
+        config.gravity = glm::vec3(0.0f, 0.0f, -4.0f);
+        config.solver.friction = 0.0f;
+        config.solver.restitution = 0.0f;
+
+        EcsManager ecs;
+        Profiler profiler;
+        PhysicsManager physics(ecs, profiler, config);
+
+        const Entity faller = CreatePlacedEntity(ecs, glm::vec3(0.0f, 50.0f, 0.0f));
+        ecs.AddComponent<Rigidbody>(faller);
+
+        const Entity wall = CreatePlacedEntity(ecs, glm::vec3(0.0f));
+        BoxCollider wallBox;
+        wallBox.halfExtents = glm::vec3(20.0f, 20.0f, 1.0f); // front face at z = 1
+        ecs.AddComponent<BoxCollider>(wall, wallBox);
+
+        const Entity slider = CreatePlacedEntity(ecs, glm::vec3(0.0f, 0.0f, 1.5f));
+        Rigidbody sliderBody;
+        sliderBody.velocity = glm::vec3(3.0f, 0.0f, 0.0f);
+        ecs.AddComponent<Rigidbody>(slider, sliderBody);
+        ecs.AddComponent<BoxCollider>(slider, BoxCollider{});
+
+        for (int i = 0; i < PHYS_HZ; ++i) {
+            Step(physics, profiler);
+        }
+
+        const glm::vec3 fallerVelocity = ecs.GetComponent<Rigidbody>(faller)->velocity;
+        assert(std::abs(fallerVelocity.z + 4.0f) < 0.01f);
+        assert(Near(fallerVelocity.x, 0.0f) && Near(fallerVelocity.y, 0.0f));
+
+        const Rigidbody* rb = ecs.GetComponent<Rigidbody>(slider);
+        assert(std::abs(rb->velocity.x - 3.0f) < 0.01f);
+        assert(std::abs(rb->position.z - 1.5f) < 0.05f);
+    }
+
     // friction at the 4 corners stops a box spinning in place on its face
     void TestSpinningBoxStops() {
         const Rigidbody rb = DropBoxOnFloor(glm::vec3(0.0f, 1.5f, 0.0f), glm::quat(1.0f, 0.0f, 0.0f, 0.0f), 2.0f,
@@ -617,6 +656,7 @@ int main() {
     TestTiltedBoxSettlesFlat();
     TestBoxOnLedge();
     TestSlidingBoxStops();
+    TestPhysicsConfigIsUsed();
     TestSpinningBoxStops();
     TestSlidingSphereRolls();
     TestScaledBoxAABB();

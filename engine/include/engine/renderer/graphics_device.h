@@ -16,7 +16,7 @@ public:
     virtual bool Init(WindowManager& window) = 0;
     virtual void Close() = 0;
 
-    virtual void BeginFrame() = 0;
+    virtual void BeginFrame(const glm::vec3& clearColor) = 0;
     virtual RenderStats Render(const RenderData& renderData) = 0;
     virtual void EndFrame() = 0;
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <string>
 
 struct GLFWwindow;
 
@@ -8,11 +9,22 @@ namespace falling {
 
 class InputManager;
 
+struct WindowConfig {
+    std::string title = "Falling Engine";
+    int width = 800;
+    int height = 600;
+    bool vsync = false;
+};
+
 class WindowManager {
 public:
     ~WindowManager();
 
-    bool Init(InputManager& inputManager, const std::function<void()>& configure = {});
+    bool Init(
+        InputManager& inputManager,
+        const WindowConfig& config,
+        const std::function<void()>& configure = {}
+    );
     bool ShouldClose() const;
     void ForceClose();
     void EndFrame();
