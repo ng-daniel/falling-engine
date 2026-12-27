@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cassert>
 
+namespace falling {
+
 /**
  * @brief Marks a collider as dirty, which indicates the AABB has changed and pairs involving it need to be updated
  * 
@@ -65,3 +67,5 @@ void PairCache::Update(std::span<const ColliderPair> found) {
     }
     dirtyIds.clear();
 }
+
+} // namespace falling

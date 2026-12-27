@@ -5,6 +5,8 @@
 
 #include <vector>
 
+namespace falling {
+
 class AssetWarehouseService;
 
 /**
@@ -29,3 +31,5 @@ private:
     constexpr static const std::string_view importerName = "ImageImporter"; // should be same as class name
     constexpr static const std::string_view importerType = "Image"; // should be same as enum in asset_structures
 };
+
+} // namespace falling

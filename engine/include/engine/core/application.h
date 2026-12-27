@@ -10,6 +10,8 @@
 #include "engine/debug/profiler.h"
 #include "engine/physics/physics_manager.h"
 
+namespace falling {
+
 /**
  * @brief Main application class that manages the game loop and overall application state.
  */
@@ -37,3 +39,5 @@ private:
     Profiler profiler;
     PhysicsManager physicsManager;
 };
+
+} // namespace falling

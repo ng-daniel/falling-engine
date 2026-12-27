@@ -3,6 +3,8 @@
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 
+namespace falling {
+
 void InputManager::Update() {
     // reset press and release frame events
     for (KeyState& state : keyStates) {
@@ -11,9 +13,9 @@ void InputManager::Update() {
     }
 
     // reset mouse scroll and move events
-    keyStates[KEY_MOUSE_SCROLL_UP].down = false;
-    keyStates[KEY_MOUSE_SCROLL_DOWN].down = false;
-    keyStates[KEY_MOUSE_MOVE].down = false;
+    keyStates[static_cast<std::size_t>(KeyCode::MouseScrollUp)].down = false;
+    keyStates[static_cast<std::size_t>(KeyCode::MouseScrollDown)].down = false;
+    keyStates[static_cast<std::size_t>(KeyCode::MouseMove)].down = false;
     cursorDelta = glm::vec2(0.0f);
 
     glfwPollEvents();
@@ -76,9 +78,9 @@ void InputManager::HandleMouseButton(int button, int action) {
 
 void InputManager::HandleScroll(double yOffset) {
     if (yOffset > 0.0) {
-        SetKeyState(KEY_MOUSE_SCROLL_UP);
+        SetKeyState(KeyCode::MouseScrollUp);
     } else if (yOffset < 0.0) {
-        SetKeyState(KEY_MOUSE_SCROLL_DOWN);
+        SetKeyState(KeyCode::MouseScrollDown);
     }
 }
 
@@ -91,7 +93,7 @@ void InputManager::HandleCursorPosition(double xPosition, double yPosition) {
     }
     cursorPosition = position;
     hasCursorSample = true;
-    SetKeyState(KEY_MOUSE_MOVE);
+    SetKeyState(KeyCode::MouseMove);
 }
 
 /**
@@ -102,36 +104,36 @@ void InputManager::HandleCursorPosition(double xPosition, double yPosition) {
  */
 KeyCode InputManager::GLFWToKeyCode(int key) {
     if (key >= GLFW_KEY_A && key <= GLFW_KEY_Z) {
-        return static_cast<KeyCode>(KEY_A + key - GLFW_KEY_A);
+        return static_cast<KeyCode>(static_cast<int>(KeyCode::A) + key - GLFW_KEY_A);
     }
     if (key >= GLFW_KEY_0 && key <= GLFW_KEY_9) {
-        return static_cast<KeyCode>(KEY_0 + key - GLFW_KEY_0);
+        return static_cast<KeyCode>(static_cast<int>(KeyCode::Num0) + key - GLFW_KEY_0);
     }
 
     switch (key) {
-        case GLFW_KEY_ESCAPE: return KEY_ESCAPE;
-        case GLFW_KEY_ENTER: return KEY_ENTER;
-        case GLFW_KEY_TAB: return KEY_TAB;
-        case GLFW_KEY_BACKSPACE: return KEY_BACKSPACE;
-        case GLFW_KEY_INSERT: return KEY_INSERT;
-        case GLFW_KEY_DELETE: return KEY_DELETE;
-        case GLFW_KEY_RIGHT: return KEY_ARROW_RIGHT;
-        case GLFW_KEY_LEFT: return KEY_ARROW_LEFT;
-        case GLFW_KEY_DOWN: return KEY_ARROW_DOWN;
-        case GLFW_KEY_UP: return KEY_ARROW_UP;
-        case GLFW_KEY_F1: return KEY_F1;
-        case GLFW_KEY_F2: return KEY_F2;
-        case GLFW_KEY_F3: return KEY_F3;
-        case GLFW_KEY_F4: return KEY_F4;
-        case GLFW_KEY_F5: return KEY_F5;
-        case GLFW_KEY_F6: return KEY_F6;
-        case GLFW_KEY_F7: return KEY_F7;
-        case GLFW_KEY_F8: return KEY_F8;
-        case GLFW_KEY_F9: return KEY_F9;
-        case GLFW_KEY_F10: return KEY_F10;
-        case GLFW_KEY_F11: return KEY_F11;
-        case GLFW_KEY_F12: return KEY_F12;
-        default: return KEY_UNKNOWN;
+        case GLFW_KEY_ESCAPE: return KeyCode::Escape;
+        case GLFW_KEY_ENTER: return KeyCode::Enter;
+        case GLFW_KEY_TAB: return KeyCode::Tab;
+        case GLFW_KEY_BACKSPACE: return KeyCode::Backspace;
+        case GLFW_KEY_INSERT: return KeyCode::Insert;
+        case GLFW_KEY_DELETE: return KeyCode::Delete;
+        case GLFW_KEY_RIGHT: return KeyCode::ArrowRight;
+        case GLFW_KEY_LEFT: return KeyCode::ArrowLeft;
+        case GLFW_KEY_DOWN: return KeyCode::ArrowDown;
+        case GLFW_KEY_UP: return KeyCode::ArrowUp;
+        case GLFW_KEY_F1: return KeyCode::F1;
+        case GLFW_KEY_F2: return KeyCode::F2;
+        case GLFW_KEY_F3: return KeyCode::F3;
+        case GLFW_KEY_F4: return KeyCode::F4;
+        case GLFW_KEY_F5: return KeyCode::F5;
+        case GLFW_KEY_F6: return KeyCode::F6;
+        case GLFW_KEY_F7: return KeyCode::F7;
+        case GLFW_KEY_F8: return KeyCode::F8;
+        case GLFW_KEY_F9: return KeyCode::F9;
+        case GLFW_KEY_F10: return KeyCode::F10;
+        case GLFW_KEY_F11: return KeyCode::F11;
+        case GLFW_KEY_F12: return KeyCode::F12;
+        default: return KeyCode::Unknown;
     }
 }
 
@@ -143,14 +145,14 @@ KeyCode InputManager::GLFWToKeyCode(int key) {
  */
 KeyCode InputManager::GLFWToMouseCode(int button) {
     switch (button) {
-        case GLFW_MOUSE_BUTTON_LEFT: return KEY_MOUSE_LMB;
-        case GLFW_MOUSE_BUTTON_RIGHT: return KEY_MOUSE_RMB;
-        default: return KEY_UNKNOWN;
+        case GLFW_MOUSE_BUTTON_LEFT: return KeyCode::MouseLMB;
+        case GLFW_MOUSE_BUTTON_RIGHT: return KeyCode::MouseRMB;
+        default: return KeyCode::Unknown;
     }
 }
 
 bool InputManager::IsValidKey(KeyCode key) {
-    return key > KEY_UNKNOWN && key < KEY_COUNT;
+    return key > KeyCode::Unknown && key < KeyCode::Count;
 }
 
 /**
@@ -189,3 +191,5 @@ void InputManager::SetKeyState(KeyCode key) {
     state.pressed = true;
     state.down = true;
 }
+
+} // namespace falling

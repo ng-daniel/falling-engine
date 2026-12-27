@@ -2,6 +2,8 @@
 #include "engine/serialization/uuid_serializer.h"
 #include "engine/utils/uuid.h"
 
+namespace falling {
+
 void MeshRenderer::SetMesh(UUID meshId) {
     this->meshId = meshId;
 }
@@ -16,3 +18,5 @@ void MeshRendererSerializer::Deserialize(JsonArchive& archive, MeshRenderer& mes
     UUIDSerializer::Deserialize(archive, meshRenderer.meshId, "meshId");
     archive.EndObject();
 }
+
+} // namespace falling

@@ -7,6 +7,8 @@
 #include <cstdio>
 #include <vector>
 
+using namespace falling;
+
 namespace {
     bool Near(float left, float right) {
         return std::abs(left - right) < 0.0001f;

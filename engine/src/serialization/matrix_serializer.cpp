@@ -4,6 +4,8 @@
 
 #include <glm/gtc/type_ptr.hpp>
 
+namespace falling {
+
 void MatrixSerializer::Serialize(JsonArchive& archive, const glm::mat4& matrix, std::string_view name) {
     archive.BeginArray(name);
     nlohmann::json& values = archive.GetArray();
@@ -25,3 +27,5 @@ void MatrixSerializer::Deserialize(JsonArchive& archive, glm::mat4& matrix, std:
     }
     archive.EndArray();
 }
+
+} // namespace falling

@@ -1,5 +1,7 @@
 #include "engine/utils/random.h"
 
+namespace falling {
+
 std::random_device Random::rd;
 std::mt19937 Random::rng(Random::rd());
 
@@ -35,3 +37,5 @@ float Random::RandFloat(float min, float max) {
     std::uniform_real_distribution<float> dist(min, max);
     return dist(Random::rng);
 }
+
+} // namespace falling

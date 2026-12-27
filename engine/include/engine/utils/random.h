@@ -2,6 +2,8 @@
 
 #include <random>
 
+namespace falling {
+
 class Random {
 public:
     static void SetSeed(unsigned int seed);
@@ -11,3 +13,5 @@ private:
     static std::random_device rd;
     static std::mt19937 rng;
 };
+
+} // namespace falling

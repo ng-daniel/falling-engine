@@ -6,6 +6,8 @@
 
 #include "engine/renderer/renderer_structures.h"
 
+namespace falling {
+
 class WindowManager;
 class InputManager;
 
@@ -29,3 +31,5 @@ private:
     // for delta time calculation
     std::chrono::steady_clock::time_point lastUpdateTime = std::chrono::steady_clock::now();
 };
+
+} // namespace falling

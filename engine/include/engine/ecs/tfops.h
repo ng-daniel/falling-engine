@@ -3,6 +3,8 @@
 #include "engine/ecs/components/transform.h"
 #include "engine/ecs/ecs_manager.h"
 
+namespace falling {
+
 class TFOps {
 public:
     static void UpdateWorldMatrices(EcsManager& ecs);
@@ -34,3 +36,5 @@ public:
     static void SetLocalScale(Transform& transform, glm::vec3 newVal);
     static void ChangeLocalScale(Transform& transform, glm::vec3 diff);
 };
+
+} // namespace falling

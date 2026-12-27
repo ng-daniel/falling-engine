@@ -13,6 +13,8 @@
 
 #include "generator.h"
 
+using namespace falling;
+
 namespace {
     const std::string HEADER_FILE_NAME = "asset_ids.h";
     
@@ -58,7 +60,7 @@ namespace {
         size_t numAssets = exportNames.size();
         for (size_t i = 0; i < numAssets; i++)
         {
-            out << "    constexpr AssetHandle "
+            out << "    constexpr falling::AssetHandle "
                 << exportNames[i]
                 << "{ "
                 << uuids[i]

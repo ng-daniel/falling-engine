@@ -16,6 +16,8 @@
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/quaternion.hpp>
 
+using namespace falling;
+
 namespace {
     constexpr float FAT_MARGIN = 0.1f; // BVH::FAT_AABB_MARGIN
 

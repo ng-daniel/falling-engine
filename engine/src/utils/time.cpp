@@ -3,6 +3,8 @@
 
 #include <string>
 
+namespace falling {
+
 Time::Clock::time_point Time::lastFrameTime = Time::Clock::now();
 float Time::deltaTime = 0.0f;
 float Time::FPS_SAMPLE_INTERVAL = 1.0f;
@@ -57,3 +59,5 @@ float Time::GetDeltaTime() {
 float Time::GetFPS() {
     return framesPerSecond;
 }
+
+} // namespace falling

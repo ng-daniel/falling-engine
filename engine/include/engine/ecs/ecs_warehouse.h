@@ -8,6 +8,8 @@
 #include "engine/ecs/ecs_structures.h"
 #include "engine/ecs/ecs_component_array.h"
 
+namespace falling {
+
 /**
  * @brief Manages create, read, and deletion of entities
  * and their associated components in the ECS.
@@ -170,3 +172,5 @@ private:
         // component array already exists
     }
 };
+
+} // namespace falling

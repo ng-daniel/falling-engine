@@ -7,6 +7,8 @@
 #include <glm/geometric.hpp>
 #include <glm/vec2.hpp>
 
+namespace falling {
+
 float ContactSolver::InvMass(const Rigidbody* rb) {
     return rb ? rb->invMass : 0.0f;
 }
@@ -204,3 +206,5 @@ void ContactSolver::StoreImpulses(std::span<const ContactConstraint> constraints
         pairs[c.pairIndex].cache.impulses[c.pointIndex] = c.normal.accumulatedImpulse;
     }
 }
+
+} // namespace falling

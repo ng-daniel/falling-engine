@@ -9,6 +9,8 @@
 #include <stdexcept>
 #include <utility>
 
+namespace falling {
+
 namespace {
     PrimitiveRenderData BuildPrimitiveRenderData(const MeshAsset * parentMesh, int pIdx) {
         PrimitiveRenderData primitiveRenderData;
@@ -388,3 +390,5 @@ MeshRenderData* Renderer::GetOrCreateMeshRenderData(UUID meshId) {
     const auto insertionResult = meshCache.emplace(meshId, std::move(meshRenderData));
     return &insertionResult.first->second;
 }
+
+} // namespace falling

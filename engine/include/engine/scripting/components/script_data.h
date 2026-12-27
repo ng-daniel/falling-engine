@@ -3,6 +3,8 @@
 #include "engine/ecs/components/component.h"
 #include "engine/ecs/ecs_structures.h"
 
+namespace falling {
+
 struct ScriptContext;
 
 /**
@@ -16,3 +18,5 @@ struct ScriptData : Component {
     static void OnUpdate(ScriptContext&, Entity, ScriptData&) {}
     static void OnDestroy(ScriptContext&, Entity, ScriptData&) {}
 };
+
+} // namespace falling

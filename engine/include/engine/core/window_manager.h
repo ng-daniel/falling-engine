@@ -3,6 +3,9 @@
 #include <functional>
 
 struct GLFWwindow;
+
+namespace falling {
+
 class InputManager;
 
 class WindowManager {
@@ -28,3 +31,5 @@ private:
     InputManager* inputManager = nullptr;
     bool forceClose = false;
 };
+
+} // namespace falling

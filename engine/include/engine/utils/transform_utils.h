@@ -4,6 +4,8 @@
 #include <glm/mat4x4.hpp>
 #include <glm/gtc/quaternion.hpp>
 
+namespace falling {
+
 struct TransformDecomposition {
     glm::vec3 translation = glm::vec3(0.0f);
     glm::quat rotation = glm::quat::wxyz(1.0f, 0.0f, 0.0f, 0.0f);
@@ -19,3 +21,5 @@ public:
         const glm::vec3& scale
     );
 };
+
+} // namespace falling

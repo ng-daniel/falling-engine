@@ -8,6 +8,8 @@
 #include "engine/assets/importers/image_importer.h"
 #include "engine/assets/asset_helpers.h"
 
+namespace falling {
+
 /**
  * @brief Loads an image asset from the given file path.
  * 
@@ -84,3 +86,5 @@ const ImageAsset* ImageImporter::LoadAssetFromMemory(
         assetWarehouseService.StoreAsset(metadata, std::move(imageAsset))
     );
 }
+
+} // namespace falling

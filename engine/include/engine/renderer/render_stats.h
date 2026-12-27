@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+namespace falling {
+
 // Submitted geometry before GPU clipping, culling, and depth testing.
 struct RenderStats {
     // Stored vertices per drawn primitive, including any unused entries.
@@ -23,3 +25,5 @@ struct RenderStats {
         triangles += (indexCount / 3) * instanceCount;
     }
 };
+
+} // namespace falling

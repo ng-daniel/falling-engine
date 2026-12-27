@@ -13,6 +13,8 @@
 #include <glm/vec4.hpp>
 #include <glm/gtc/quaternion.hpp>
 
+namespace falling {
+
 struct ShaderAsset : public Asset {
     enum ShaderType {
         Vertex,
@@ -132,3 +134,5 @@ struct SceneAsset : public Asset {
     UUID rootEntity;
     std::vector<EntityData> entities;
 };
+
+} // namespace falling

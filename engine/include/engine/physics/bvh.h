@@ -9,6 +9,8 @@
 #include <unordered_map>
 #include <vector>
 
+namespace falling {
+
 // my father: https://box2d.org/files/ErinCatto_DynamicBVH_Full.pdf
 
 using BVHIndex = uint32_t;
@@ -145,3 +147,5 @@ private:
     void SwapAuntNephew(BVHIndex nodeIndex, BVHIndex uncle, BVHIndex nephew);
     void RefitAndOptimize(BVHIndex start);
 };
+
+} // namespace falling

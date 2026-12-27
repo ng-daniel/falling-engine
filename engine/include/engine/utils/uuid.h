@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <random>
 
+namespace falling {
+
 using UUID = std::uint64_t;
 constexpr UUID INVALID_UUID = 0;
 
@@ -23,3 +25,5 @@ private:
     static std::mt19937_64 gen;
     static std::uniform_int_distribution<UUID> dist;
 };
+
+} // namespace falling

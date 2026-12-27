@@ -1,5 +1,7 @@
 #include "engine/utils/uuid.h"
 
+namespace falling {
+
 std::random_device UUIDGenerator::rd;
 std::mt19937_64 UUIDGenerator::gen(rd());
 std::uniform_int_distribution<UUID> UUIDGenerator::dist;
@@ -11,3 +13,5 @@ UUID UUIDGenerator::GenerateUUID() {
     } while (newUUID == INVALID_UUID);
     return newUUID;
 }
+
+} // namespace falling

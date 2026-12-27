@@ -4,6 +4,8 @@
 #include <cassert>
 #include <utility>
 
+namespace falling {
+
 void Profiler::BeginFrame() {
     assert(!recording);
     assert(liveScopeStack.empty());
@@ -99,3 +101,5 @@ ProfileScope::ProfileScope(Profiler& profiler, std::string name)
 ProfileScope::~ProfileScope() {
     profiler.EndScope(sampleIndex, startTime);
 }
+
+} // namespace falling

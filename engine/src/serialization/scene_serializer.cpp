@@ -3,6 +3,8 @@
 #include "engine/assets/asset_data.h"
 #include "engine/serialization/uuid_serializer.h"
 
+namespace falling {
+
 namespace {
 
     // component field names
@@ -88,3 +90,5 @@ SceneAsset SceneSerializer::Deserialize(JsonArchive& archive, std::string_view n
     }
     return scene;
 }
+
+} // namespace falling

@@ -3,6 +3,8 @@
 #include "engine/ecs/components/component.h"
 #include <glm/vec3.hpp>
 
+namespace falling {
+
 /**
  * @brief Box Collider, rotated with its entity's collider pose.
  * Without a Rigidbody on the same entity, the collider cannot move,
@@ -17,3 +19,5 @@ struct BoxCollider : public Component {
     glm::vec3 halfExtents = glm::vec3(0.5f); // half the size of the box along each axis
     glm::vec3 relativeOrigin = glm::vec3(0.0f);
 };
+
+} // namespace falling

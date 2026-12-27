@@ -3,6 +3,8 @@
 #include <chrono>
 #include <cstdint>
 
+namespace falling {
+
 class Time {
 public:
     // static class stuff
@@ -41,3 +43,5 @@ private:
 
     static void TrackFPS();
 };
+
+} // namespace falling

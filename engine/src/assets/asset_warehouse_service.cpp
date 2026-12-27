@@ -6,6 +6,8 @@
 
 #include "engine/debug/logger.h"
 
+namespace falling {
+
 /**
  * @brief Constructs an AssetWarehouseService with the given asset root path.
  * @param assetRoot The root path where asset metadata is located.
@@ -437,3 +439,5 @@ void AssetWarehouseService::UnloadSourceAsset(UUID sourceAssetId) {
 	}
 	sourceIt->second.loaded = false;
 }
+
+} // namespace falling

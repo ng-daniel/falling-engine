@@ -8,6 +8,8 @@
 
 #include <unordered_set>
 
+namespace falling {
+
 /**
 * @brief Represents a task for importing a model asset.
 * Stores temporary mapping buffers
@@ -82,3 +84,5 @@ private:
         ModelImportContext& importData
     );
 };
+
+} // namespace falling

@@ -6,6 +6,8 @@
 #include <limits>
 #include <string>
 
+using namespace falling;
+
 namespace {
     void TestIndexedGeometryCounts() {
         RenderStats stats;

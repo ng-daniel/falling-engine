@@ -3,6 +3,8 @@
 #include <string>
 #include <filesystem>
 
+namespace falling {
+
 /**
  * @brief Abstract interface for serialization archivers.
  */
@@ -35,3 +37,5 @@ public:
     virtual void Write(std::string_view key, bool value) = 0;
     virtual void Write(std::string_view key, const std::string& value) = 0;
 };
+
+} // namespace falling

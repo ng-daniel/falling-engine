@@ -13,6 +13,8 @@
 
 #include <glm/gtc/type_ptr.hpp>
 
+namespace falling {
+
 namespace {
 
     unsigned int CompileShader(unsigned int shaderType, std::string_view source, const char* stageName) {
@@ -434,3 +436,5 @@ void OpenGLDevice::DestroyTexture(TDEVICE_RID textureId) {
     glDeleteTextures(1, &(*texture));
     textures.erase(texture);
 }
+
+} // namespace falling

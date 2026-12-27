@@ -9,6 +9,8 @@
 
 #include "engine/assets/asset_helpers.h"
 
+namespace falling {
+
 /**
  * @brief Imports a source asset based on its metadata and the asset warehouse service.
  * 
@@ -43,3 +45,5 @@ std::vector<const Asset*> AssetImporterService::ImportSourceAsset(
         throw std::runtime_error("Failed to import asset: " + metadata.path.string() + ". " + e.what());
     }
 }
+
+} // namespace falling

@@ -2,6 +2,8 @@
 
 #include "engine/debug/logger.h"
 
+namespace falling {
+
 /*
 Asset Manager Implementation
 --------------------------------
@@ -255,3 +257,5 @@ std::optional<AssetInfo> AssetManager::GetRuntimeAssetInfo(UUID runtimeAssetId) 
     }
     return BuildAssetInfo(*runtimeMetadata, *sourceMetadata);
 }
+
+} // namespace falling

@@ -8,6 +8,8 @@
 #include "engine/assets/asset_structures.h"
 #include "engine/assets/asset_metadata_service.h"
 
+namespace falling {
+
 /**
  * @brief Manages the storage and retrieval of assets and their metadata.
  */
@@ -84,3 +86,5 @@ private:
 	std::unordered_map<UUID, RuntimeAssetMetadata> runtimeMetadatas;
 	std::unordered_map<UUID, std::unique_ptr<Asset>> loadedAssets;
 };
+
+} // namespace falling

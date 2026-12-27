@@ -8,6 +8,8 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
+namespace falling {
+
 namespace {
     constexpr float FIELD_OF_VIEW_DEGREES = 60.0f;
     constexpr float NEAR_PLANE = 0.1f;
@@ -39,26 +41,26 @@ FrameUniformData DebugCamera::Update(WindowManager& window, const InputManager& 
     );
     lastUpdateTime = now;
 
-    if (inputManager.IsKeyDown(KEY_ARROW_LEFT)) {
+    if (inputManager.IsKeyDown(KeyCode::ArrowLeft)) {
         yawDegrees -= ROTATION_SPEED_DEGREES * deltaSeconds;
     }
-    if (inputManager.IsKeyDown(KEY_ARROW_RIGHT)) {
+    if (inputManager.IsKeyDown(KeyCode::ArrowRight)) {
         yawDegrees += ROTATION_SPEED_DEGREES * deltaSeconds;
     }
-    if (inputManager.IsKeyDown(KEY_ARROW_UP)) {
+    if (inputManager.IsKeyDown(KeyCode::ArrowUp)) {
         pitchDegrees += ROTATION_SPEED_DEGREES * deltaSeconds;
     }
-    if (inputManager.IsKeyDown(KEY_ARROW_DOWN)) {
+    if (inputManager.IsKeyDown(KeyCode::ArrowDown)) {
         pitchDegrees -= ROTATION_SPEED_DEGREES * deltaSeconds;
     }
 
     // capture the cursor on the first update or when clicking back into the window,
     // skipping that frame's delta since capturing the cursor can produce a large jump.
     // escape hands the cursor back to the user
-    if (cursorCaptured && inputManager.IsKeyPressed(KEY_ESCAPE)) {
+    if (cursorCaptured && inputManager.IsKeyPressed(KeyCode::Escape)) {
         window.SetCursorCaptured(false);
         cursorCaptured = false;
-    } else if (!cursorCaptured && (firstUpdate || inputManager.IsKeyPressed(KEY_MOUSE_LMB))) {
+    } else if (!cursorCaptured && (firstUpdate || inputManager.IsKeyPressed(KeyCode::MouseLMB))) {
         window.SetCursorCaptured(true);
         cursorCaptured = true;
     } else if (cursorCaptured) {
@@ -74,22 +76,22 @@ FrameUniformData DebugCamera::Update(WindowManager& window, const InputManager& 
     const glm::vec3 right = glm::normalize(glm::cross(horizontalForward, WORLD_UP));
     const float movement = MOVE_SPEED * deltaSeconds;
 
-    if (inputManager.IsKeyDown(KEY_W)) {
+    if (inputManager.IsKeyDown(KeyCode::W)) {
         position += horizontalForward * movement;
     }
-    if (inputManager.IsKeyDown(KEY_S)) {
+    if (inputManager.IsKeyDown(KeyCode::S)) {
         position -= horizontalForward * movement;
     }
-    if (inputManager.IsKeyDown(KEY_A)) {
+    if (inputManager.IsKeyDown(KeyCode::A)) {
         position -= right * movement;
     }
-    if (inputManager.IsKeyDown(KEY_D)) {
+    if (inputManager.IsKeyDown(KeyCode::D)) {
         position += right * movement;
     }
-    if (inputManager.IsKeyDown(KEY_Q)) {
+    if (inputManager.IsKeyDown(KeyCode::Q)) {
         position += WORLD_UP * movement;
     }
-    if (inputManager.IsKeyDown(KEY_E)) {
+    if (inputManager.IsKeyDown(KeyCode::E)) {
         position -= WORLD_UP * movement;
     }
 
@@ -110,3 +112,5 @@ FrameUniformData DebugCamera::Update(WindowManager& window, const InputManager& 
     );
     return frame;
 }
+
+} // namespace falling

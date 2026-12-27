@@ -4,6 +4,8 @@
 #include "engine/renderer/renderer_structures.h"
 #include "engine/assets/asset_manager.h"
 
+namespace falling {
+
 /**
  * @brief Builds runtime shader programs and attaches them to materials.
  *
@@ -23,3 +25,5 @@ public:
         AssetManager& assetManager
     );
 };
+
+} // namespace falling

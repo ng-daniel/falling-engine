@@ -8,6 +8,8 @@
 #include <stdexcept>
 #include <string>
 
+using namespace falling;
+
 namespace {
     // Runtime asset UUIDs that the importers assigned to the files in TestAssetRoot().
     struct TestAssetIds {

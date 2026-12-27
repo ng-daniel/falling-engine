@@ -6,6 +6,8 @@
 
 #include "engine/utils/uuid.h"
 
+namespace falling {
+
 struct AssetInfo {
     UUID id;
     UUID sourceId;
@@ -60,3 +62,5 @@ struct Asset {
     std::string name;
     AssetType type;
 };
+
+} // namespace falling

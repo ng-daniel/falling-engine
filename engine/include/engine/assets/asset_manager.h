@@ -11,6 +11,8 @@
 #include "engine/assets/asset_structures.h"
 #include "engine/assets/asset_data.h"
 
+namespace falling {
+
 /**
  * @brief Public API for asset management: importing, loading, unloading, reimporting,
  * renaming, moving, deleting, and querying metadata.
@@ -149,3 +151,5 @@ private:
     AssetImporterService assetImporterService;
     AssetWarehouseService assetWarehouseService;
 };
+
+} // namespace falling

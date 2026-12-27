@@ -4,6 +4,8 @@
 #include "engine/utils/uuid.h"
 #include "engine/ecs/components/transform.h"
 
+namespace falling {
+
 namespace {
     std::string GenerateUniqueEntityName() {
         static int entityCounter = 0;
@@ -157,3 +159,5 @@ void EcsWarehouse::GetAllComponents(const Entity& entity, std::vector<Component*
         }
     }
 }
+
+} // namespace falling

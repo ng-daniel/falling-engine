@@ -5,6 +5,9 @@
 #include "engine/assets/importers/shader_importer.h"
 #include "engine/assets/asset_data.h"
 #include "engine/assets/asset_helpers.h"
+
+namespace falling {
+
 /**
  * @brief Loads a shader asset from the given metadata.
  * @param metadata The metadata of the shader asset.
@@ -44,3 +47,5 @@ const ShaderAsset* ShaderImporter::LoadAsset(
         assetWarehouseService.StoreAsset(metadata, std::move(shaderAsset))
     );
 }
+
+} // namespace falling

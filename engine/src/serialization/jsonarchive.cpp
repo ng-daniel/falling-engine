@@ -3,6 +3,8 @@
 
 #include "engine/serialization/jsonarchive.h"
 
+namespace falling {
+
 JsonArchive::JsonArchive(Mode mode)
     : m_Mode(mode),
     m_Root(nlohmann::json::object()) {
@@ -222,3 +224,5 @@ void JsonArchive::EndArray() {
 nlohmann::json JsonArchive::Dump() const {
     return m_Root;
 }
+
+} // namespace falling

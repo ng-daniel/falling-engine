@@ -5,6 +5,8 @@
 #include <glm/mat3x3.hpp>
 #include <glm/gtc/quaternion.hpp>
 
+namespace falling {
+
 struct Rigidbody : public Component {
 public:
     std::string GetType() const override { return "Rigidbody"; }
@@ -88,3 +90,5 @@ public:
         UpdateInvInertiaWorld(body);
     }
 };
+
+} // namespace falling

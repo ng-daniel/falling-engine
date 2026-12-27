@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+using namespace falling;
+
 namespace {
     // Unlike assert, this still runs in Release builds.
     void Check(bool condition, const std::string& description) {

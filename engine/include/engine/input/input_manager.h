@@ -6,6 +6,8 @@
 #include "engine/input/input_structures.h"
 #include <glm/vec2.hpp>
 
+namespace falling {
+
 class InputManager {
 public:
     InputManager() = default;
@@ -37,9 +39,11 @@ private:
     void SetKeyState(KeyCode key, int action);
     void SetKeyState(KeyCode key);
 
-    std::array<KeyState, static_cast<std::size_t>(KEY_COUNT)> keyStates{};
+    std::array<KeyState, static_cast<std::size_t>(KeyCode::Count)> keyStates{};
 
     glm::vec2 cursorPosition = glm::vec2(0.0f);
     glm::vec2 cursorDelta = glm::vec2(0.0f);
     bool hasCursorSample = false;
 };
+
+} // namespace falling

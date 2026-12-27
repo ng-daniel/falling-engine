@@ -4,6 +4,8 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 
+namespace falling {
+
 TransformDecomposition TransformUtils::Decompose(const glm::mat4& matrix) {
     glm::mat3 rotationScaleMatrix(matrix);
 
@@ -42,3 +44,5 @@ glm::mat4 TransformUtils::FromTRS(
     matrix = glm::scale(matrix, scale);
     return matrix;
 }
+
+} // namespace falling

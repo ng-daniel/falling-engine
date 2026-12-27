@@ -3,6 +3,8 @@
 #include "engine/serialization/serialization_helpers.h"
 #include <string>
 
+namespace falling {
+
 // shared names
 const std::string UUID_FIELD_NAME = "UUID";
 const std::string ASSET_TYPE_FIELD_NAME = "assetType";
@@ -94,3 +96,5 @@ void WriteRuntimeMetadata(JsonArchive& archive, const RuntimeAssetMetadata& meta
     archive.Write(EXPORT_NAME_FIELD_NAME, metadata.exportName);
     archive.Write(SUB_ASSET_IDENTIFIER_FIELD_NAME, metadata.subAssetIdentifier);
 }
+
+} // namespace falling

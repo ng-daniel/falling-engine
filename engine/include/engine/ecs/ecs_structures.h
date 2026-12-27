@@ -8,6 +8,8 @@
 #include <string>
 #include <tuple>
 
+namespace falling {
+
 /**
  * @brief Represents an entity in a scene
  */
@@ -71,3 +73,5 @@ struct EntityComponentView {
     EcsComponentArray<T>* array = nullptr;
     size_t count = 0;
 };
+
+} // namespace falling
