@@ -68,6 +68,5 @@ target_link_libraries(falling_engine
         glm::glm
     PRIVATE
         glfw
-        OpenGL::GL
         ${CMAKE_DL_LIBS}
 )

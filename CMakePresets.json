@@ -17,22 +17,6 @@
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release"
             }
-        },
-        {
-            "name": "debug-vcpkg",
-            "inherits": "debug",
-            "binaryDir": "${sourceDir}/build/debug-vcpkg",
-            "cacheVariables": {
-                "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
-            }
-        },
-        {
-            "name": "release-vcpkg",
-            "inherits": "release",
-            "binaryDir": "${sourceDir}/build/release-vcpkg",
-            "cacheVariables": {
-                "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
-            }
         }
     ]
 }

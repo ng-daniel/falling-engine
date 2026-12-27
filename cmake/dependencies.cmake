@@ -1,12 +1,11 @@
-# GLFW and GLM: use the parent project's target if it already has one, then an
-# installed package (system, vcpkg, ...), and otherwise download a pinned release.
+# GLFW and GLM: try the parent project's target if it already has one,
+# else an installed package, and otherwise download a pinned release.
 include(FetchContent)
 
-find_package(OpenGL REQUIRED)
-
 if(NOT TARGET glfw)
-    # These only affect the downloaded copy. Wayland needs extra system packages,
-    # so it is off unless requested with -DGLFW_BUILD_WAYLAND=ON.
+    # These only affect the downloaded copy.
+    # Wayland needs extra system packages, so it is off unless
+    # requested with -DGLFW_BUILD_WAYLAND=ON.
     set(GLFW_BUILD_WAYLAND OFF CACHE BOOL "Build support for Wayland")
     set(GLFW_BUILD_DOCS OFF CACHE BOOL "Build the GLFW documentation")
     set(GLFW_INSTALL OFF CACHE BOOL "Generate installation target")
