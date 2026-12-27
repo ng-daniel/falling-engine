@@ -102,7 +102,7 @@ int main() {
     TestConfig testConfig = ryujinPhys;
     
     
-    Application app = Application("./examples/demo/assets");
+    Application app = Application(DEMO_ASSET_DIR);
 
     EcsManager& ecsManager = app.GetECSManager();
     Entity * rootEntity = ecsManager.GetEntity(ecsManager.CreateEntity()->entityId);

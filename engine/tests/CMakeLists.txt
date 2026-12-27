@@ -109,3 +109,11 @@ add_executable(rigidbody_tests
 target_link_libraries(rigidbody_tests PRIVATE falling::engine)
 
 add_test(NAME rigidbody_tests COMMAND rigidbody_tests)
+
+add_executable(asset_metadata_tests
+    asset_metadata_tests.cpp
+)
+
+target_link_libraries(asset_metadata_tests PRIVATE falling::engine)
+
+add_test(NAME asset_metadata_tests COMMAND asset_metadata_tests)

@@ -6,7 +6,6 @@
 // shared names
 const std::string UUID_FIELD_NAME = "UUID";
 const std::string ASSET_TYPE_FIELD_NAME = "assetType";
-const std::string PATH_FIELD_NAME = "path";
 
 // source asset metadata specific names
 const std::string RUNTIME_ASSETS_FIELD_NAME = "runtimeAssets";
@@ -27,15 +26,12 @@ void AssetMetadataSerializer::Read(SourceAssetMetadata& metadata, const std::fil
 
     std::string id;
     std::string type;
-    std::string assetPath;
 
     archive.Read(UUID_FIELD_NAME, id);
     archive.Read(ASSET_TYPE_FIELD_NAME, type);
-    archive.Read(PATH_FIELD_NAME, assetPath);
     
     metadata.id = UUIDFromString(id);
     metadata.type = type;
-    metadata.path = assetPath;
 
     // read runtime asset array
 
@@ -57,7 +53,6 @@ void AssetMetadataSerializer::Write(const SourceAssetMetadata& metadata, const s
 
     archive.Write(UUID_FIELD_NAME, ToString(metadata.id));
     archive.Write(ASSET_TYPE_FIELD_NAME, metadata.type);
-    archive.Write(PATH_FIELD_NAME, metadata.path);
 
     // write runtime asset array
 
@@ -76,7 +71,6 @@ void ReadRuntimeMetadata(JsonArchive& archive, RuntimeAssetMetadata& metadata) {
     std::string id;
     std::string type;
     std::string exportName;
-    std::string assetPath;
     std::string sourceId;
     std::string subAssetIdentifier;
 

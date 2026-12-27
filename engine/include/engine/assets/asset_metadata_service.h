@@ -10,7 +10,7 @@
 /**
  * @brief Service for managing asset metadata.
  * 
- * This service provides functionality to load, validate, and write asset metadata.
+ * This service provides functionality to load and write asset metadata.
  */
 class AssetMetadataService {
 public:
@@ -35,6 +35,5 @@ private:
 	AssetMetadataSerializer metadataSerializer;
 
 	SourceAssetMetadata ReadMetadataAndUUID(const std::filesystem::path& assetPath);
-	void ValidateMetadataAndUUID(SourceAssetMetadata& metadata, const std::filesystem::path& assetPath);
 };
 
