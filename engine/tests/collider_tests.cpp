@@ -6,7 +6,6 @@
 #include "engine/ecs/components/transform.h"
 #include "engine/ecs/ecs_manager.h"
 #include "engine/ecs/tfops.h"
-#include "engine/debug/profiler.h"
 
 #include <array>
 #include <cassert>
@@ -39,13 +38,6 @@ namespace {
         AssertVector(fat->max, max + glm::vec3(FAT_MARGIN));
     }
 
-    // ticks record profile scopes, so they must run inside a profiler frame
-    void Step(PhysicsManager& physics, Profiler& profiler) {
-        profiler.BeginFrame();
-        physics.Update(PHYS_DT);
-        profiler.EndFrame();
-    }
-
     Entity CreatePlacedEntity(EcsManager& ecs, glm::vec3 position, glm::quat rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f)) {
         Entity entity = *ecs.CreateEntity();
         Transform* transform = ecs.GetComponent<Transform>(entity);
@@ -56,8 +48,7 @@ namespace {
 
     void TestBoxAABBAxisAligned() {
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler);
+        PhysicsManager physics(ecs);
 
         Entity entity = CreatePlacedEntity(ecs, glm::vec3(1.0f, 2.0f, 3.0f));
         BoxCollider box;
@@ -71,8 +62,7 @@ namespace {
 
     void TestBoxAABBRotated() {
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler);
+        PhysicsManager physics(ecs);
 
         // a unit cube turned 45 degrees about Y spans sqrt(2) along x and z
         const glm::quat eighthTurnY = glm::angleAxis(glm::quarter_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
@@ -87,8 +77,7 @@ namespace {
 
     void TestBoxRelativeOriginRotates() {
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler);
+        PhysicsManager physics(ecs);
 
         // +x offset turned a quarter about Y lands on -z
         const glm::quat quarterTurnY = glm::angleAxis(glm::half_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
@@ -104,8 +93,7 @@ namespace {
 
     void TestBoxLifecycle() {
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler);
+        PhysicsManager physics(ecs);
 
         Entity first = CreatePlacedEntity(ecs, glm::vec3(0.0f));
         ecs.AddComponent<BoxCollider>(first);
@@ -130,8 +118,7 @@ namespace {
 
     void TestSecondColliderRejected() {
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler);
+        PhysicsManager physics(ecs);
 
         Entity entity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
         SphereCollider sphere;
@@ -145,7 +132,7 @@ namespace {
         AssertTightAABB(physics.GetBVH(), entity.entityRuntimeIdx, glm::vec3(-1.0f), glm::vec3(1.0f));
 
         // a tick must not move the sphere's leaf to the box's bounds
-        Step(physics, profiler);
+        physics.Update(PHYS_DT);
         AssertTightAABB(physics.GetBVH(), entity.entityRuntimeIdx, glm::vec3(-1.0f), glm::vec3(1.0f));
 
         // removing the rejected box keeps the sphere's leaf
@@ -161,8 +148,7 @@ namespace {
 
     void TestBoxFollowsRigidbody() {
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler);
+        PhysicsManager physics(ecs);
 
         Entity entity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
         ecs.AddComponent<Rigidbody>(entity);
@@ -170,7 +156,7 @@ namespace {
         const float startMinY = physics.GetBVH().GetFatAABB(entity.entityRuntimeIdx)->min.y;
 
         for (int i = 0; i < 60; ++i) {
-            Step(physics, profiler);
+            physics.Update(PHYS_DT);
         }
 
         const Rigidbody* rb = ecs.GetComponent<Rigidbody>(entity);
@@ -188,8 +174,7 @@ namespace {
      */
     void TestSphereRestsOnBox(bool sphereFirst) {
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler);
+        PhysicsManager physics(ecs);
 
         Entity sphereEntity;
         Entity floorEntity;
@@ -212,7 +197,7 @@ namespace {
         ecs.AddComponent<SphereCollider>(sphereEntity, sphere);
 
         for (int i = 0; i < 3 * PHYS_HZ; ++i) {
-            Step(physics, profiler);
+            physics.Update(PHYS_DT);
         }
 
         // the solver leaves about PHYS_PENETRATION_SLOP of overlap at rest
@@ -230,8 +215,7 @@ namespace {
      */
     void TestBoxRestsOnBox(bool fallingFirst) {
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler);
+        PhysicsManager physics(ecs);
 
         Entity fallingEntity;
         Entity floorEntity;
@@ -254,7 +238,7 @@ namespace {
         ecs.AddComponent<BoxCollider>(fallingEntity, box);
 
         for (int i = 0; i < 3 * PHYS_HZ; ++i) {
-            Step(physics, profiler);
+            physics.Update(PHYS_DT);
         }
 
         // the solver leaves about PHYS_PENETRATION_SLOP of overlap at rest
@@ -287,8 +271,7 @@ namespace {
     Rigidbody DropBoxOnFloor(glm::vec3 position, glm::quat rotation, float seconds,
                              glm::vec3 velocity = glm::vec3(0.0f), glm::vec3 angularVelocity = glm::vec3(0.0f)) {
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler);
+        PhysicsManager physics(ecs);
 
         Entity floorEntity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
         BoxCollider floor;
@@ -305,7 +288,7 @@ namespace {
         rb->angularVelocity = angularVelocity;
 
         for (int i = 0; i < static_cast<int>(seconds * PHYS_HZ); ++i) {
-            Step(physics, profiler);
+            physics.Update(PHYS_DT);
         }
         return *ecs.GetComponent<Rigidbody>(boxEntity);
     }
@@ -337,8 +320,7 @@ namespace {
     // each box rests on the one below through a 4 point manifold
     void TestBoxStackSettles() {
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler);
+        PhysicsManager physics(ecs);
 
         Entity floorEntity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
         BoxCollider floor;
@@ -355,7 +337,7 @@ namespace {
         }
 
         for (int i = 0; i < 4 * PHYS_HZ; ++i) {
-            Step(physics, profiler);
+            physics.Update(PHYS_DT);
         }
 
         // resting at 1.5, 2.5 and 3.5, less about PHYS_PENETRATION_SLOP per contact below
@@ -392,8 +374,7 @@ namespace {
         config.solver.restitution = 0.0f;
 
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler, config);
+        PhysicsManager physics(ecs, config);
 
         const Entity faller = CreatePlacedEntity(ecs, glm::vec3(0.0f, 50.0f, 0.0f));
         ecs.AddComponent<Rigidbody>(faller);
@@ -410,7 +391,7 @@ namespace {
         ecs.AddComponent<BoxCollider>(slider, BoxCollider{});
 
         for (int i = 0; i < PHYS_HZ; ++i) {
-            Step(physics, profiler);
+            physics.Update(PHYS_DT);
         }
 
         const glm::vec3 fallerVelocity = ecs.GetComponent<Rigidbody>(faller)->velocity;
@@ -433,8 +414,7 @@ namespace {
     // a sphere launched along the floor skids, then rolls without slipping at 5/7 of its speed
     void TestSlidingSphereRolls() {
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler);
+        PhysicsManager physics(ecs);
 
         Entity floorEntity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
         BoxCollider floor;
@@ -450,7 +430,7 @@ namespace {
         ecs.GetComponent<Rigidbody>(sphereEntity)->velocity = glm::vec3(2.0f, 0.0f, 0.0f);
 
         for (int i = 0; i < 2 * PHYS_HZ; ++i) {
-            Step(physics, profiler);
+            physics.Update(PHYS_DT);
         }
 
         // rolling: the bottom point, velocity + angularVelocity x (0, -r, 0), stands still
@@ -468,8 +448,7 @@ namespace {
 
     void TestScaledBoxAABB() {
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler);
+        PhysicsManager physics(ecs);
 
         Entity entity = CreateScaledEntity(ecs, glm::vec3(0.0f), glm::vec3(2.0f, 3.0f, 4.0f));
         BoxCollider box;
@@ -481,8 +460,7 @@ namespace {
     // a sphere under non-uniform scale is sized by the largest axis
     void TestScaledSphereAABB() {
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler);
+        PhysicsManager physics(ecs);
 
         Entity entity = CreateScaledEntity(ecs, glm::vec3(0.0f), glm::vec3(1.0f, 3.0f, 2.0f));
         SphereCollider sphere;
@@ -493,8 +471,7 @@ namespace {
 
     void TestScaledRelativeOrigin() {
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler);
+        PhysicsManager physics(ecs);
 
         Entity entity = CreateScaledEntity(ecs, glm::vec3(0.0f), glm::vec3(2.0f));
         BoxCollider box;
@@ -508,8 +485,7 @@ namespace {
     // a unit box scaled (5, 1, 5) is the same floor as half extents (5, 1, 5)
     void TestBoxRestsOnScaledFloor() {
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler);
+        PhysicsManager physics(ecs);
 
         Entity floorEntity = CreateScaledEntity(ecs, glm::vec3(0.0f), glm::vec3(5.0f, 1.0f, 5.0f));
         BoxCollider floor;
@@ -523,7 +499,7 @@ namespace {
         ecs.AddComponent<BoxCollider>(boxEntity, box);
 
         for (int i = 0; i < 3 * PHYS_HZ; ++i) {
-            Step(physics, profiler);
+            physics.Update(PHYS_DT);
         }
         const Rigidbody* rb = ecs.GetComponent<Rigidbody>(boxEntity);
         assert(std::abs(rb->position.y - 1.5f) < 0.05f);
@@ -533,8 +509,7 @@ namespace {
     // inertia uses the scaled size: half extents 0.5 at scale 2 is a box of half extents 1
     void TestScaledBoxInertia() {
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler);
+        PhysicsManager physics(ecs);
 
         Entity entity = CreateScaledEntity(ecs, glm::vec3(0.0f), glm::vec3(2.0f));
         BoxCollider box;
@@ -547,8 +522,7 @@ namespace {
     // scaling a dynamic body's transform at runtime resizes its collider and inertia
     void TestRuntimeScaleChange() {
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler);
+        PhysicsManager physics(ecs);
 
         Entity entity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
         BoxCollider box;
@@ -561,7 +535,7 @@ namespace {
         // as the main loop does: a script edits the transform, then world matrices are synced
         TFOps::SetLocalScale(*ecs.GetComponent<Transform>(entity), glm::vec3(2.0f));
         TFOps::UpdateWorldMatrices(ecs);
-        Step(physics, profiler);
+        physics.Update(PHYS_DT);
 
         rb = ecs.GetComponent<Rigidbody>(entity);
         AssertVector(rb->scale, glm::vec3(2.0f));
@@ -573,8 +547,7 @@ namespace {
 
     void TestInertiaFromBoxCollider() {
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler);
+        PhysicsManager physics(ecs);
 
         // rigidbody first, as the game's initializer adds them
         Entity entity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
@@ -597,8 +570,7 @@ namespace {
 
     void TestInertiaFromSphereColliderAddedFirst() {
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler);
+        PhysicsManager physics(ecs);
 
         Entity entity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
         SphereCollider sphere;
@@ -610,8 +582,7 @@ namespace {
 
     void TestSpinningBoxRotatesAndSyncs() {
         EcsManager ecs;
-        Profiler profiler;
-        PhysicsManager physics(ecs, profiler);
+        PhysicsManager physics(ecs);
 
         Entity entity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
         Rigidbody* rb = ecs.AddComponent<Rigidbody>(entity);
@@ -622,7 +593,7 @@ namespace {
         ecs.AddComponent<BoxCollider>(entity, box);
 
         for (int i = 0; i < PHYS_HZ; ++i) {
-            Step(physics, profiler);
+            physics.Update(PHYS_DT);
         }
 
         // after a quarter turn about y, local x points along world -z

@@ -10,7 +10,6 @@
 #include <optional>
 #include <glm/vec3.hpp>
 #include <glm/gtc/quaternion.hpp>
-#include "engine/debug/profiler.h"
 
 namespace falling {
 
@@ -39,7 +38,7 @@ struct PhysicsConfig {
  */
 class PhysicsManager {
 public:
-    explicit PhysicsManager(EcsManager& ecsManager, Profiler& profiler, const PhysicsConfig& config = {});
+    explicit PhysicsManager(EcsManager& ecsManager, const PhysicsConfig& config = {});
     ~PhysicsManager();
 
     void Update(float dt);
@@ -55,7 +54,6 @@ private:
     };
 
     EcsManager& ecsManager;
-    Profiler& profiler;
     BVH bvh;
     PairCache pairCache;
     PhysicsConfig config;

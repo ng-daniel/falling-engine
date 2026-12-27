@@ -16,8 +16,8 @@
 
 namespace falling {
 
-PhysicsManager::PhysicsManager(EcsManager& ecsManager, Profiler& profiler, const PhysicsConfig& config)
-    : ecsManager(ecsManager), profiler(profiler), config(config) {
+PhysicsManager::PhysicsManager(EcsManager& ecsManager, const PhysicsConfig& config)
+    : ecsManager(ecsManager), config(config) {
     ECSComponentRegistry& registry = ecsManager.GetComponentRegistry();
 
     registry.RegisterLifecycle<Rigidbody>(
@@ -243,7 +243,7 @@ void PhysicsManager::Tick() {
     /// -------------------------
 
     {
-        ProfileScope scope(profiler, "Initial Physics Delta");
+        ProfileScope scope("Initial Physics Delta");
         for (auto [entityId, rb] : view) {
             // apply final gravity force to the rigidbody
             if (rb.hasGravity) {
@@ -259,7 +259,7 @@ void PhysicsManager::Tick() {
     /// -----------------------------------
 
     {
-        ProfileScope scope(profiler, "Broadphase Collision Detection");
+        ProfileScope scope("Broadphase Collision Detection");
         Broadphase();
     }
 
@@ -267,7 +267,7 @@ void PhysicsManager::Tick() {
     /// -----------------------------------
 
     {
-        ProfileScope scope(profiler, "Narrowphase Collision Detection");    
+        ProfileScope scope("Narrowphase Collision Detection");    
         contactConstraints.clear();
         const std::span<ColliderPair> pairs = pairCache.PairsMutable();
         for (uint32_t i = 0; i < pairs.size(); i++) {
@@ -321,7 +321,7 @@ void PhysicsManager::Tick() {
     /// -----------------------------------
 
     {
-        ProfileScope scope(profiler, "Contact Solver");
+        ProfileScope scope("Contact Solver");
         ContactSolver::PreStep(contactConstraints, config.solver, PHYS_DT);
         ContactSolver::WarmStart(contactConstraints);
         ContactSolver::Solve(contactConstraints, config.solver.iterations, config.solver.friction);
@@ -332,14 +332,14 @@ void PhysicsManager::Tick() {
     /// -----------------------------------
 
     {
-        ProfileScope scope(profiler, "Update Positions");
+        ProfileScope scope("Update Positions");
         for (auto [entityId, rb] : ecsManager.GetEntityComponentView<Rigidbody>()) {
             Rigidbody::Integrate(rb, PHYS_DT);
         }
     }
     
     {
-        ProfileScope scope(profiler, "Secondary Physics Delta");    
+        ProfileScope scope("Secondary Physics Delta");    
         for (auto [entityId, sphere] : ecsManager.GetEntityComponentView<SphereCollider>()) {
             if (GetColliderType(entityId) != ColliderType::Sphere) {
                 continue; // rejected duplicate collider

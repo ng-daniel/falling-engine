@@ -1,10 +1,11 @@
 #include "engine/debug/profiler.h"
 
 #include <cassert>
-#include <cmath>
+#include <chrono>
 #include <cstdint>
 #include <limits>
-#include <string>
+#include <string_view>
+#include <thread>
 
 using namespace falling;
 
@@ -37,75 +38,75 @@ namespace {
         assert(stats.indices == 12'884'901'885ULL);
         assert(stats.triangles == 4'294'967'295ULL);
 
-        Profiler profiler;
-        profiler.BeginFrame();
-        profiler.AddRenderStats(stats);
-        profiler.AddRenderStats(stats);
-        profiler.EndFrame();
-        const RenderStats& total = profiler.GetLastFrame().renderStats;
+        Profiler::Reset();
+        Profiler::BeginFrame();
+        Profiler::AddRenderStats(stats);
+        Profiler::AddRenderStats(stats);
+        Profiler::EndFrame();
+        const RenderStats& total = Profiler::GetLastFrame().renderStats;
         assert(total.vertices == 25'769'803'770ULL);
         assert(total.indices == 25'769'803'770ULL);
         assert(total.triangles == 8'589'934'590ULL);
     }
 
     void TestFrameRenderStats() {
-        Profiler profiler;
-        const RenderStats& initial = profiler.GetLastFrame().renderStats;
+        Profiler::Reset();
+        const RenderStats& initial = Profiler::GetLastFrame().renderStats;
         assert(initial.vertices == 0);
         assert(initial.indices == 0);
         assert(initial.triangles == 0);
 
-        profiler.BeginFrame();
-        profiler.AddRenderStats({40, 60, 20});
-        profiler.AddRenderStats({3, 3, 1});
-        profiler.EndFrame();
-        const RenderStats& completed = profiler.GetLastFrame().renderStats;
+        Profiler::BeginFrame();
+        Profiler::AddRenderStats({40, 60, 20});
+        Profiler::AddRenderStats({3, 3, 1});
+        Profiler::EndFrame();
+        const RenderStats& completed = Profiler::GetLastFrame().renderStats;
         assert(completed.vertices == 43);
         assert(completed.indices == 63);
         assert(completed.triangles == 21);
 
         // Last frame stays available while the next frame is being recorded.
-        profiler.BeginFrame();
-        profiler.AddRenderStats({4, 6, 2});
-        assert(profiler.GetLastFrame().renderStats.vertices == 43);
-        assert(profiler.GetLastFrame().renderStats.indices == 63);
-        assert(profiler.GetLastFrame().renderStats.triangles == 21);
-        profiler.EndFrame();
-        assert(profiler.GetLastFrame().renderStats.vertices == 4);
-        assert(profiler.GetLastFrame().renderStats.indices == 6);
-        assert(profiler.GetLastFrame().renderStats.triangles == 2);
+        Profiler::BeginFrame();
+        Profiler::AddRenderStats({4, 6, 2});
+        assert(Profiler::GetLastFrame().renderStats.vertices == 43);
+        assert(Profiler::GetLastFrame().renderStats.indices == 63);
+        assert(Profiler::GetLastFrame().renderStats.triangles == 21);
+        Profiler::EndFrame();
+        assert(Profiler::GetLastFrame().renderStats.vertices == 4);
+        assert(Profiler::GetLastFrame().renderStats.indices == 6);
+        assert(Profiler::GetLastFrame().renderStats.triangles == 2);
 
         // Both reused frame buffers must reset, including frames with no draws.
         for (int i = 0; i < 2; ++i) {
-            profiler.BeginFrame();
-            profiler.EndFrame();
-            assert(profiler.GetLastFrame().renderStats.vertices == 0);
-            assert(profiler.GetLastFrame().renderStats.indices == 0);
-            assert(profiler.GetLastFrame().renderStats.triangles == 0);
+            Profiler::BeginFrame();
+            Profiler::EndFrame();
+            assert(Profiler::GetLastFrame().renderStats.vertices == 0);
+            assert(Profiler::GetLastFrame().renderStats.indices == 0);
+            assert(Profiler::GetLastFrame().renderStats.triangles == 0);
         }
     }
 
     void TestNestedScopesAndCompletedFrame() {
-        Profiler profiler;
-        assert(profiler.GetLastFrame().samples.empty());
+        Profiler::Reset();
+        assert(Profiler::GetLastFrame().samples.empty());
 
-        profiler.BeginFrame();
+        Profiler::BeginFrame();
         {
-            ProfileScope outer(profiler, "Render");
+            ProfileScope outer("Render");
             {
-                ProfileScope inner(profiler, "Build commands");
+                ProfileScope inner("Build commands");
             }
         }
         {
-            ProfileScope sibling(profiler, "Present");
+            ProfileScope sibling("Present");
         }
-        profiler.EndFrame();
+        Profiler::EndFrame();
 
-        const ProfileFrame& frame = profiler.GetLastFrame();
+        const ProfileFrame& frame = Profiler::GetLastFrame();
         assert(frame.samples.size() == 3);
-        assert(frame.samples[0].name == "Render");
-        assert(frame.samples[1].name == "Build commands");
-        assert(frame.samples[2].name == "Present");
+        assert(std::string_view(frame.samples[0].name) == "Render");
+        assert(std::string_view(frame.samples[1].name) == "Build commands");
+        assert(std::string_view(frame.samples[2].name) == "Present");
         assert(frame.samples[0].parentIndex == ProfileSample::NO_PARENT);
         assert(frame.samples[1].parentIndex == 0);
         assert(frame.samples[2].parentIndex == ProfileSample::NO_PARENT);
@@ -118,36 +119,60 @@ namespace {
     }
 
     void TestNextFrameReplacesCompletedFrame() {
-        Profiler profiler;
-        std::string name = "First";
-        profiler.BeginFrame();
+        Profiler::Reset();
+        Profiler::BeginFrame();
         {
-            ProfileScope scope(profiler, name);
+            ProfileScope scope("First");
         }
-        name = "Changed";
-        profiler.EndFrame();
-        assert(profiler.GetLastFrame().samples[0].name == "First");
+        Profiler::EndFrame();
+        assert(std::string_view(Profiler::GetLastFrame().samples[0].name) == "First");
 
-        profiler.BeginFrame();
-        assert(profiler.GetLastFrame().samples.size() == 1);
-        profiler.EndFrame();
-        assert(profiler.GetLastFrame().samples.empty());
-        assert(profiler.GetLastFrame().durationMs >= 0.0);
+        Profiler::BeginFrame();
+        assert(Profiler::GetLastFrame().samples.size() == 1);
+        Profiler::EndFrame();
+        assert(Profiler::GetLastFrame().samples.empty());
+        assert(Profiler::GetLastFrame().durationMs >= 0.0);
     }
 
-    void TestLastFrameFPS() {
-        Profiler profiler;
-        assert(profiler.GetLastFrameFPS() == 0.0);
+    void TestFpsAveragesOverOneSecond() {
+        Profiler::Reset();
+        assert(Profiler::GetFps() == 0.0f);
 
-        profiler.BeginFrame();
-        profiler.EndFrame();
+        // no FPS until a full second has been sampled
+        Profiler::BeginFrame();
+        Profiler::EndFrame();
+        assert(Profiler::GetFps() == 0.0f);
 
-        const double durationMs = profiler.GetLastFrame().durationMs;
-        if (durationMs > 0.0) {
-            assert(std::abs(profiler.GetLastFrameFPS() * durationMs - 1000.0) < 0.000001);
-        } else {
-            assert(profiler.GetLastFrameFPS() == 0.0);
+        // 2 frames in just over a second, so slightly under 2 FPS
+        Profiler::BeginFrame();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1010));
+        Profiler::EndFrame();
+        assert(Profiler::GetFps() > 1.0f);
+        assert(Profiler::GetFps() < 2.0f);
+
+        Profiler::Reset();
+        assert(Profiler::GetFps() == 0.0f);
+    }
+
+    void TestScopesOutsideFrameAreIgnored() {
+        Profiler::Reset();
+        {
+            // opened before the frame, so it must not end up in it
+            ProfileScope outside("Outside");
+            Profiler::BeginFrame();
+            {
+                ProfileScope inside("Inside");
+            }
+            Profiler::EndFrame();
         }
+        {
+            ProfileScope after("After");
+        }
+
+        const ProfileFrame& frame = Profiler::GetLastFrame();
+        assert(frame.samples.size() == 1);
+        assert(std::string_view(frame.samples[0].name) == "Inside");
+        assert(frame.samples[0].parentIndex == ProfileSample::NO_PARENT);
     }
 }
 
@@ -157,5 +182,6 @@ int main() {
     TestFrameRenderStats();
     TestNestedScopesAndCompletedFrame();
     TestNextFrameReplacesCompletedFrame();
-    TestLastFrameFPS();
+    TestFpsAveragesOverOneSecond();
+    TestScopesOutsideFrameAreIgnored();
 }

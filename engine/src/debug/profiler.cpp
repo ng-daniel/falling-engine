@@ -2,9 +2,36 @@
 #include "engine/debug/logger.h"
 
 #include <cassert>
+#include <string>
 #include <utility>
 
 namespace falling {
+
+namespace {
+    const float FPS_SAMPLE_INTERVAL = 1.0f; // seconds between FPS updates and logs
+}
+
+ProfileFrame Profiler::currentFrame;
+ProfileFrame Profiler::lastFrame;
+std::vector<std::size_t> Profiler::liveScopeStack;
+Profiler::Clock::time_point Profiler::frameStart;
+bool Profiler::recording = false;
+Profiler::Clock::time_point Profiler::fpsSampleStart = Profiler::Clock::now();
+std::uint32_t Profiler::fpsFrameCount = 0;
+float Profiler::fps = 0.0f;
+bool Profiler::logFps = false;
+bool Profiler::logReport = false;
+
+void Profiler::Reset() {
+    assert(liveScopeStack.empty());
+
+    currentFrame = {};
+    lastFrame = {};
+    recording = false;
+    fpsSampleStart = Clock::now();
+    fpsFrameCount = 0;
+    fps = 0.0f;
+}
 
 void Profiler::BeginFrame() {
     assert(!recording);
@@ -21,11 +48,29 @@ void Profiler::EndFrame() {
     assert(recording);
     assert(liveScopeStack.empty());
 
+    const Clock::time_point frameEnd = Clock::now();
     currentFrame.durationMs = std::chrono::duration<double, std::milli>(
-        Clock::now() - frameStart
+        frameEnd - frameStart
     ).count();
     std::swap(currentFrame, lastFrame);
     recording = false;
+
+    fpsFrameCount++;
+    const float elapsed = std::chrono::duration<float>(frameEnd - fpsSampleStart).count();
+    if (elapsed < FPS_SAMPLE_INTERVAL) {
+        return;
+    }
+    fps = static_cast<float>(fpsFrameCount) / elapsed;
+    fpsSampleStart = frameEnd;
+    fpsFrameCount = 0;
+
+    if (logFps) {
+        // round to nearest integer
+        Logger::Info("Profiler", "FPS: " + std::to_string(static_cast<std::uint32_t>(fps + 0.5f)));
+    }
+    if (logReport) {
+        LogLastFrame();
+    }
 }
 
 void Profiler::AddRenderStats(const RenderStats& stats) {
@@ -35,12 +80,10 @@ void Profiler::AddRenderStats(const RenderStats& stats) {
     currentFrame.renderStats.triangles += stats.triangles;
 }
 
-double Profiler::GetLastFrameFPS() const noexcept {
-    return lastFrame.durationMs > 0.0 ? 1000.0 / lastFrame.durationMs : 0.0;
-}
-
-std::size_t Profiler::BeginScope(std::string name, Clock::time_point startTime) {
-    assert(recording);
+std::size_t Profiler::BeginScope(const char* name, Clock::time_point startTime) {
+    if (!recording) {
+        return NOT_RECORDED;
+    }
 
     const std::size_t parentIndex = liveScopeStack.empty()
         ? ProfileSample::NO_PARENT
@@ -51,7 +94,7 @@ std::size_t Profiler::BeginScope(std::string name, Clock::time_point startTime) 
     ).count();
 
     currentFrame.samples.push_back(
-        {std::move(name),
+        {name,
              parentIndex,
              startOffsetMs,
              0.0
@@ -62,6 +105,9 @@ std::size_t Profiler::BeginScope(std::string name, Clock::time_point startTime) 
 }
 
 void Profiler::EndScope(std::size_t sampleIndex, Clock::time_point startTime) {
+    if (sampleIndex == NOT_RECORDED) {
+        return;
+    }
     assert(recording);
     assert(!liveScopeStack.empty());
     assert(liveScopeStack.back() == sampleIndex);
@@ -72,11 +118,10 @@ void Profiler::EndScope(std::size_t sampleIndex, Clock::time_point startTime) {
     liveScopeStack.pop_back();
 }
 
-const void Profiler::LogLastFrame() const {
+void Profiler::LogLastFrame() {
     Logger::Info("Profiler", "FRAME PERFORMANCE DATA:");
     Logger::Info("Profiler", "----------------------------------------");
     Logger::Info("Profiler", "Duration: " + std::to_string(lastFrame.durationMs) + " ms");
-    Logger::Info("Profiler", "Inst. FPS: " + std::to_string(GetLastFrameFPS()));
     Logger::Info("Profiler", "Submitted vertices: " + std::to_string(lastFrame.renderStats.vertices));
     Logger::Info("Profiler", "Submitted indices: " + std::to_string(lastFrame.renderStats.indices));
     Logger::Info("Profiler", "Submitted triangles: " + std::to_string(lastFrame.renderStats.triangles));
@@ -92,14 +137,13 @@ const void Profiler::LogLastFrame() const {
     Logger::Info("Profiler", "----------------------------------------");
 }
 
-ProfileScope::ProfileScope(Profiler& profiler, std::string name)
-    : profiler(profiler)
-    , startTime(std::chrono::steady_clock::now())
-    , sampleIndex(profiler.BeginScope(std::move(name), startTime)) {
+ProfileScope::ProfileScope(const char* name)
+    : startTime(std::chrono::steady_clock::now())
+    , sampleIndex(Profiler::BeginScope(name, startTime)) {
 }
 
 ProfileScope::~ProfileScope() {
-    profiler.EndScope(sampleIndex, startTime);
+    Profiler::EndScope(sampleIndex, startTime);
 }
 
 } // namespace falling

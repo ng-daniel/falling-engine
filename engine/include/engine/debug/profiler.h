@@ -2,8 +2,8 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
-#include <string>
 #include <vector>
 
 #include "engine/renderer/render_stats.h"
@@ -16,7 +16,7 @@ namespace falling {
  */
 struct ProfileSample {
     static constexpr std::size_t NO_PARENT = std::numeric_limits<std::size_t>::max();
-    std::string name;
+    const char* name = "";
     std::size_t parentIndex = NO_PARENT;
     double startOffsetMs = 0.0;
     double durationMs = 0.0;
@@ -34,33 +34,45 @@ struct ProfileFrame {
 };
 
 /**
- * @brief The main class for profiling
- * Stores the current and previous ProfileFrame
- * Handles additions  
+ * @brief The main class for profiling, reachable from anywhere like Time and Logger.
+ * Stores the current and previous ProfileFrame and tracks the FPS.
+ * Not thread safe, only use it from the main thread
  */
 class Profiler {
 public:
-    Profiler() = default;
-    Profiler(const Profiler&) = delete;
-    Profiler& operator=(const Profiler&) = delete;
+    // static class stuff
+    Profiler() = delete;
 
-    void BeginFrame();
-    void EndFrame();
-    void AddRenderStats(const RenderStats& stats);
+    /**
+     * @brief Clears the recorded frames and the FPS. Logging settings are kept
+     */
+    static void Reset();
+
+    static void BeginFrame();
+
+    /**
+     * @brief Completes the current frame, and once per second
+     * updates the FPS and logs whatever is enabled
+     */
+    static void EndFrame();
+    static void AddRenderStats(const RenderStats& stats);
 
     /**
      * @brief Get the Last Frame object
      * The reference is only valid until the next EndFrame()
      * at which point it is overridden by the next frame
      *
-     * Last frame is null until the first frame finishes
+     * Last frame is empty until the first frame finishes
      * 
      * @return const ProfileFrame& 
      */
-    const ProfileFrame& GetLastFrame() const { return lastFrame; }
-    // Instantaneous FPS implied by the last completed frame; zero before one exists.
-    double GetLastFrameFPS() const noexcept;
-    const void LogLastFrame() const;
+    static const ProfileFrame& GetLastFrame() { return lastFrame; }
+
+    // FPS averaged over the last second, zero until the first second has passed
+    static float GetFps() { return fps; }
+
+    static void SetFpsLogging(bool enabled) { logFps = enabled; }
+    static void SetReportLogging(bool enabled) { logReport = enabled; }
 
 private:
     
@@ -75,30 +87,50 @@ private:
     // type alias for clock bc thats a long nameee
     using Clock = std::chrono::steady_clock;
 
+    // returned by BeginScope when there is no frame to record into
+    static constexpr std::size_t NOT_RECORDED = std::numeric_limits<std::size_t>::max();
+
     // friends :3
-    std::size_t BeginScope(std::string name, Clock::time_point startTime);
-    void EndScope(std::size_t sampleIndex, Clock::time_point startTime);
+    static std::size_t BeginScope(const char* name, Clock::time_point startTime);
+    static void EndScope(std::size_t sampleIndex, Clock::time_point startTime);
 
     ///
     /// FRAME STORAGE
     /// -------------------------
     
-    ProfileFrame currentFrame;
-    ProfileFrame lastFrame;
+    static ProfileFrame currentFrame;
+    static ProfileFrame lastFrame;
 
     // a stack representing the current profile scope stack
     // changes very very often
-    std::vector<std::size_t> liveScopeStack;
-    Clock::time_point frameStart; // start timestamp of current frame 
-    bool recording = false; // true inbetween BeginFrame and EndFrame
+    static std::vector<std::size_t> liveScopeStack;
+    static Clock::time_point frameStart; // start timestamp of current frame 
+    static bool recording; // true inbetween BeginFrame and EndFrame
+
+    ///
+    /// FPS AND LOGGING
+    /// -------------------------
+
+    static Clock::time_point fpsSampleStart;
+    static std::uint32_t fpsFrameCount; // frames completed since fpsSampleStart
+    static float fps;
+    static bool logFps;
+    static bool logReport;
+
+    static void LogLastFrame();
 };
 
+/**
+ * @brief Times the block it is declared in. Does nothing outside of a profiler frame.
+ * The name is not copied, so it must be a string literal
+ */
 class ProfileScope {
 public:
-    ProfileScope(Profiler& profiler, std::string name);
+    explicit ProfileScope(const char* name);
     ~ProfileScope();
+    ProfileScope(const ProfileScope&) = delete;
+    ProfileScope& operator=(const ProfileScope&) = delete;
 private:
-    Profiler& profiler;
     Profiler::Clock::time_point startTime;
     std::size_t sampleIndex; // idx of the ProfileSample struct associated
                              // with the scope object
