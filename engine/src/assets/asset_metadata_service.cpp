@@ -42,7 +42,6 @@ std::unordered_map<UUID, SourceAssetMetadata> AssetMetadataService::LoadAssetMet
 		if (std::filesystem::exists(metadataFilePath)) {
 			try {
 				SourceAssetMetadata metadata = ReadMetadataAndUUID(filePath);
-				ValidateMetadataAndUUID(metadata, filePath);
 				assetMetadatas.emplace(metadata.id, metadata);
 			} catch (const std::runtime_error& e) {
 				Logger::Warning(
@@ -152,38 +151,9 @@ SourceAssetMetadata AssetMetadataService::ReadMetadataAndUUID(const std::filesys
 		throw std::runtime_error(
 			"Failed to parse metadata from file: " + metadataFilePath.string() + ". " + e.what());
 	}
+	// the path isn't saved in the file, since the metadata always sits next to its asset
+	metadata.path = assetPath;
 	return metadata;
-}
-
-/**
- * @brief Validates the metadata and UUID for the given asset path.
- * @param metadata The metadata to validate.
- * @param assetPath The path of the asset to validate against.
- * @throws std::runtime_error if validation fails.
- */
-void AssetMetadataService::ValidateMetadataAndUUID(
-	SourceAssetMetadata& metadata,
-	const std::filesystem::path& assetPath) {
-	bool changed = false;
-
-	std::string realAssetPath = assetPath.string();
-	Logger::Info("AssetMetadataService", "Real asset path: " + realAssetPath);
-	Logger::Info(
-		"AssetMetadataService",
-		"Recorded asset path: " + metadata.path.string()
-	);
-	if (realAssetPath != metadata.path) {
-		Logger::Warning(
-			"AssetMetadataService",
-			"Asset path in metadata file does not match actual asset path. Updating metadata path."
-		);
-		metadata.path = realAssetPath;
-		changed = true;
-	}
-
-	if (changed) {
-		WriteMetadataAndUUID(metadata, realAssetPath);
-	}
 }
 
 /**

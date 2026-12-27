@@ -49,7 +49,7 @@ otherwise downloads pinned versions. The downloaded GLFW supports X11 only by
 default; add `-DGLFW_BUILD_WAYLAND=ON` for Wayland, which needs
 [extra packages](https://www.glfw.org/docs/3.4/compile.html#compile_deps_wayland).
 
-Then, from the repository root, run:
+Then run:
 
 ```bash
 ./build/debug/examples/demo/demo
@@ -64,9 +64,7 @@ cmake --build build/release --target demo
 ./build/release/examples/demo/demo
 ```
 
-Run the executable from the repository root because the demo loads assets from
-`./examples/demo/assets`. Use `WASD` to move,
-`Q/E` to move vertically, and the arrow keys to look around.
+Use `WASD` to move, `Q/E` to move vertically, and the arrow keys to look around.
 Close the window to exit.
 
 ## Using the Engine in Your Project

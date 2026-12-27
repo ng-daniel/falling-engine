@@ -75,7 +75,7 @@ namespace {
 /**
  * @brief Generates a header file containing human-readable constants that map to UUIDs of assets in the asset warehouse. 
  * 
- * @param assetRootDir Directory to scan for assets. Saved in the .meta files as given, so pass the same path the game uses.
+ * @param assetRootDir Directory to scan for assets.
  * @param outputDir Directory to write asset_ids.h to. Created if it does not exist.
  */
 void AssetHeaderGenerator::Generate(const std::string& assetRootDir, const std::string& outputDir) {

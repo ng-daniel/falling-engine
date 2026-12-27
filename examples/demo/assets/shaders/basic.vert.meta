@@ -1,7 +1,6 @@
 {
     "UUID": "14687937922546051550",
     "assetType": "Shader",
-    "path": "./examples/demo/assets/shaders/basic.vert",
     "runtimeAssets": [
         {
             "UUID": "8677190715737681345",
