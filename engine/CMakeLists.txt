@@ -18,7 +18,6 @@ add_library(falling_engine
 
     src/ecs/components/transform.cpp
     src/ecs/ecs_component_registry.cpp
-    src/ecs/ecs_scene_service.cpp
     src/ecs/ecs_warehouse.cpp
     src/ecs/ecs_manager.cpp
     src/ecs/tfops.cpp
