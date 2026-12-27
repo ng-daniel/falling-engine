@@ -1,5 +1,4 @@
 #include "engine/scripting/script_manager.h"
-#include "engine/ecs/ecs_scene_service.h"
 #include "engine/utils/time.h"
 
 #include <cassert>
