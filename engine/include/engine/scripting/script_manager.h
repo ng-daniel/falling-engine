@@ -8,6 +8,7 @@
 
 #include "engine/assets/asset_manager.h"
 #include "engine/ecs/ecs_manager.h"
+#include "engine/input/input_manager.h"
 #include "engine/scripting/components/script_data.h"
 
 namespace falling {
@@ -15,39 +16,14 @@ namespace falling {
 class ScriptManager;
 
 /**
- * @brief Holds the context for script operations, including access to the ECS, asset, and script managers.
- * 
+ * @brief Common engine resources exposed to all user scripts.
  */
 struct ScriptContext {
-    EcsManager& ecs;
-    AssetManager& assets;
     ScriptManager& scripts;
 
-    /**
-     * @brief Gets a component from an entity supplied to a script callback.
-     * @return The component, or nullptr if the entity does not have it.
-     */
-    template <typename T>
-    T* GetComponent(Entity entity) {
-        return ecs.GetComponent<T>(entity);
-    }
-
-    template <typename T>
-    T* GetComponent(ECS_RID entity) {
-        return ecs.GetComponent<T>(entity);
-    }
-
-    /**
-     * @brief Resolves an entity UUID and gets its current component.
-     * @return The component, or nullptr if the entity or component is missing.
-     */
-    template <typename T>
-    T* GetComponent(UUID entityId) {
-        Entity* entity = ecs.GetEntity(entityId);
-        return entity ? ecs.GetComponent<T>(*entity) : nullptr;
-    }
-
-    EcsManager& GetEcsManager() { return ecs; }
+    EcsManager& ecs;
+    AssetManager& assets;
+    InputManager& input;
 };
 
 /**
@@ -65,7 +41,7 @@ struct ScriptRegistryInfo {
  */
 class ScriptManager {
 public:
-    explicit ScriptManager(EcsManager& ecs, AssetManager& assets) : context{ecs, assets, *this} {}
+    ScriptManager(EcsManager& ecs, AssetManager& assets, InputManager& input) : context{ecs, assets, *this, input} {}
     ~ScriptManager() {}
     ScriptManager(const ScriptManager&) = delete;
     ScriptManager& operator=(const ScriptManager&) = delete;

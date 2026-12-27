@@ -66,10 +66,10 @@ struct ReferenceScript : ScriptData {
     std::string GetType() const override { return "ReferenceScript"; }
 
     static void OnUpdate(ScriptContext& context, Entity entity, ReferenceScript& data) {
-        if (ValueComponent* own = context.GetComponent<ValueComponent>(entity)) {
+        if (ValueComponent* own = context.ecs.GetComponent<ValueComponent>(entity)) {
             data.ownValue = own->value;
         }
-        if (ValueComponent* target = context.GetComponent<ValueComponent>(data.targetEntityId)) {
+        if (ValueComponent* target = context.ecs.GetComponent<ValueComponent>(data.targetEntityId)) {
             data.targetValue = target->value;
         } else {
             data.targetValue = -1;
@@ -131,6 +131,14 @@ struct TrailingScript : ScriptData {
     static void OnUpdate(ScriptContext&, Entity, TrailingScript&) { ++updates; }
 };
 
+struct InputScript : ScriptData {
+    bool sawKeyDown = false;
+    std::string GetType() const override { return "InputScript"; }
+    static void OnUpdate(ScriptContext& context, Entity, InputScript& data) {
+        data.sawKeyDown = context.input.IsKeyDown(KeyCode::E);
+    }
+};
+
 void ResetCounters() {
     CounterScript::creates = 0;
     CounterScript::updates = 0;
@@ -149,7 +157,8 @@ void TestLifecycleAndDenseUpdates() {
     const Entity second = *ecs.CreateEntity();
     {
         AssetManager assets(EmptyAssetRoot());
-        ScriptManager scripts(ecs, assets);
+        InputManager input;
+        ScriptManager scripts(ecs, assets, input);
         const bool counterRegistered = scripts.RegisterScript<CounterScript>();
         const bool otherRegistered = scripts.RegisterScript<OtherScript>();
         assert(counterRegistered);
@@ -201,7 +210,8 @@ void TestScriptManagerProxies() {
     EcsManager ecs;
     const Entity entity = *ecs.CreateEntity();
     AssetManager assets(EmptyAssetRoot());
-    ScriptManager scripts(ecs, assets);
+    InputManager input;
+    ScriptManager scripts(ecs, assets, input);
 
     CounterScript initial;
     initial.value = 4;
@@ -228,7 +238,8 @@ void TestInheritedNoOpCallbacks() {
     EcsManager ecs;
     const Entity entity = *ecs.CreateEntity();
     AssetManager assets(EmptyAssetRoot());
-    ScriptManager scripts(ecs, assets);
+    InputManager input;
+    ScriptManager scripts(ecs, assets, input);
 
     NoOpScript* data = scripts.AddScript<NoOpScript>(entity);
     assert(data);
@@ -246,7 +257,8 @@ void TestComponentAccessFromScript() {
     ecs.AddComponent<ValueComponent>(target)->value = 12;
 
     AssetManager assets(EmptyAssetRoot());
-    ScriptManager scripts(ecs, assets);
+    InputManager input;
+    ScriptManager scripts(ecs, assets, input);
     ReferenceScript initial;
     initial.targetEntityId = target.entityId;
     ReferenceScript* script = scripts.AddScript<ReferenceScript>(owner, initial);
@@ -274,7 +286,8 @@ void TestRegistrationAfterExistingComponent() {
     ecs.AddComponent<CounterScript>(entity, initial);
     {
         AssetManager assets(EmptyAssetRoot());
-        ScriptManager scripts(ecs, assets);
+        InputManager input;
+        ScriptManager scripts(ecs, assets, input);
         scripts.RegisterScript<CounterScript>();
         assert(CounterScript::creates == 0);
         scripts.UpdateAllScripts();
@@ -294,7 +307,8 @@ void TestDeferredRemovalDuringUpdate() {
     RemoveDuringUpdateScript::destroys = 0;
     EcsManager ecs;
     AssetManager assets(EmptyAssetRoot());
-    ScriptManager scripts(ecs, assets);
+    InputManager input;
+    ScriptManager scripts(ecs, assets, input);
     const Entity first = *ecs.CreateEntity();
     const Entity second = *ecs.CreateEntity();
     const Entity cleanup = *ecs.CreateEntity();
@@ -334,7 +348,8 @@ void TestRegistrationDuringUpdate() {
 
     EcsManager ecs;
     AssetManager assets(EmptyAssetRoot());
-    ScriptManager scripts(ecs, assets);
+    InputManager input;
+    ScriptManager scripts(ecs, assets, input);
     const Entity entity = *ecs.CreateEntity();
     AddsScriptOnUpdate* source = scripts.AddScript<AddsScriptOnUpdate>(entity);
     TrailingScript* trailing = scripts.AddScript<TrailingScript>(entity);
@@ -376,12 +391,28 @@ void TestRegistrationPreservesSerialization() {
     assert(info->onCreateFunc && info->onDestroyFunc);
 }
 
+void TestInputFromScript() {
+    EcsManager ecs;
+    AssetManager assets(EmptyAssetRoot());
+    InputManager input;
+    ScriptManager scripts(ecs, assets, input);
+    const InputScript* script = scripts.AddScript<InputScript>(*ecs.CreateEntity());
+
+    scripts.UpdateAllScripts();
+    assert(!script->sawKeyDown);
+
+    input.HandleKey(69, 1); // GLFW_KEY_E, GLFW_PRESS
+    scripts.UpdateAllScripts();
+    assert(script->sawKeyDown);
+}
+
 // void TestSceneSaveSkipsRuntimeScript() {
 //     EcsManager ecs;
 //     ecs.RegisterComponents();
 //     const Entity entity = *ecs.CreateEntity();
 //     AssetManager assets(EmptyAssetRoot());
-//     ScriptManager scripts(ecs, assets);
+//     InputManager input;
+//     ScriptManager scripts(ecs, assets, input);
 //     scripts.RegisterScript<CounterScript>();
 //     ecs.AddComponent<CounterScript>(entity);
 
@@ -401,5 +432,6 @@ int main() {
     TestDeferredRemovalDuringUpdate();
     TestRegistrationDuringUpdate();
     TestRegistrationPreservesSerialization();
+    TestInputFromScript();
     // TestSceneSaveSkipsRuntimeScript();
 }
