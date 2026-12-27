@@ -1,7 +1,7 @@
 {
     "UUID": "10111009761720823524",
     "assetType": "Texture",
-    "path": "./game/assets/secret_img/lookalike_crop.jpg",
+    "path": "./examples/demo/assets/secret_img/lookalike_crop.jpg",
     "runtimeAssets": [
         {
             "UUID": "1675617045473147373",

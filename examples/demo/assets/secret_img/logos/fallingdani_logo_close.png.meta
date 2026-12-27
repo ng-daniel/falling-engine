@@ -1,7 +1,7 @@
 {
     "UUID": "11019649631344339484",
     "assetType": "Texture",
-    "path": "./game/assets/secret_img/logos/fallingdani_logo_close.png",
+    "path": "./examples/demo/assets/secret_img/logos/fallingdani_logo_close.png",
     "runtimeAssets": [
         {
             "UUID": "6853716999972585016",

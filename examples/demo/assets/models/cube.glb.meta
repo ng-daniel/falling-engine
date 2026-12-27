@@ -1,7 +1,7 @@
 {
     "UUID": "8375976314983031367",
     "assetType": "Model",
-    "path": "./game/assets/models/cube.glb",
+    "path": "./examples/demo/assets/models/cube.glb",
     "runtimeAssets": [
         {
             "UUID": "4795996393284493655",

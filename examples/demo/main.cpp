@@ -12,8 +12,8 @@
 #include "engine/debug/logger.h"
 #include "engine/utils/random.h"
 
-#include "assets/scripts/rotator.h"
-#include "assets/scripts/initializer.h"
+#include "scripts/rotator.h"
+#include "scripts/initializer.h"
 
 struct TestConfig {
     UUID model;
@@ -102,7 +102,7 @@ int main() {
     TestConfig testConfig = ryujinPhys;
     
     
-    Application app = Application("./game/assets");
+    Application app = Application("./examples/demo/assets");
 
     EcsManager& ecsManager = app.GetECSManager();
     Entity * rootEntity = ecsManager.GetEntity(ecsManager.CreateEntity()->entityId);

@@ -7,7 +7,7 @@ A small and performant data-oriented C++ game engine with:
 4. Custom C++ component support (scripts)
 5. Rigidbody Physics with Sphere and Box colliders
 
-For now, you can inspect the and run the code (main execution is in `game/main.cpp`).
+For now, you can inspect and run the demo (main execution is in `examples/demo/main.cpp`).
 
 ## How to Run the Demo
 
@@ -28,17 +28,17 @@ sudo apt install build-essential cmake ninja-build git pkg-config \
   libxinerama-dev libxcursor-dev xorg-dev
 ```
 
-Clone the repository, then configure and build a debug version of the game:
+Clone the repository, then configure and build a debug version of the demo:
 
 ```bash
 git clone https://github.com/ng-daniel/falling-engine.git falling-engine
 cd falling-engine
 cmake --preset debug
-cmake --build build/debug --target game
+cmake --build build/debug --target demo
 ```
 
 *To build everything, including the asset header generator and the engine
-tests, run this instead of targeting the game specifically:*
+tests, run this instead of targeting the demo specifically:*
 
 ```bash
 cmake --build build/debug
@@ -52,7 +52,7 @@ default; add `-DGLFW_BUILD_WAYLAND=ON` for Wayland, which needs
 Then, from the repository root, run:
 
 ```bash
-./build/debug/game/game
+./build/debug/examples/demo/demo
 ```
 
 For an optimized release build, use the release preset and its corresponding
@@ -60,12 +60,12 @@ build directory:
 
 ```bash
 cmake --preset release
-cmake --build build/release --target game
-./build/release/game/game
+cmake --build build/release --target demo
+./build/release/examples/demo/demo
 ```
 
 Run the executable from the repository root because the demo loads assets from
-`./game/assets`. Use `WASD` to move,
+`./examples/demo/assets`. Use `WASD` to move,
 `Q/E` to move vertically, and the arrow keys to look around.
 Close the window to exit.
 

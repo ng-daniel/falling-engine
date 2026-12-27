@@ -1,7 +1,7 @@
 {
     "UUID": "11464926435272165120",
     "assetType": "Model",
-    "path": "./game/assets/models/sayjinball.glb",
+    "path": "./examples/demo/assets/models/sayjinball.glb",
     "runtimeAssets": [
         {
             "UUID": "14117899907867481816",
