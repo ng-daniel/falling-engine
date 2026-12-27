@@ -60,8 +60,9 @@ namespace {
 }
 
 
-Renderer::Renderer(AssetManager& assetManager)
+Renderer::Renderer(AssetManager& assetManager, const RendererConfig& config)
     : assetManagerRef(assetManager)
+    , config(config)
     , device(std::make_unique<OpenGLDevice>()) {
     // auto select OPENGL for now
 }
@@ -102,7 +103,7 @@ void Renderer::BeginFrame(const InputManager& inputManager) {
     if (window) {
         frameData.frame = debugCamera.Update(*window, inputManager);
     }
-    device->BeginFrame();
+    device->BeginFrame(config.clearColor);
 }
 
 void Renderer::SubmitMesh(UUID meshId, const glm::mat4& worldTransform) {

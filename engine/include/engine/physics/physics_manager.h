@@ -14,6 +14,11 @@
 
 namespace falling {
 
+struct PhysicsConfig {
+    glm::vec3 gravity = glm::vec3(0.0f, -PHYS_GRAVITY, 0.0f); // acceleration in m/s^2
+    ContactSolverSettings solver = {}; // bounciness, friction, ...
+};
+
 /**
  * @brief Manages rigidbody updates and collisions.
  *
@@ -34,7 +39,7 @@ namespace falling {
  */
 class PhysicsManager {
 public:
-    explicit PhysicsManager(EcsManager& ecsManager, Profiler& profiler);
+    explicit PhysicsManager(EcsManager& ecsManager, Profiler& profiler, const PhysicsConfig& config = {});
     ~PhysicsManager();
 
     void Update(float dt);
@@ -53,7 +58,7 @@ private:
     Profiler& profiler;
     BVH bvh;
     PairCache pairCache;
-    ContactSolverSettings solverSettings;
+    PhysicsConfig config;
 
     // broadphase scratch arrays, temporary for each tick
     std::vector<ColliderPair> foundPairs;

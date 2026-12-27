@@ -8,9 +8,6 @@
 
 namespace falling {
 
-const int WIDTH_INIT = 800;
-const int HEIGHT_INIT = 600;
-
 WindowManager::~WindowManager() {
     Close();
 }
@@ -19,12 +16,17 @@ WindowManager::~WindowManager() {
  * @brief Initialize window
  * 
  * @param inputManager Input manager that receives window input events
+ * @param config Title, size and vsync of the window
  * @param configure Function ref supplied by renderer/graphics device
  * for API specific GLFW configuration to run before window creation
  * @return true 
  * @return false 
  */
-bool WindowManager::Init(InputManager& inputManager, const std::function<void()>& configure) {
+bool WindowManager::Init(
+    InputManager& inputManager,
+    const WindowConfig& config,
+    const std::function<void()>& configure
+) {
     if (!glfwInit()) {
         // Initialization failed
         handle = nullptr;
@@ -33,14 +35,18 @@ bool WindowManager::Init(InputManager& inputManager, const std::function<void()>
     if (configure) {
         configure();
     }
-    handle = glfwCreateWindow(WIDTH_INIT, HEIGHT_INIT, "Falling Engine", nullptr, nullptr);
+    handle = glfwCreateWindow(config.width, config.height, config.title.c_str(), nullptr, nullptr);
     if (!handle) {
         // Window or OpenGL context creation failed
         glfwTerminate();
         return false;
     }
     glfwMakeContextCurrent(handle);
-    glfwSwapInterval(0);
+    
+    if (config.vsync)
+        glfwSwapInterval(1);
+    else
+        glfwSwapInterval(0);
 
     // set callbacks
     this->inputManager = &inputManager;

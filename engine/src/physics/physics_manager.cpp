@@ -16,8 +16,8 @@
 
 namespace falling {
 
-PhysicsManager::PhysicsManager(EcsManager& ecsManager, Profiler& profiler)
-    : ecsManager(ecsManager), profiler(profiler) {
+PhysicsManager::PhysicsManager(EcsManager& ecsManager, Profiler& profiler, const PhysicsConfig& config)
+    : ecsManager(ecsManager), profiler(profiler), config(config) {
     ECSComponentRegistry& registry = ecsManager.GetComponentRegistry();
 
     registry.RegisterLifecycle<Rigidbody>(
@@ -247,7 +247,7 @@ void PhysicsManager::Tick() {
         for (auto [entityId, rb] : view) {
             // apply final gravity force to the rigidbody
             if (rb.hasGravity) {
-                Rigidbody::AddForce(rb, {0.0f, -PHYS_GRAVITY * rb.mass, 0.0f});
+                Rigidbody::AddForce(rb, config.gravity * rb.mass);
             }
             // rotation changed last tick (or by a transform edit), refresh once for this tick
             Rigidbody::UpdateInvInertiaWorld(rb);
@@ -322,9 +322,9 @@ void PhysicsManager::Tick() {
 
     {
         ProfileScope scope(profiler, "Contact Solver");
-        ContactSolver::PreStep(contactConstraints, solverSettings, PHYS_DT);
+        ContactSolver::PreStep(contactConstraints, config.solver, PHYS_DT);
         ContactSolver::WarmStart(contactConstraints);
-        ContactSolver::Solve(contactConstraints, solverSettings.iterations, solverSettings.friction);
+        ContactSolver::Solve(contactConstraints, config.solver.iterations, config.solver.friction);
         ContactSolver::StoreImpulses(contactConstraints, pairCache.PairsMutable());
     }
 

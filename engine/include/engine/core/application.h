@@ -13,11 +13,23 @@
 namespace falling {
 
 /**
+ * @brief Initialization settings, used in initializatio only
+ * values are transferred by value to the respective subsystems
+ */
+struct ApplicationConfig {
+    WindowConfig window = {};
+    RendererConfig renderer = {};
+    PhysicsConfig physics = {};
+    bool logFps = true;
+    bool logProfiler = true;
+};
+
+/**
  * @brief Main application class that manages the game loop and overall application state.
  */
 class Application {
 public:
-    Application(std::filesystem::path assetRoot);
+    explicit Application(std::filesystem::path assetRoot, const ApplicationConfig& config = {});
     ~Application();
 
     void Run();
@@ -38,6 +50,9 @@ private:
     Renderer renderer;
     Profiler profiler;
     PhysicsManager physicsManager;
+
+    bool logFps;
+    bool logProfiler;
 };
 
 } // namespace falling

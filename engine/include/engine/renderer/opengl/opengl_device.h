@@ -33,7 +33,7 @@ class OpenGLDevice : public GraphicsDevice {
 public:
     void ConfigureWindow() override;
     bool Init(WindowManager& window) override;
-    void BeginFrame() override;
+    void BeginFrame(const glm::vec3& clearColor) override;
     RenderStats Render(const RenderData& renderData) override;
     void EndFrame() override;
     void Close() override;
