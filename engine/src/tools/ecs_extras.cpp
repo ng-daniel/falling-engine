@@ -6,6 +6,8 @@
 
 #include "engine/debug/logger.h"
 
+namespace falling {
+
 namespace {
     /**
      * @brief Recursively builds an entity hierarchy from the given model node.
@@ -72,3 +74,5 @@ Entity * ECSExtras::BuildEntityFromModel(AssetManager& assetManager, EcsManager&
 
     return ecsManager.GetEntity(rootId);
 }
+
+} // namespace falling

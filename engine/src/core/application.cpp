@@ -9,6 +9,8 @@
 
 #include <stdexcept>
 
+namespace falling {
+
 Application::Application(std::filesystem::path assetRoot) 
     : assetManager(assetRoot)
     , scriptSystem(ecsManager, assetManager)
@@ -99,3 +101,5 @@ void Application::Run() {
         framesSinceLog++;
     }
 }
+
+} // namespace falling

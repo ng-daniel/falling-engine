@@ -4,6 +4,8 @@
 #include "engine/assets/asset_warehouse_service.h"
 #include <vector>
 
+namespace falling {
+
 class AssetImporterService {
 public:
     AssetImporterService() = default;
@@ -14,3 +16,5 @@ public:
         AssetWarehouseService& assetWarehouseService
     );
 };
+
+} // namespace falling

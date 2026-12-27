@@ -12,6 +12,8 @@
 #include <glm/vec4.hpp>
 #include <glm/mat4x4.hpp>
 
+namespace falling {
+
 /**
  * @brief Interface for graphics devices to define their own API specific data structures
  */
@@ -143,3 +145,5 @@ struct RenderData {
     FrameUniformData frame;
     std::vector<DrawCommand> commands;
 };
+
+} // namespace falling

@@ -8,6 +8,8 @@
 #include "engine/core/window_manager.h"
 #include "engine/renderer/graphics_device.h"
 
+namespace falling {
+
 struct OpenGLConfig {};
 
 struct OpenGLDeviceData : IGraphicsDeviceData{
@@ -59,3 +61,5 @@ private:
 
     OpenGLShaderProgram * FindShaderProgram(SPDEVICE_RID programId);
 };
+
+} // namespace falling

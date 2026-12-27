@@ -2,6 +2,8 @@
 #include <glm/vec3.hpp>
 #include <glm/geometric.hpp>
 
+namespace falling {
+
 void Rigidbody::AddImpulse(Rigidbody &body, glm::vec3 impulse) {
     glm::vec3 dv = impulse / body.mass;
     body.velocity = body.velocity + dv;
@@ -58,3 +60,5 @@ void Rigidbody::UpdateInvInertiaWorld(Rigidbody &body) {
     }
     body.invInertiaWorld = scaled * glm::transpose(r);
 }
+
+} // namespace falling

@@ -7,6 +7,8 @@
 #include "engine/assets/asset_structures.h"
 #include "engine/serialization/asset_metadata_serializer.h"
 
+namespace falling {
+
 /**
  * @brief Service for managing asset metadata.
  * 
@@ -37,3 +39,4 @@ private:
 	SourceAssetMetadata ReadMetadataAndUUID(const std::filesystem::path& assetPath);
 };
 
+} // namespace falling

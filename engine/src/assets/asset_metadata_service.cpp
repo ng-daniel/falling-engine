@@ -4,6 +4,8 @@
 #include "engine/assets/asset_helpers.h"
 #include "engine/debug/logger.h"
 
+namespace falling {
+
 /**
  * @brief Loads asset metadata from the specified asset directory.
  * @param assetDirectory The directory to scan for assets and their metadata.
@@ -185,3 +187,5 @@ std::filesystem::path AssetMetadataService::GenerateMetadataFilePath(
 	metadataFilePath += assetMetadataExtension;
 	return metadataFilePath;
 }
+
+} // namespace falling

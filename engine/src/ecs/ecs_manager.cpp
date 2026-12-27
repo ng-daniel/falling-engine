@@ -6,6 +6,8 @@
 
 #include <unordered_set>
 
+namespace falling {
+
 /**
  * @brief Creates a brand new entity and returns it
  * 
@@ -306,3 +308,5 @@ void EcsManager::SetScene(Entity& entity) {
 UUID EcsManager::GetScene() {
 	return warehouse.GetRootEntityId();
 }
+
+} // namespace falling

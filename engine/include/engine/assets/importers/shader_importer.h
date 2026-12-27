@@ -3,6 +3,8 @@
 #include "engine/assets/asset_data.h"
 #include "engine/assets/asset_structures.h"
 
+namespace falling {
+
 class AssetWarehouseService;
 
 /**
@@ -19,3 +21,5 @@ private:
     constexpr static const std::string_view importerName = "ShaderImporter";
     constexpr static const std::string_view importerType = "Shader";
 };
+
+} // namespace falling

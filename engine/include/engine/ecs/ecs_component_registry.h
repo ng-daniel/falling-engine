@@ -9,6 +9,8 @@
 #include "engine/ecs/components/component.h"
 #include "engine/ecs/ecs_structures.h"
 
+namespace falling {
+
 /**
  * @brief Util class with general component registry functionality
  */
@@ -97,3 +99,5 @@ private:
 
     std::unordered_map<std::string, ComponentInfo> componentRegistry;
 };
+
+} // namespace falling

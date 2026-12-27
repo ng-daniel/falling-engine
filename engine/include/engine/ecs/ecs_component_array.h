@@ -10,6 +10,8 @@
 #include <memory>
 #include <utility>
 
+namespace falling {
+
 /**
  * @brief A paged array implementation.
  * 
@@ -288,3 +290,5 @@ private:
     PagedDenseArray<ECS_RID, DENSE_PAGE_SIZE> denseEntityArray; // denseIdx -> runtimeIdx
                                             // need this for the deletion swapping step
 };
+
+} // namespace falling

@@ -6,6 +6,8 @@
 #include <span>
 #include <vector>
 
+namespace falling {
+
 /**
  * @brief Persistent list of collider pairs whose fat AABBs overlap, kept across ticks.
  *
@@ -46,3 +48,5 @@ private:
 
     bool IsDirty(ECS_RID id) const { return id < dirty.size() && dirty[id]; }
 };
+
+} // namespace falling

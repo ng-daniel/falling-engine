@@ -10,6 +10,7 @@
 #include <vector>
 #include <glm/mat4x4.hpp>
 
+namespace falling {
 
 class EcsManager {
 public:
@@ -240,3 +241,5 @@ private:
 	void DestroyEntityNow(Entity entity);
 	void DetachEntity(Entity& entity);
 };
+
+} // namespace falling

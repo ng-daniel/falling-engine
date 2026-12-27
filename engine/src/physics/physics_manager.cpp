@@ -14,6 +14,8 @@
 #include <glm/geometric.hpp>
 #include <glm/mat3x3.hpp>
 
+namespace falling {
+
 PhysicsManager::PhysicsManager(EcsManager& ecsManager, Profiler& profiler)
     : ecsManager(ecsManager), profiler(profiler) {
     ECSComponentRegistry& registry = ecsManager.GetComponentRegistry();
@@ -66,9 +68,9 @@ PhysicsManager::~PhysicsManager() {
 
 void PhysicsManager::AddCollider(ECS_RID rid, ColliderType type, const AABB& aabb) {
     if (rid >= colliderTypes.size()) {
-        colliderTypes.resize(static_cast<size_t>(rid) + 1, ColliderType::None);
+        colliderTypes.resize(static_cast<size_t>(rid) + 1, ColliderType::NoCollider);
     }
-    if (colliderTypes[rid] != ColliderType::None) {
+    if (colliderTypes[rid] != ColliderType::NoCollider) {
         Logger::Error("PhysicsManager::AddCollider", "Entity already has a collider, the new collider is ignored.");
         return;
     }
@@ -81,7 +83,7 @@ void PhysicsManager::RemoveCollider(ECS_RID rid, ColliderType type) {
     if (GetColliderType(rid) != type) {
         return; // a rejected duplicate, the leaf belongs to the entity's other collider
     }
-    colliderTypes[rid] = ColliderType::None;
+    colliderTypes[rid] = ColliderType::NoCollider;
     bvh.Remove(rid);
     pairCache.Invalidate(rid);
     UpdateInertia(rid);
@@ -111,7 +113,7 @@ void PhysicsManager::UpdateInertia(ECS_RID rid) {
             inertiaPerMass = glm::vec3(h2.y + h2.z, h2.x + h2.z, h2.x + h2.y) / 3.0f;
             break;
         }
-        case ColliderType::None:
+        case ColliderType::NoCollider:
             break;
     }
     Rigidbody::SetInertiaPerMass(*rb, inertiaPerMass);
@@ -175,7 +177,7 @@ std::optional<ColliderShape> PhysicsManager::BuildShape(ECS_RID rid, const Rigid
                 ScaledHalfExtents(pose, *box)
             };
         }
-        case ColliderType::None: {
+        case ColliderType::NoCollider: {
             break;
         }
     }
@@ -414,3 +416,5 @@ void PhysicsManager::SyncFromTransforms() {
         rb.prevLocalRotation = localRotation;
     }
 }
+
+} // namespace falling

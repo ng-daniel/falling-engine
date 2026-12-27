@@ -5,6 +5,8 @@
 #include <filesystem>
 #include <string>
 
+using namespace falling;
+
 namespace {
 // AssetManager requires an existing root; an empty one loads no assets.
 std::filesystem::path EmptyAssetRoot() {

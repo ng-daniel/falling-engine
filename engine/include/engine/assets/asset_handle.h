@@ -2,6 +2,8 @@
 
 #include "engine/utils/uuid.h"
 
+namespace falling {
+
 class AssetHandle
 {
 public:
@@ -12,3 +14,5 @@ public:
 private:
     UUID assetUUID;
 };
+
+} // namespace falling

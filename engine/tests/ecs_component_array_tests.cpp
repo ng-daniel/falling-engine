@@ -3,6 +3,8 @@
 
 #include <cassert>
 
+using namespace falling;
+
 namespace {
 struct FirstComponent : Component {
     int value = 0;

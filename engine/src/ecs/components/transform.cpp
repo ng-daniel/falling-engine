@@ -4,6 +4,8 @@
 #include "engine/serialization/matrix_serializer.h"
 #include "engine/serialization/uuid_serializer.h"
 
+namespace falling {
+
 // TODO: figure out what the heck Im gonna do for scene serialization
 // void TransformSerializer::Serialize(JsonArchive& archive, const Transform& transform) {
 //     MatrixSerializer::Serialize(archive, transform.GetMatrix());
@@ -67,3 +69,5 @@ glm::mat4 Transform::FromTRS(
 glm::mat4 Transform::ComposeTransforms(const glm::mat4 &parentTransform, const glm::mat4 &childTransform) {
     return parentTransform * childTransform;
 }
+
+} // namespace falling

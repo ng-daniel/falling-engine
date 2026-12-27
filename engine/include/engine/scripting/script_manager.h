@@ -11,6 +11,8 @@
 #include "engine/ecs/ecs_manager.h"
 #include "engine/scripting/components/script_data.h"
 
+namespace falling {
+
 class ScriptManager;
 
 /**
@@ -162,3 +164,5 @@ private:
     ScriptContext context;
     std::vector<ScriptRegistryInfo> registrations;
 };
+
+} // namespace falling

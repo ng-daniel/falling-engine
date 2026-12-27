@@ -4,6 +4,8 @@
 #include "engine/renderer/renderer_structures.h"
 #include "engine/renderer/render_stats.h"
 
+namespace falling {
+
 class WindowManager;
 
 class GraphicsDevice {
@@ -32,3 +34,5 @@ public:
     ) = 0;
     virtual void DestroyTexture(TDEVICE_RID textureId) = 0;
 };
+
+} // namespace falling

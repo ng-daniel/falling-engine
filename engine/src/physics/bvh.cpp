@@ -8,6 +8,8 @@
 #include <stack>
 #include <vector>
 
+namespace falling {
+
 BVH::BVH() {
     LinkFreeRange(0, static_cast<BVHIndex>(nodes.size()));
 }
@@ -788,3 +790,5 @@ void BVH::UpdatePairs(std::vector<ColliderPair>& outPairs, std::vector<ECS_RID>&
     }
     moveBuffer.clear();
 }
+
+} // namespace falling

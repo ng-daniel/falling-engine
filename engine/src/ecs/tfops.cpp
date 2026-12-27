@@ -5,6 +5,8 @@
 #include <utility>
 #include <vector>
 
+namespace falling {
+
 namespace {
     // parent's Transform via the runtime link, or nullptr for root-level transforms
     const Transform* GetParentTransform(EcsManager& ecs, const Transform& transform) {
@@ -205,3 +207,5 @@ void TFOps::UpdateWorldMatrices(EcsManager &ecs) {
         }
     }
 }
+
+} // namespace falling

@@ -8,6 +8,8 @@
 
 #include "engine/renderer/render_stats.h"
 
+namespace falling {
+
 /**
  * @brief Represents the resulting recording from a single ProfileScope
  * Is like a node in a tree, but the tree is represented like a vector
@@ -101,3 +103,5 @@ private:
     std::size_t sampleIndex; // idx of the ProfileSample struct associated
                              // with the scope object
 };
+
+} // namespace falling

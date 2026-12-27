@@ -12,6 +12,8 @@
 
 #include "engine/assets/asset_manager.h"
 
+namespace falling {
+
 class WindowManager;
 class InputManager;
 
@@ -62,3 +64,5 @@ private:
     );
     void BuildDrawCommands();
 };
+
+} // namespace falling

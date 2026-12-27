@@ -10,7 +10,7 @@
 #include <string>
 #include "engine/debug/logger.h"
 
-struct Rotator : ScriptData {
+struct Rotator : falling::ScriptData {
     float speed;
     float hoverOscillationSpeed;
     float hoverOscillationAmplitude;
@@ -20,37 +20,37 @@ struct Rotator : ScriptData {
     
     std::string GetType() const override { return "Rotator"; }
 
-    static void RotateAmount(EcsManager& ecs, Transform& transform, float amount, const glm::vec3& axis) {
+    static void RotateAmount(falling::EcsManager& ecs, falling::Transform& transform, float amount, const glm::vec3& axis) {
         // use quaternion math to rotate the transform by the given amount around the specified axis
         glm::quat currentRotation = transform.GetLocalRotation();
         glm::quat deltaRotation = glm::angleAxis(glm::radians(amount), axis);
         glm::quat newRotation = deltaRotation * currentRotation;
         
-        TFOps::SetWorldRotation(
+        falling::TFOps::SetWorldRotation(
             ecs,
             transform,
             newRotation
         );
     }
     
-    static void OnCreate(ScriptContext& context, Entity entity, ScriptData& scriptData) {
+    static void OnCreate(falling::ScriptContext& context, falling::Entity entity, falling::ScriptData& scriptData) {
         Rotator& rotator = static_cast<Rotator&>(scriptData);
         rotator.speed = 1.0f; // Default rotation speed
         rotator.hoverOscillationSpeed = 1.0f; // Default hover oscillation speed
         rotator.hoverOscillationAmplitude = 1.0f; // Default hover oscillation amplitude
         rotator.timer = 0.0f; // Initialize timer
-        rotator.initialPosition = context.GetComponent<Transform>(entity.entityRuntimeIdx)->GetLocalPosition();
+        rotator.initialPosition = context.GetComponent<falling::Transform>(entity.entityRuntimeIdx)->GetLocalPosition();
         rotator.rotationAxis = glm::vec3(0.0f, 1.0f, 0.0f); // Default rotation axis
     }
 
-    static void OnUpdate(ScriptContext& context, Entity entity, ScriptData& scriptData) {
+    static void OnUpdate(falling::ScriptContext& context, falling::Entity entity, falling::ScriptData& scriptData) {
         Rotator& rotator = static_cast<Rotator&>(scriptData);
-        Transform * transform = context.GetComponent<Transform>(entity.entityRuntimeIdx);
-        Rotator::RotateAmount(context.ecs, *transform, rotator.speed * Time::GetDeltaTime(), rotator.rotationAxis);
+        falling::Transform * transform = context.GetComponent<falling::Transform>(entity.entityRuntimeIdx);
+        Rotator::RotateAmount(context.ecs, *transform, rotator.speed * falling::Time::GetDeltaTime(), rotator.rotationAxis);
         float hoverOffset = std::sin(
             rotator.timer * rotator.hoverOscillationSpeed
         ) * rotator.hoverOscillationAmplitude;
-        TFOps::SetWorldPosition(
+        falling::TFOps::SetWorldPosition(
             context.ecs,
             *transform,
             glm::vec3(
@@ -59,30 +59,30 @@ struct Rotator : ScriptData {
                 rotator.initialPosition.z
             )
         );
-        rotator.timer += Time::GetDeltaTime();
+        rotator.timer += falling::Time::GetDeltaTime();
     }
 
-    static void SetSpeed(ScriptData& scriptData, float newSpeed) {
+    static void SetSpeed(falling::ScriptData& scriptData, float newSpeed) {
         Rotator& rotator = static_cast<Rotator&>(scriptData);
         rotator.speed = newSpeed;
     }
 
-    static void SetHoverOscillationSpeed(ScriptData& scriptData, float newSpeed) {
+    static void SetHoverOscillationSpeed(falling::ScriptData& scriptData, float newSpeed) {
         Rotator& rotator = static_cast<Rotator&>(scriptData);
         rotator.hoverOscillationSpeed = newSpeed;
     }
 
-    static void SetHoverOscillationAmplitude(ScriptData& scriptData, float newAmplitude) {
+    static void SetHoverOscillationAmplitude(falling::ScriptData& scriptData, float newAmplitude) {
         Rotator& rotator = static_cast<Rotator&>(scriptData);
         rotator.hoverOscillationAmplitude = newAmplitude;
     }
 
-    static void SetRotationAxis(ScriptData& scriptData, const glm::vec3& newAxis) {
+    static void SetRotationAxis(falling::ScriptData& scriptData, const glm::vec3& newAxis) {
         Rotator& rotator = static_cast<Rotator&>(scriptData);
         rotator.rotationAxis = newAxis;
     }
 
-    static void SetInitialTimer(ScriptData& scriptData, float initialTimer) {
+    static void SetInitialTimer(falling::ScriptData& scriptData, float initialTimer) {
         Rotator& rotator = static_cast<Rotator&>(scriptData);
         rotator.timer = initialTimer;
     }

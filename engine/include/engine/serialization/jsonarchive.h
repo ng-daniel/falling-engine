@@ -5,6 +5,8 @@
 #include "external/json.hpp"
 #include "archive.h"
 
+namespace falling {
+
 class JsonArchive : public Archive
 {
 public:
@@ -59,3 +61,5 @@ private:
     std::vector<nlohmann::json*> m_Stack;
     std::vector<std::size_t> m_ArrayIndices;
 };
+
+} // namespace falling

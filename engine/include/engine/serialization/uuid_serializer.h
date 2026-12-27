@@ -3,6 +3,8 @@
 #include "engine/utils/uuid.h"
 #include "engine/serialization/jsonarchive.h"
 
+namespace falling {
+
 class UUIDSerializer {
 public:
     static void Serialize(JsonArchive& archive, UUID uuid, const std::string& name) {
@@ -16,3 +18,5 @@ public:
         // no return needed for void function
     }
 };
+
+} // namespace falling

@@ -4,6 +4,8 @@
 #include <stdexcept>
 #include <string>
 
+namespace falling {
+
 inline Asset::AssetType GetAssetTypeFromString(const std::string& typeStr) {
     if (typeStr == "Model") {
         return Asset::AssetType::Model;
@@ -74,3 +76,5 @@ inline void ApplyMetadataToAsset(
     asset.name = sourceMetadata.path.stem().string();
     asset.type = GetAssetTypeFromString(sourceMetadata.type);
 }
+
+} // namespace falling

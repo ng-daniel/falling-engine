@@ -8,6 +8,8 @@
 #include "engine/debug/logger.h"
 #include "engine/utils/uuid.h"
 
+using namespace falling;
+
 namespace {
 Transform& TransformOf(EcsManager& manager, Entity entity) {
     Transform* transform = manager.GetComponent<Transform>(entity);

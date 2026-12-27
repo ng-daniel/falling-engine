@@ -3,6 +3,8 @@
 #include "engine/physics/physics_structures.h"
 #include <span>
 
+namespace falling {
+
 struct ContactSolverSettings {
     float restitution = PHYS_RESTITUTION;
     float restitutionThreshold = PHYS_RESTITUTION_THRESHOLD;
@@ -79,3 +81,5 @@ namespace ContactSolver {
      */
     void StoreImpulses(std::span<const ContactConstraint> constraints, std::span<ColliderPair> pairs);
 }
+
+} // namespace falling

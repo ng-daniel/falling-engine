@@ -24,6 +24,8 @@
 #define CGLTF_IMPLEMENTATION
 #include "external/cgltf.h"
 
+namespace falling {
+
 namespace {
 
     /**
@@ -862,3 +864,5 @@ const std::unique_ptr<ModelAsset> ModelImporter::CompileModelAsset(const cgltf_s
     modelAsset->trees = std::move(compressedTrees);
     return modelAsset;
 }
+
+} // namespace falling

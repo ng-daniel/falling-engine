@@ -8,6 +8,8 @@
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/quaternion.hpp>
 
+using namespace falling;
+
 namespace {
     bool Near(float left, float right, float tolerance = 0.0001f) {
         return std::abs(left - right) < tolerance;

@@ -6,6 +6,8 @@
 #include <glm/mat3x3.hpp>
 #include <glm/gtc/quaternion.hpp>
 
+namespace falling {
+
 namespace {
     /**
      * @brief A manifold with a single point, for contacts that never have more than one.
@@ -412,3 +414,5 @@ std::optional<ContactManifold> Narrowphase::Collide(const ColliderShape& a, cons
         a, b
     );
 }
+
+} // namespace falling

@@ -7,6 +7,8 @@
 #include <glm/geometric.hpp>
 #include <glm/vec3.hpp>
 
+namespace falling {
+
 struct Rigidbody;
 
 const int PHYS_HZ = 60; // 60 hz physics simulation
@@ -25,7 +27,7 @@ const float PHYS_FRICTION = 0.5f;               // friction coefficient: max fri
 const float PHYS_CONTACT_MATCH_DISTANCE = 0.05f; // a contact point moved less than this keeps its warm start impulse
 
 enum class ColliderType : uint8_t {
-    None,
+    NoCollider,
     Sphere,
     Box
 };
@@ -124,3 +126,5 @@ struct ContactConstraint {
     glm::vec3 rB = glm::vec3(0.0f); // contact point - B's center of mass
     float targetVelocity = 0.0f;    // along the normal
 };
+
+} // namespace falling

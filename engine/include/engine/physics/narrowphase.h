@@ -7,6 +7,8 @@
 #include <glm/vec3.hpp>
 #include <glm/gtc/quaternion.hpp>
 
+namespace falling {
+
 /// Collider shapes in world space, with the collider's pose already applied.
 /// The narrowphase works on these alone and never touches the ECS.
 
@@ -54,3 +56,5 @@ namespace Narrowphase {
      */
     std::optional<ContactManifold> Collide(const ColliderShape& a, const ColliderShape& b);
 }
+
+} // namespace falling

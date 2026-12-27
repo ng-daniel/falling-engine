@@ -6,6 +6,8 @@
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 
+namespace falling {
+
 const int WIDTH_INIT = 800;
 const int HEIGHT_INIT = 600;
 
@@ -130,3 +132,5 @@ void WindowManager::CursorPositionCallback(GLFWwindow* window, double xPosition,
         windowManager->inputManager->HandleCursorPosition(xPosition, yPosition);
     }
 }
+
+} // namespace falling

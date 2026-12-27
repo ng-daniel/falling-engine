@@ -2,6 +2,8 @@
 
 #include <iostream>
 
+namespace falling {
+
 namespace {
 
     enum class LogLevel {
@@ -63,3 +65,5 @@ void Logger::Warning(const char* location, std::string_view message) {
 void Logger::Error(const char* location, std::string_view message) {
     Log(std::cerr, LogLevel::Error, location, message);
 }
+
+} // namespace falling

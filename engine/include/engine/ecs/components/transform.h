@@ -10,6 +10,8 @@
 #include "engine/utils/transform_utils.h"
 #include "engine/ecs/components/component.h"
 
+namespace falling {
+
 /**
  * @brief The transform component
  */
@@ -73,3 +75,5 @@ public:
     static void Serialize(JsonArchive& archive, const Transform& transform);
     static void Deserialize(JsonArchive& archive, Transform& transform);
 };
+
+} // namespace falling

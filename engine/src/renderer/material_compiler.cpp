@@ -5,6 +5,8 @@
 
 #include <stdexcept>
 
+namespace falling {
+
 ShaderProgramData MaterialShaderService::CompileMaterial(
     UUID materialId,
     UUID vertexShaderId,
@@ -36,3 +38,5 @@ ShaderProgramData MaterialShaderService::CompileMaterial(
     modelMaterial->runtimeShader = shaderProgram.id;
     return shaderProgram;
 }
+
+} // namespace falling

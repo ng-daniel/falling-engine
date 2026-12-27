@@ -8,6 +8,8 @@
 #include "engine/assets/importers/image_importer.h"
 #include "engine/debug/logger.h"
 
+namespace falling {
+
 const std::string TEX_SUBASSET_IDENTIFIER_SUFFIX = "_texture";
 
 std::string BuildTexSubAssetIdentifier(const std::string& imageSubAssetIdentifier) {
@@ -62,3 +64,5 @@ const TextureAsset* TextureImporter::LoadAssetFromImage(
         assetWarehouseService.StoreAsset(metadata, std::move(textureAsset))
     );
 }
+
+} // namespace falling

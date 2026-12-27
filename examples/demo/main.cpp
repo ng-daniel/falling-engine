@@ -15,6 +15,8 @@
 #include "scripts/rotator.h"
 #include "scripts/initializer.h"
 
+using namespace falling;
+
 struct TestConfig {
     UUID model;
     UUID material;

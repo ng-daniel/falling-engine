@@ -12,6 +12,8 @@
 #include <glm/gtc/quaternion.hpp>
 #include "engine/debug/profiler.h"
 
+namespace falling {
+
 /**
  * @brief Manages rigidbody updates and collisions.
  *
@@ -109,7 +111,7 @@ private:
     void UpdateInertia(ECS_RID rid);
 
     ColliderType GetColliderType(ECS_RID rid) const {
-        return rid < colliderTypes.size() ? colliderTypes[rid] : ColliderType::None;
+        return rid < colliderTypes.size() ? colliderTypes[rid] : ColliderType::NoCollider;
     }
 
     Pose ComputeHierarchyWorldPose(ECS_RID rid);
@@ -139,3 +141,5 @@ private:
      */
     static float ScaledRadius(const Pose& pose, const SphereCollider& sphere);
 };
+
+} // namespace falling

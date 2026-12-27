@@ -8,6 +8,8 @@
 #include <random>
 #include <vector>
 
+using namespace falling;
+
 namespace {
     AABB Box(const glm::vec3& center, const glm::vec3& halfExtents) {
         return AABB{ center - halfExtents, center + halfExtents };
