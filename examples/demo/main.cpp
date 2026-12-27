@@ -3,7 +3,7 @@
 
 #include "engine/assets/asset_data.h"
 #include "engine/ecs/components/transform.h"
-#include "include/generated/asset_ids.h"
+#include "include/asset_ids.h"
 #include "engine/core/application.h"
 #include "engine/renderer/material_compiler.h"
 
@@ -102,7 +102,7 @@ int main() {
     TestConfig testConfig = ryujinPhys;
     
     
-    Application app = Application(DEMO_ASSET_DIR);
+    Application app = Application("./examples/demo/assets");
 
     EcsManager& ecsManager = app.GetECSManager();
     Entity * rootEntity = ecsManager.GetEntity(ecsManager.CreateEntity()->entityId);

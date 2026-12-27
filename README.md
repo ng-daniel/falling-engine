@@ -20,7 +20,7 @@ You will need:
 - Linux dev. packages used by GLFW
 - Internet connection if GLFW or GLM aren't already installed (`dependencies.cmake` will install these for you)
 
-Install the system dependencies:
+Install system dependencies:
 
 ```bash
 sudo apt update
@@ -45,9 +45,7 @@ cmake --build build/debug
 ```
 
 The configure step uses GLFW and GLM from your system if they are installed, and
-otherwise downloads pinned versions. The downloaded GLFW supports X11 only by
-default; add `-DGLFW_BUILD_WAYLAND=ON` for Wayland, which needs
-[extra packages](https://www.glfw.org/docs/3.4/compile.html#compile_deps_wayland).
+otherwise downloads pinned versions.
 
 Then run:
 
@@ -69,7 +67,7 @@ Close the window to exit.
 
 ## Using the Engine in Your Project
 
-The API is not stable yet. With CMake 3.24 or newer:
+Requires CMake 3.24 or newer:
 
 ```cmake
 include(FetchContent)
@@ -82,8 +80,17 @@ FetchContent_MakeAvailable(falling_engine)
 target_link_libraries(my_game PRIVATE falling::engine)
 ```
 
-Only the library is built by default. To also build the rest, turn on
-`FALLING_BUILD_EXAMPLES`, `FALLING_BUILD_TOOLS` or `FALLING_BUILD_TESTS`.
+## Build Options
+Example: `cmake --preset debug -DFALLING_BUILD_TESTS=OFF`.
+
+| Option | Description |
+|---|---|
+| `FALLING_BUILD_EXAMPLES` | Build the demo |
+| `FALLING_BUILD_TOOLS` | Build the asset header generator |
+| `FALLING_BUILD_TESTS` | Build the engine tests |
+
+These all default ON when you're building from this repo, but all
+default OFF when part of the CMAKE setup for another project.
 
 ## Roadmap
 
