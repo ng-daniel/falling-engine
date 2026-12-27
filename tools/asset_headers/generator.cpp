@@ -2,8 +2,11 @@
 #include "engine/assets/asset_importer_service.h"
 #include "engine/debug/logger.h"
 
-#include <fstream>
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -37,7 +40,12 @@ namespace {
     void WriteHeaderFile(const std::string& outputDir, 
         const std::vector<std::string>& exportNames,
         const std::vector<UUID>& uuids) {
-        std::ofstream out(outputDir + "/" + HEADER_FILE_NAME);
+        std::filesystem::create_directories(outputDir);
+        const std::string outputPath = outputDir + "/" + HEADER_FILE_NAME;
+        std::ofstream out(outputPath);
+        if (!out) {
+            throw std::runtime_error("Failed to open output file: " + outputPath);
+        }
 
         out << "#ifndef ASSET_IDS_H\n";
         out << "#define ASSET_IDS_H\n\n";
@@ -54,7 +62,7 @@ namespace {
                 << exportNames[i]
                 << "{ "
                 << uuids[i]
-                << " };\n";
+                << "ULL };\n";
         }
 
         out << "}\n";
@@ -67,8 +75,8 @@ namespace {
 /**
  * @brief Generates a header file containing human-readable constants that map to UUIDs of assets in the asset warehouse. 
  * 
- * @param assetRootDir 
- * @param outputDir 
+ * @param assetRootDir Directory to scan for assets. Saved in the .meta files as given, so pass the same path the game uses.
+ * @param outputDir Directory to write asset_ids.h to. Created if it does not exist.
  */
 void AssetHeaderGenerator::Generate(const std::string& assetRootDir, const std::string& outputDir) {
     
@@ -94,7 +102,9 @@ void AssetHeaderGenerator::Generate(const std::string& assetRootDir, const std::
 
     // phase 3
 
-    std::unordered_map<std::string, UUID> exportNameUUIDMap = assetWarehouseService.GetAllExportNameUUIDMappings();
+    // sorted by export name so regenerating the header gives a stable order
+    const std::unordered_map<std::string, UUID> exportNameUUIDs = assetWarehouseService.GetAllExportNameUUIDMappings();
+    const std::map<std::string, UUID> exportNameUUIDMap(exportNameUUIDs.begin(), exportNameUUIDs.end());
     std::unordered_map<UUID, RuntimeAssetMetadata> runtimeMetadatas = assetWarehouseService.GetAllRuntimeMetadatas();
 
     // extract names and uuids into separate vectors

@@ -1,7 +1,7 @@
 {
     "UUID": "2997036573644367364",
     "assetType": "Texture",
-    "path": "./game/assets/models/ryujingltf/ryujinTex.png",
+    "path": "./examples/demo/assets/models/ryujingltf/ryujinTex.png",
     "runtimeAssets": [
         {
             "UUID": "13128271033364862342",

@@ -1,7 +1,7 @@
 {
     "UUID": "1683390079888442149",
     "assetType": "Shader",
-    "path": "./game/assets/shaders/basic.frag",
+    "path": "./examples/demo/assets/shaders/basic.frag",
     "runtimeAssets": [
         {
             "UUID": "10995873225761953833",
