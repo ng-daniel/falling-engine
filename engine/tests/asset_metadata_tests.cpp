@@ -86,10 +86,38 @@ namespace {
         Check(moved.path == movedDir / "basic.vert", "a moved asset has its new path");
         Check(ReadFile(movedDir / "basic.vert.meta") == metadata, "moving does not rewrite the metadata file");
     }
+
+    // One broken .meta file must not stop the other assets from loading.
+    void TestMalformedMetadataSkipsOnlyThatAsset() {
+        const std::vector<std::string> malformedFiles = {
+            "",
+            "{ not json",
+            "[]",
+            "{}",
+            R"({"UUID":1234,"assetType":"Shader","runtimeAssets":[]})",
+            R"({"UUID":"abc","assetType":"Shader","runtimeAssets":[]})",
+            R"({"UUID":"99999999999999999999999","assetType":"Shader","runtimeAssets":[]})",
+            R"({"UUID":"1234","assetType":"Shader","runtimeAssets":5})",
+            R"({"UUID":"1234","assetType":"Shader","runtimeAssets":[{}]})",
+        };
+
+        for (const std::string& malformed : malformedFiles) {
+            const TempAssetRoot root;
+            const std::filesystem::path brokenMeta = root.path / "broken.vert.meta";
+            WriteFile(root.path / "broken.vert", "void main() {}\n");
+            WriteFile(brokenMeta, malformed);
+            WriteFile(root.path / "good.vert", "void main() {}\n");
+
+            const AssetInfo asset = LoadOnlySourceAsset(root.path);
+            Check(asset.path == root.path / "good.vert", "the valid asset still loads next to: " + malformed);
+            Check(ReadFile(brokenMeta) == malformed, "a malformed metadata file is left as it is");
+        }
+    }
 }
 
 int main() {
     TestOldMetadataWithWrongPathLoadsUnchanged();
     TestNewMetadataHasNoPathAndSurvivesMove();
+    TestMalformedMetadataSkipsOnlyThatAsset();
     return 0;
 }

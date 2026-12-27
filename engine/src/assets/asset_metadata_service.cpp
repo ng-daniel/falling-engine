@@ -48,7 +48,7 @@ std::unordered_map<UUID, SourceAssetMetadata> AssetMetadataService::LoadAssetMet
 			} catch (const std::runtime_error& e) {
 				Logger::Warning(
 					"AssetMetadataService",
-					"Failed to read metadata for asset, regenerating: " + filePath.string() + ". " + e.what()
+					"Failed to read metadata for asset, skipping it: " + filePath.string() + ". " + e.what()
 				);
 			}
 		} else {
@@ -149,7 +149,7 @@ SourceAssetMetadata AssetMetadataService::ReadMetadataAndUUID(const std::filesys
 	std::filesystem::path metadataFilePath = GenerateMetadataFilePath(assetPath);
 	try {
 		metadataSerializer.Read(metadata, metadataFilePath);
-	} catch (const std::runtime_error& e) {
+	} catch (const std::exception& e) {
 		throw std::runtime_error(
 			"Failed to parse metadata from file: " + metadataFilePath.string() + ". " + e.what());
 	}

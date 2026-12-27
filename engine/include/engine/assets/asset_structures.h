@@ -61,6 +61,8 @@ struct Asset {
     UUID id;
     std::string name;
     AssetType type;
+
+    virtual ~Asset() = default; // assets are owned and deleted through Asset pointers
 };
 
 } // namespace falling
