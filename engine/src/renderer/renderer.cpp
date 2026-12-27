@@ -88,7 +88,7 @@ void Renderer::ConfigureWindow() {
 }
 
 bool Renderer::Init(WindowManager& window) {
-    if (!device->Init(window)) {
+    if (!device->Init()) {
         return false;
     }
     this->window = &window;

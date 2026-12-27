@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "engine/assets/asset_manager.h"
+#include "engine/core/window_manager.h"
 #include "engine/ecs/ecs_manager.h"
 #include "engine/input/input_manager.h"
 #include "engine/scripting/components/script_data.h"
@@ -24,6 +25,7 @@ struct ScriptContext {
     EcsManager& ecs;
     AssetManager& assets;
     InputManager& input;
+    WindowManager& window;
 };
 
 /**
@@ -41,7 +43,8 @@ struct ScriptRegistryInfo {
  */
 class ScriptManager {
 public:
-    ScriptManager(EcsManager& ecs, AssetManager& assets, InputManager& input) : context{ecs, assets, *this, input} {}
+    ScriptManager(EcsManager& ecs, AssetManager& assets, InputManager& input, WindowManager& window)
+        : context{*this, ecs, assets, input, window} {}
     ~ScriptManager() {}
     ScriptManager(const ScriptManager&) = delete;
     ScriptManager& operator=(const ScriptManager&) = delete;

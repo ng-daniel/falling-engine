@@ -5,7 +5,6 @@
 #include <unordered_set>
 
 #include "engine/renderer/renderer_structures.h"
-#include "engine/core/window_manager.h"
 #include "engine/renderer/graphics_device.h"
 
 namespace falling {
@@ -32,7 +31,7 @@ struct OpenGLShaderProgram : IGraphicsDeviceShader {
 class OpenGLDevice : public GraphicsDevice {
 public:
     void ConfigureWindow() override;
-    bool Init(WindowManager& window) override;
+    bool Init() override;
     void BeginFrame(const glm::vec3& clearColor) override;
     RenderStats Render(const RenderData& renderData) override;
     void EndFrame() override;
@@ -54,7 +53,6 @@ public:
     
 private:
     OpenGLConfig config;
-    WindowManager* window = nullptr;
     std::unordered_map<SPDEVICE_RID, std::unique_ptr<OpenGLShaderProgram>> shaderPrograms;
     std::unordered_set<TDEVICE_RID> textures;
     TDEVICE_RID defaultWhiteTexture = 0;
