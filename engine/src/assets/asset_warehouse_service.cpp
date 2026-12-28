@@ -59,7 +59,7 @@ void AssetWarehouseService::StoreRuntimeMetadata(const RuntimeAssetMetadata& run
 
 void AssetWarehouseService::StoreSourceMetadata(const SourceAssetMetadata& sourceMetadata) {
 	sourceMetadatas.emplace(sourceMetadata.id, sourceMetadata);
-	filePathToUUIDMap[sourceMetadata.path] = sourceMetadata.id;
+	filePathToUUIDMap[sourceMetadata.path.lexically_normal()] = sourceMetadata.id;
 }
 
 /**
@@ -166,11 +166,13 @@ const Asset* AssetWarehouseService::GetLoadedAssetReadOnly(UUID id) const {
  * @brief They call it the dependency resolver.
  */
 SourceAssetMetadata * AssetWarehouseService::DependencyResolver(const std::filesystem::path& assetPath) {
-	if (filePathToUUIDMap.find(assetPath) != filePathToUUIDMap.end()) {
-		return &sourceMetadatas[filePathToUUIDMap[assetPath]];
-	} else {
+	// normalized so that "models/../textures/a.png" finds "textures/a.png"
+	auto iterator = filePathToUUIDMap.find(assetPath.lexically_normal());
+	if (iterator == filePathToUUIDMap.end()) {
 		return nullptr;
 	}
+
+	return FindSourceMetadataById(iterator->second);
 }
 
 /**

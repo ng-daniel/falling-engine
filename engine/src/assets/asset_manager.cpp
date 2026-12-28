@@ -35,7 +35,6 @@ namespace {
         info.name = runtimeMetadata.exportName;
         info.type = runtimeMetadata.type;
         info.path = sourceMetadata.path;
-        info.loaded = runtimeMetadata.loaded;
         return info;
     }
 }
@@ -157,7 +156,9 @@ std::vector<AssetInfo> AssetManager::GetRuntimeAssetsForSource(UUID sourceAssetI
         return result;
     }
     for (const RuntimeAssetMetadata& runtimeMetadata : sourceMetadata->assetMetadatas) {
-        result.push_back(BuildAssetInfo(runtimeMetadata, *sourceMetadata));
+        AssetInfo info = BuildAssetInfo(runtimeMetadata, *sourceMetadata);
+        info.loaded = assetWarehouseService->HasLoadedAsset(info.id);
+        result.push_back(info);
     }
     return result;
 }
