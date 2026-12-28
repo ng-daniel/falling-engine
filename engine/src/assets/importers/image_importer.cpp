@@ -1,12 +1,13 @@
 #define STB_IMAGE_IMPLEMENTATION
-#include "external/stb_image.h"
+#define STB_IMAGE_STATIC
+#include "stb_image.h"
 
 #include <string>
 #include <vector>
 
-#include "engine/assets/asset_warehouse_service.h"
-#include "engine/assets/importers/image_importer.h"
-#include "engine/assets/asset_helpers.h"
+#include "falling/assets/asset_warehouse_service.h"
+#include "assets/importers/image_importer.h"
+#include "assets/asset_helpers.h"
 
 namespace falling {
 

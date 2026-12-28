@@ -1,4 +1,4 @@
-#include "engine/assets/asset_data.h"
+#include "falling/assets/asset_data.h"
 
 #include <limits>
 #include <memory>
@@ -8,21 +8,21 @@
 #include <unordered_map>
 #include <vector>
 
-#include "engine/assets/importers/model_importer.h"
-#include "engine/assets/importers/image_importer.h"
-#include "engine/assets/importers/texture_importer.h"
-#include "engine/debug/logger.h"
+#include "assets/importers/model_importer.h"
+#include "assets/importers/image_importer.h"
+#include "assets/importers/texture_importer.h"
+#include "falling/debug/logger.h"
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 #include <glm/mat4x4.hpp>
 #include <glm/gtc/quaternion.hpp>
-#include "engine/utils/transform_utils.h"
+#include "falling/utils/transform_utils.h"
 
 #include <glm/gtc/type_ptr.hpp>
 
 #define CGLTF_IMPLEMENTATION
-#include "external/cgltf.h"
+#include "cgltf.h"
 
 namespace falling {
 

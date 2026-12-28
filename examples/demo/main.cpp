@@ -1,18 +1,8 @@
 #include <cmath>
 #include <stdexcept>
 
-#include "engine/assets/asset_data.h"
-#include "engine/ecs/components/transform.h"
+#include <falling/falling.h>
 #include "include/asset_ids.h"
-#include "engine/core/application.h"
-#include "engine/ecs/tfops.h"
-#include "engine/renderer/components/camera.h"
-#include "engine/renderer/material_compiler.h"
-
-#include "engine/tools/ecs_extras.h"
-
-#include "engine/debug/logger.h"
-#include "engine/utils/random.h"
 
 #include "scripts/rotator.h"
 #include "scripts/fly_camera.h"

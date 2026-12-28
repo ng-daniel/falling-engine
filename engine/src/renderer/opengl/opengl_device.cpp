@@ -1,10 +1,10 @@
-#include "engine/renderer/opengl/opengl_device.h"
+#include "renderer/opengl/opengl_device.h"
 
-#include "engine/renderer/renderer_structures.h"
+#include "falling/renderer/renderer_structures.h"
 #include "glad/glad.h"
 #include "GLFW/glfw3.h"
 
-#include "engine/debug/logger.h"
+#include "falling/debug/logger.h"
 
 #include <limits>
 #include <stdexcept>

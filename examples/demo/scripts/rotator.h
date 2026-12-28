@@ -1,14 +1,9 @@
 #pragma once
 
-#include "engine/scripting/components/script_data.h"
-#include "engine/scripting/script_manager.h"
-#include "engine/ecs/components/transform.h"
-#include "engine/ecs/tfops.h"
+#include <falling/falling.h>
 #include <glm/vec3.hpp>
 #include <glm/gtc/quaternion.hpp>
-#include "engine/utils/time.h"
 #include <string>
-#include "engine/debug/logger.h"
 
 struct Rotator : falling::ScriptData {
     float speed;

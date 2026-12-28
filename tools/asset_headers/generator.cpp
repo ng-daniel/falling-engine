@@ -1,6 +1,6 @@
-#include "engine/assets/asset_warehouse_service.h"
-#include "engine/assets/asset_importer_service.h"
-#include "engine/debug/logger.h"
+#include "falling/assets/asset_warehouse_service.h"
+#include "falling/assets/asset_importer_service.h"
+#include "falling/debug/logger.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -52,8 +52,8 @@ namespace {
         out << "#ifndef ASSET_IDS_H\n";
         out << "#define ASSET_IDS_H\n\n";
 
-        out << "#include <engine/assets/asset_handle.h>\n";
-        out << "#include <engine/utils/uuid.h>\n\n";
+        out << "#include <falling/assets/asset_handle.h>\n";
+        out << "#include <falling/utils/uuid.h>\n\n";
 
         out << "namespace GameAssets\n{\n";
 
