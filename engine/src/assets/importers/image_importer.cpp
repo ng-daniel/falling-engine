@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "falling/assets/asset_warehouse_service.h"
+#include "assets/asset_warehouse_service.h"
 #include "assets/importers/image_importer.h"
 #include "assets/asset_helpers.h"
 

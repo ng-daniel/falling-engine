@@ -1,5 +1,4 @@
-#include "falling/assets/asset_warehouse_service.h"
-#include "falling/assets/asset_importer_service.h"
+#include "falling/assets/asset_manager.h"
 #include "falling/debug/logger.h"
 
 #include <algorithm>
@@ -8,7 +7,6 @@
 #include <map>
 #include <stdexcept>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 #include "generator.h"
@@ -82,48 +80,43 @@ namespace {
  */
 void AssetHeaderGenerator::Generate(const std::string& assetRootDir, const std::string& outputDir) {
     
-    // phase 1
-    
-    AssetImporterService assetImporterService;
-    AssetWarehouseService assetWarehouseService(assetRootDir);
+    // phase 1: import every source asset, which registers its runtime assets
 
-    // phase 2
-
-    std::unordered_map<UUID, SourceAssetMetadata>& sourceMetadatas = assetWarehouseService.GetAllSourceMetadatasAsReference();
+    AssetManager assets(assetRootDir);
+    const std::vector<AssetInfo> sourceAssets = assets.GetAllSourceAssets();
     Logger::Info(
         "AssetHeaderGenerator",
-        "Source metadatas size: " + std::to_string(sourceMetadatas.size())
+        "Source assets: " + std::to_string(sourceAssets.size())
     );
 
-    for (auto& [id, metadata] : sourceMetadatas) {
-        
-        Logger::Info("AssetHeaderGenerator", "Importing asset: " + metadata.path.string());
-
-        assetImporterService.ImportSourceAsset(metadata, assetWarehouseService);
+    for (const AssetInfo& source : sourceAssets) {
+        Logger::Info("AssetHeaderGenerator", "Importing asset: " + source.path.string());
+        if (!assets.ReimportAsset(source.id)) {
+            throw std::runtime_error("Failed to import asset: " + source.path.string());
+        }
     }
 
-    // phase 3
-
+    // phase 2: collect the runtime assets
     // sorted by export name so regenerating the header gives a stable order
-    const std::unordered_map<std::string, UUID> exportNameUUIDs = assetWarehouseService.GetAllExportNameUUIDMappings();
-    const std::map<std::string, UUID> exportNameUUIDMap(exportNameUUIDs.begin(), exportNameUUIDs.end());
-    std::unordered_map<UUID, RuntimeAssetMetadata> runtimeMetadatas = assetWarehouseService.GetAllRuntimeMetadatas();
 
-    // extract names and uuids into separate vectors
+    std::map<std::string, AssetInfo> runtimeAssets;
+    for (const AssetInfo& source : sourceAssets) {
+        for (const AssetInfo& runtime : assets.GetRuntimeAssetsForSource(source.id)) {
+            runtimeAssets[runtime.name] = runtime;
+        }
+    }
+
     std::vector<std::string> keys;
     std::vector<UUID> values;
     std::vector<std::string> types;
-    keys.reserve(exportNameUUIDMap.size());
-    values.reserve(exportNameUUIDMap.size());
-    types.reserve(exportNameUUIDMap.size());
-    std::transform(exportNameUUIDMap.begin(), exportNameUUIDMap.end(), std::back_inserter(keys),
-                   [](const auto& pair) { return pair.first; });
-    std::transform(exportNameUUIDMap.begin(), exportNameUUIDMap.end(), std::back_inserter(values),
-                   [](const auto& pair) { return pair.second; });
-    for (const auto& uuid : values) {
-        types.push_back(runtimeMetadatas[uuid].type);
+    for (const auto& [name, info] : runtimeAssets) {
+        keys.push_back(name);
+        values.push_back(info.id);
+        types.push_back(info.type);
     }
-    
+
+    // phase 3: write the header
+
     std::vector<std::string> transformedKeys = TransformExportNames(keys, types);
     WriteHeaderFile(outputDir, transformedKeys, values);
 }

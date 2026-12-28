@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "falling/assets/asset_structures.h"
-#include "falling/assets/asset_metadata_service.h"
+#include "assets/asset_metadata_service.h"
 
 namespace falling {
 

@@ -5,7 +5,7 @@
 #include <unordered_map>
 
 #include "falling/assets/asset_structures.h"
-#include "falling/serialization/asset_metadata_serializer.h"
+#include "serialization/asset_metadata_serializer.h"
 
 namespace falling {
 

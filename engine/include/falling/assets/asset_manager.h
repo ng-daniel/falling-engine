@@ -1,17 +1,20 @@
 #pragma once
 
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "falling/assets/asset_handle.h"
-#include "falling/assets/asset_warehouse_service.h"
-#include "falling/assets/asset_importer_service.h"
 #include "falling/assets/asset_structures.h"
 #include "falling/assets/asset_data.h"
 
 namespace falling {
+
+class AssetImporterService;
+class AssetWarehouseService;
 
 /**
  * @brief Public API for asset management: importing, loading, unloading, reimporting,
@@ -24,7 +27,7 @@ namespace falling {
 class AssetManager {
 public:
     AssetManager(std::filesystem::path root);
-    ~AssetManager() = default;
+    ~AssetManager();
 
     /// Loading = put existing asset into memory
     /// -------------------------------------------------------------------------
@@ -146,8 +149,8 @@ private:
     Asset* RequestAsset(UUID id, Asset::AssetType expectedType);
 
     std::filesystem::path assetRoot;
-    AssetImporterService assetImporterService;
-    AssetWarehouseService assetWarehouseService;
+    std::unique_ptr<AssetImporterService> assetImporterService;
+    std::unique_ptr<AssetWarehouseService> assetWarehouseService;
 };
 
 } // namespace falling

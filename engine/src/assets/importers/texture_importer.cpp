@@ -4,7 +4,7 @@
 #include <stdexcept>
 
 #include "assets/asset_helpers.h"
-#include "falling/assets/asset_warehouse_service.h"
+#include "assets/asset_warehouse_service.h"
 #include "assets/importers/image_importer.h"
 #include "falling/debug/logger.h"
 
