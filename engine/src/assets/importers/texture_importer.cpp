@@ -1,12 +1,12 @@
-#include "engine/assets/importers/texture_importer.h"
+#include "assets/importers/texture_importer.h"
 
 #include <memory>
 #include <stdexcept>
 
-#include "engine/assets/asset_helpers.h"
-#include "engine/assets/asset_warehouse_service.h"
-#include "engine/assets/importers/image_importer.h"
-#include "engine/debug/logger.h"
+#include "assets/asset_helpers.h"
+#include "falling/assets/asset_warehouse_service.h"
+#include "assets/importers/image_importer.h"
+#include "falling/debug/logger.h"
 
 namespace falling {
 

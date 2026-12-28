@@ -1,16 +1,6 @@
 #pragma once
 
-#include "engine/ecs/ecs_manager.h"
-#include "engine/ecs/ecs_runtime_id.h"
-#include "engine/scripting/components/script_data.h"
-#include "engine/scripting/script_manager.h"
-#include "engine/tools/ecs_extras.h"
-#include "engine/ecs/tfops.h"
-#include "engine/utils/random.h"
-
-#include "engine/physics/components/rigidbody.h"
-#include "engine/physics/components/sphere_collider.h"
-#include "engine/physics/components/box_collider.h"
+#include <falling/falling.h>
 
 #include "rotator.h"
 

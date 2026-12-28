@@ -1,12 +1,6 @@
 #pragma once
 
-#include "engine/core/window_manager.h"
-#include "engine/ecs/components/transform.h"
-#include "engine/ecs/tfops.h"
-#include "engine/input/input_manager.h"
-#include "engine/scripting/components/script_data.h"
-#include "engine/scripting/script_manager.h"
-#include "engine/utils/time.h"
+#include <falling/falling.h>
 
 #include <algorithm>
 #include <string>

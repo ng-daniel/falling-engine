@@ -1,6 +1,5 @@
-#include "engine/renderer/material_compiler.h"
-#include "engine/assets/asset_helpers.h"
-#include "engine/debug/logger.h"
+#include "falling/renderer/material_compiler.h"
+#include "falling/debug/logger.h"
 
 #include <cassert>
 #include <filesystem>
@@ -39,7 +38,7 @@ namespace {
         return root;
     }
 
-    UUID FindRuntimeAssetId(AssetManager& assets, const std::string& sourceFileName, Asset::AssetType type) {
+    UUID FindRuntimeAssetId(AssetManager& assets, const std::string& sourceFileName, const std::string& type) {
         for (const AssetInfo& source : assets.GetAllSourceAssets()) {
             if (source.path.filename() != sourceFileName) {
                 continue;
@@ -47,7 +46,7 @@ namespace {
             // Runtime metadata is only registered once the source has been imported.
             assets.ReimportAsset(source.id);
             for (const AssetInfo& runtime : assets.GetRuntimeAssetsForSource(source.id)) {
-                if (runtime.type == GetStringFromAssetType(type)) {
+                if (runtime.type == type) {
                     return runtime.id;
                 }
             }
@@ -57,9 +56,9 @@ namespace {
 
     TestAssetIds ImportTestAssets(AssetManager& assets) {
         TestAssetIds ids;
-        ids.material = FindRuntimeAssetId(assets, "model.gltf", Asset::AssetType::Material);
-        ids.vertexShader = FindRuntimeAssetId(assets, "lit.vert", Asset::AssetType::Shader);
-        ids.fragmentShader = FindRuntimeAssetId(assets, "lit_surface.frag", Asset::AssetType::Shader);
+        ids.material = FindRuntimeAssetId(assets, "model.gltf", "Material");
+        ids.vertexShader = FindRuntimeAssetId(assets, "lit.vert", "Shader");
+        ids.fragmentShader = FindRuntimeAssetId(assets, "lit_surface.frag", "Shader");
         assert(ids.material != INVALID_UUID);
         assert(ids.vertexShader != INVALID_UUID);
         assert(ids.fragmentShader != INVALID_UUID);
