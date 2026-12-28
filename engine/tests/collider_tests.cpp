@@ -39,7 +39,7 @@ namespace {
     }
 
     Entity CreatePlacedEntity(EcsManager& ecs, glm::vec3 position, glm::quat rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f)) {
-        Entity entity = *ecs.CreateEntity();
+        Entity entity = ecs.CreateEntity();
         Transform* transform = ecs.GetComponent<Transform>(entity);
         TFOps::SetLocalPosition(*transform, position);
         TFOps::SetLocalRotation(*transform, rotation);
@@ -57,7 +57,7 @@ namespace {
 
         assert(physics.GetBVH().Validate());
         assert(physics.GetBVH().Height() == 0);
-        AssertTightAABB(physics.GetBVH(), entity.entityRuntimeIdx, glm::vec3(0.0f), glm::vec3(2.0f, 4.0f, 6.0f));
+        AssertTightAABB(physics.GetBVH(), entity.index, glm::vec3(0.0f), glm::vec3(2.0f, 4.0f, 6.0f));
     }
 
     void TestBoxAABBRotated() {
@@ -72,7 +72,7 @@ namespace {
         ecs.AddComponent<BoxCollider>(entity, box);
 
         const float r = std::sqrt(2.0f);
-        AssertTightAABB(physics.GetBVH(), entity.entityRuntimeIdx, glm::vec3(-r, -1.0f, -r), glm::vec3(r, 1.0f, r));
+        AssertTightAABB(physics.GetBVH(), entity.index, glm::vec3(-r, -1.0f, -r), glm::vec3(r, 1.0f, r));
     }
 
     void TestBoxRelativeOriginRotates() {
@@ -87,7 +87,7 @@ namespace {
         box.relativeOrigin = glm::vec3(2.0f, 0.0f, 0.0f);
         ecs.AddComponent<BoxCollider>(entity, box);
 
-        AssertTightAABB(physics.GetBVH(), entity.entityRuntimeIdx,
+        AssertTightAABB(physics.GetBVH(), entity.index,
             glm::vec3(-0.5f, -0.5f, -2.5f), glm::vec3(0.5f, 0.5f, -1.5f));
     }
 
@@ -106,7 +106,7 @@ namespace {
 
         // the runtime id is reused, a stale BVH entry would reject this insert
         Entity second = CreatePlacedEntity(ecs, glm::vec3(0.0f));
-        assert(second.entityRuntimeIdx == first.entityRuntimeIdx);
+        assert(second.index == first.index);
         ecs.AddComponent<BoxCollider>(second);
         assert(physics.GetBVH().Height() == 0);
 
@@ -129,11 +129,11 @@ namespace {
         ecs.AddComponent<BoxCollider>(entity, box); // rejected, the sphere owns the leaf
 
         assert(physics.GetBVH().Height() == 0);
-        AssertTightAABB(physics.GetBVH(), entity.entityRuntimeIdx, glm::vec3(-1.0f), glm::vec3(1.0f));
+        AssertTightAABB(physics.GetBVH(), entity.index, glm::vec3(-1.0f), glm::vec3(1.0f));
 
         // a tick must not move the sphere's leaf to the box's bounds
         physics.Update(PHYS_DT);
-        AssertTightAABB(physics.GetBVH(), entity.entityRuntimeIdx, glm::vec3(-1.0f), glm::vec3(1.0f));
+        AssertTightAABB(physics.GetBVH(), entity.index, glm::vec3(-1.0f), glm::vec3(1.0f));
 
         // removing the rejected box keeps the sphere's leaf
         ecs.RemoveComponent<BoxCollider>(entity);
@@ -153,14 +153,14 @@ namespace {
         Entity entity = CreatePlacedEntity(ecs, glm::vec3(0.0f));
         ecs.AddComponent<Rigidbody>(entity);
         ecs.AddComponent<BoxCollider>(entity);
-        const float startMinY = physics.GetBVH().GetFatAABB(entity.entityRuntimeIdx)->min.y;
+        const float startMinY = physics.GetBVH().GetFatAABB(entity.index)->min.y;
 
         for (int i = 0; i < 60; ++i) {
             physics.Update(PHYS_DT);
         }
 
         const Rigidbody* rb = ecs.GetComponent<Rigidbody>(entity);
-        const std::optional<AABB> fat = physics.GetBVH().GetFatAABB(entity.entityRuntimeIdx);
+        const std::optional<AABB> fat = physics.GetBVH().GetFatAABB(entity.index);
         assert(rb->position.y < -1.0f);
         assert(fat->min.y < startMinY);
         // the fat AABB still holds the box at the rigidbody's pose
@@ -454,7 +454,7 @@ namespace {
         BoxCollider box;
         box.halfExtents = glm::vec3(1.0f);
         ecs.AddComponent<BoxCollider>(entity, box);
-        AssertTightAABB(physics.GetBVH(), entity.entityRuntimeIdx, glm::vec3(-2.0f, -3.0f, -4.0f), glm::vec3(2.0f, 3.0f, 4.0f));
+        AssertTightAABB(physics.GetBVH(), entity.index, glm::vec3(-2.0f, -3.0f, -4.0f), glm::vec3(2.0f, 3.0f, 4.0f));
     }
 
     // a sphere under non-uniform scale is sized by the largest axis
@@ -466,7 +466,7 @@ namespace {
         SphereCollider sphere;
         sphere.radius = 1.0f;
         ecs.AddComponent<SphereCollider>(entity, sphere);
-        AssertTightAABB(physics.GetBVH(), entity.entityRuntimeIdx, glm::vec3(-3.0f), glm::vec3(3.0f));
+        AssertTightAABB(physics.GetBVH(), entity.index, glm::vec3(-3.0f), glm::vec3(3.0f));
     }
 
     void TestScaledRelativeOrigin() {
@@ -479,7 +479,7 @@ namespace {
         box.relativeOrigin = glm::vec3(1.0f, 0.0f, 0.0f);
         ecs.AddComponent<BoxCollider>(entity, box);
         // offset scaled to x = 2, half extents scaled to 1
-        AssertTightAABB(physics.GetBVH(), entity.entityRuntimeIdx, glm::vec3(1.0f, -1.0f, -1.0f), glm::vec3(3.0f, 1.0f, 1.0f));
+        AssertTightAABB(physics.GetBVH(), entity.index, glm::vec3(1.0f, -1.0f, -1.0f), glm::vec3(3.0f, 1.0f, 1.0f));
     }
 
     // a unit box scaled (5, 1, 5) is the same floor as half extents (5, 1, 5)
@@ -540,7 +540,7 @@ namespace {
         rb = ecs.GetComponent<Rigidbody>(entity);
         AssertVector(rb->scale, glm::vec3(2.0f));
         AssertVector(rb->inertiaPerMass, glm::vec3(2.0f / 3.0f));
-        const std::optional<AABB> fat = physics.GetBVH().GetFatAABB(entity.entityRuntimeIdx);
+        const std::optional<AABB> fat = physics.GetBVH().GetFatAABB(entity.index);
         assert(fat.has_value());
         assert(fat->min.x <= -1.0f && fat->max.x >= 1.0f && fat->min.y <= -1.0f && fat->max.z >= 1.0f);
     }
@@ -602,7 +602,7 @@ namespace {
         assert(std::abs(longAxis.z + 1.0f) < 0.01f);
 
         // the fat AABB must now hold the box's long side along z
-        const std::optional<AABB> fat = physics.GetBVH().GetFatAABB(entity.entityRuntimeIdx);
+        const std::optional<AABB> fat = physics.GetBVH().GetFatAABB(entity.index);
         assert(fat->max.z >= 2.0f - 0.01f && fat->min.z <= -2.0f + 0.01f);
         assert(physics.GetBVH().Validate());
 

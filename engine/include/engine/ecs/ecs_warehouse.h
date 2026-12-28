@@ -1,7 +1,8 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
-#include <unordered_map>
+#include <string>
 #include <vector>
 
 #include "engine/ecs/components/component.h"
@@ -16,88 +17,85 @@ namespace falling {
  */
 class EcsWarehouse {
 public:
-    const Entity * CreateEntityNew();
+    Entity CreateEntityNew();
     void DeleteEntity(Entity entity);
-    bool IsAlive(const Entity& entity) const;
-    Entity * FindEntity(UUID entityId);
-    const Entity * FindEntityReadOnly(UUID entityId) const;
+    
+    /**
+     * @brief True until the entity is deleted. Safe for any handle, including
+     * Entity{} and handles whose index was reused.
+     */
+    bool IsAlive(Entity entity) const {
+        return entity.index < generations.size() && generations[entity.index] == entity.generation;
+    }
 
-    Entity * FindEntityByRuntimeId(ECS_RID runtimeId);
+    // names are for debugging, empty unless set and not unique
+    void SetName(Entity entity, std::string name);
+    std::string GetName(Entity entity) const;
 
     template <typename T>
-    T * AddComponent(const Entity& entity) {
+    T * AddComponent(Entity entity) {
         if (!IsAlive(entity)) {
             return nullptr;
         }
         TryAddComponentArray<T>();
         EcsComponentArray<T> * array = GetArray<T>();
-        return array->CreateComponent(entity.entityRuntimeIdx);
+        return array->CreateComponent(entity);
     }
     
     template <typename T>
-    void RemoveComponent(const Entity& entity) {
+    void RemoveComponent(Entity entity) {
         if (!IsAlive(entity)) {
             return;
         }
         EcsComponentArray<T> * array = GetArray<T>();
         if (array) {
-            array->DeleteComponent(entity.entityRuntimeIdx);
+            array->DeleteComponent(entity.index);
         }
     }
     void RemoveAllComponents(Entity entity);
 
     template <typename T>
-    T * GetComponent(const Entity& entity) {
+    T * GetComponent(Entity entity) {
         if (!IsAlive(entity)) {
             return nullptr;
         }
         EcsComponentArray<T> * array = GetArray<T>();
         if (array) {
-            return array->GetComponent(entity.entityRuntimeIdx);
+            return array->GetComponent(entity.index);
         }
         return nullptr;
     }
     template <typename T>
-    const T * GetComponentReadOnly(const Entity& entity) const {
+    const T * GetComponentReadOnly(Entity entity) const {
         if (!IsAlive(entity)) {
             return nullptr;
         }
         const EcsComponentArray<T> * array = GetArrayReadOnly<T>();
         if (array) {
-            return array->GetComponentReadOnly(entity.entityRuntimeIdx);
+            return array->GetComponentReadOnly(entity.index);
         }
         return nullptr;
     }
     /**
-     * @brief Returns the component for a runtime id without the liveness check.
-     * Only use with runtime ids taken from live storage (an EntityComponentView,
-     * or an Entity just returned by FindEntity).
+     * @brief Returns the component at an index without the liveness check.
+     * Only use with the index of an entity known to be alive.
      */
     template <typename T>
-    T * GetComponentByRuntimeId(ECS_RID entityRuntimeIdx) {
+    T * GetComponentUnchecked(ECS_RID index) {
         EcsComponentArray<T> * array = GetArray<T>();
-        return array ? array->GetComponent(entityRuntimeIdx) : nullptr;
+        return array ? array->GetComponent(index) : nullptr;
     }
-    void GetAllComponents(const Entity& entity, std::vector<const Component*>& components) const;
+    void GetAllComponents(Entity entity, std::vector<const Component*>& components) const;
     /**
      * @brief Collects mutable components currently owned by an entity.
      * @param entity Entity whose components are collected.
      * @param components Receives pointers to the entity's components.
      */
-    void GetAllComponents(const Entity& entity, std::vector<Component*>& components);
+    void GetAllComponents(Entity entity, std::vector<Component*>& components);
 
     template <typename T>
-    bool HasComponent(const Entity& entity) const {
+    bool HasComponent(Entity entity) const {
         return GetComponentReadOnly<T>(entity) != nullptr;
-    }
-
-    /**
-     * @brief Access a read only view of all entities
-     * 
-     * @return const std::unordered_map<UUID, Entity>& 
-     */
-    const std::unordered_map<UUID, Entity>& GetEntityDump() const {
-        return uuidToEntityMap;
     }
 
     template <typename T>
@@ -110,17 +108,13 @@ public:
     }
 
 private:
-    // entity runtime ID assignment
-    ECS_RID nextRuntimeId = 0;
+    // both indexed by Entity::index
+    std::vector<std::uint32_t> generations; // bumped when the entity at that index is deleted
+    std::vector<std::string> names;
     std::vector<ECS_RID> freeRuntimeIds;
 
-    // primary storage maps
-    std::unordered_map<UUID, Entity> uuidToEntityMap;
-    std::unordered_map<ECS_RID, Entity> runtimeIdToEntityMap;
     std::vector<std::unique_ptr<IEcsComponentArray>> componentArrays;
     
-    Entity * CreateEntity(UUID uuid, std::string name);
-
     static uint32_t NextComponentTypeId() {
         static uint32_t nextTypeId = 0;
         return nextTypeId++;

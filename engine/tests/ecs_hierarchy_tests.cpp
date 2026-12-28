@@ -6,7 +6,6 @@
 #include <cmath>
 
 #include "engine/debug/logger.h"
-#include "engine/utils/uuid.h"
 
 using namespace falling;
 
@@ -17,96 +16,66 @@ Transform& TransformOf(EcsManager& manager, Entity entity) {
     return *transform;
 }
 
-ECS_RID RidOf(EcsManager& manager, UUID id) {
-    if (id == INVALID_UUID) {
-        return INVALID_ECS_RID;
-    }
-    Entity* entity = manager.GetEntity(id);
-    assert(entity);
-    return entity->entityRuntimeIdx;
-}
-
-// The runtime-id links must always point at the same entities as their UUID twins.
-void AssertRidLinksMatch(EcsManager& manager, Entity entity) {
-    const Transform& transform = TransformOf(manager, entity);
-    assert(transform.parentRid == RidOf(manager, transform.parentEntityId));
-    assert(transform.firstChildRid == RidOf(manager, transform.firstChildEntityId));
-    assert(transform.nextSiblingRid == RidOf(manager, transform.nextSiblingEntityId));
-}
-
 bool Near(float left, float right) {
     return std::abs(left - right) < 0.0001f;
 }
 
 void TestSingleChildAndUnparent() {
     EcsManager manager;
-    Entity parent = *manager.CreateEntity();
-    Entity child = *manager.CreateEntity();
+    Entity parent = manager.CreateEntity();
+    Entity child = manager.CreateEntity();
 
     manager.Parent(parent, child);
-    assert(TransformOf(manager, parent).firstChildEntityId == child.entityId);
-    assert(TransformOf(manager, child).parentEntityId == parent.entityId);
-    assert(TransformOf(manager, child).nextSiblingEntityId == child.entityId);
-    assert(TransformOf(manager, child).prevSiblingEntityId == child.entityId);
-    AssertRidLinksMatch(manager, parent);
-    AssertRidLinksMatch(manager, child);
+    assert(TransformOf(manager, parent).firstChild == child);
+    assert(TransformOf(manager, child).parent == parent);
+    assert(TransformOf(manager, child).nextSibling == child);
+    assert(TransformOf(manager, child).prevSibling == child);
 
     manager.UnParent(child);
-    assert(TransformOf(manager, parent).firstChildEntityId == INVALID_UUID);
-    assert(TransformOf(manager, child).parentEntityId == INVALID_UUID);
-    assert(TransformOf(manager, child).nextSiblingEntityId == INVALID_UUID);
-    assert(TransformOf(manager, child).prevSiblingEntityId == INVALID_UUID);
-    AssertRidLinksMatch(manager, parent);
-    AssertRidLinksMatch(manager, child);
+    assert(TransformOf(manager, parent).firstChild == Entity{});
+    assert(TransformOf(manager, child).parent == Entity{});
+    assert(TransformOf(manager, child).nextSibling == Entity{});
+    assert(TransformOf(manager, child).prevSibling == Entity{});
 }
 
 void TestSiblingInsertionAndReparenting() {
     EcsManager manager;
-    Entity firstParent = *manager.CreateEntity();
-    Entity secondParent = *manager.CreateEntity();
-    Entity first = *manager.CreateEntity();
-    Entity second = *manager.CreateEntity();
-    Entity third = *manager.CreateEntity();
+    Entity firstParent = manager.CreateEntity();
+    Entity secondParent = manager.CreateEntity();
+    Entity first = manager.CreateEntity();
+    Entity second = manager.CreateEntity();
+    Entity third = manager.CreateEntity();
 
     manager.Parent(firstParent, first);
     manager.Parent(firstParent, second);
     manager.Parent(firstParent, third);
 
-    assert(TransformOf(manager, first).nextSiblingEntityId == second.entityId);
-    assert(TransformOf(manager, first).prevSiblingEntityId == third.entityId);
-    assert(TransformOf(manager, second).nextSiblingEntityId == third.entityId);
-    assert(TransformOf(manager, second).prevSiblingEntityId == first.entityId);
-    assert(TransformOf(manager, third).nextSiblingEntityId == first.entityId);
-    assert(TransformOf(manager, third).prevSiblingEntityId == second.entityId);
-    for (const Entity& entity : {firstParent, first, second, third}) {
-        AssertRidLinksMatch(manager, entity);
-    }
+    assert(TransformOf(manager, first).nextSibling == second);
+    assert(TransformOf(manager, first).prevSibling == third);
+    assert(TransformOf(manager, second).nextSibling == third);
+    assert(TransformOf(manager, second).prevSibling == first);
+    assert(TransformOf(manager, third).nextSibling == first);
+    assert(TransformOf(manager, third).prevSibling == second);
 
     manager.Parent(secondParent, second);
-    assert(TransformOf(manager, first).nextSiblingEntityId == third.entityId);
-    assert(TransformOf(manager, first).prevSiblingEntityId == third.entityId);
-    assert(TransformOf(manager, third).nextSiblingEntityId == first.entityId);
-    assert(TransformOf(manager, third).prevSiblingEntityId == first.entityId);
-    assert(TransformOf(manager, secondParent).firstChildEntityId == second.entityId);
-    assert(TransformOf(manager, second).parentEntityId == secondParent.entityId);
-    for (const Entity& entity : {firstParent, secondParent, first, second, third}) {
-        AssertRidLinksMatch(manager, entity);
-    }
+    assert(TransformOf(manager, first).nextSibling == third);
+    assert(TransformOf(manager, first).prevSibling == third);
+    assert(TransformOf(manager, third).nextSibling == first);
+    assert(TransformOf(manager, third).prevSibling == first);
+    assert(TransformOf(manager, secondParent).firstChild == second);
+    assert(TransformOf(manager, second).parent == secondParent);
 
     // removing the head child moves the parent's first-child link to the next sibling
     manager.UnParent(first);
-    assert(TransformOf(manager, firstParent).firstChildEntityId == third.entityId);
-    for (const Entity& entity : {firstParent, first, third}) {
-        AssertRidLinksMatch(manager, entity);
-    }
+    assert(TransformOf(manager, firstParent).firstChild == third);
 }
 
 void TestDestroyedEntityLinksAreClearedBeforeRidReuse() {
     EcsManager manager;
-    Entity parent = *manager.CreateEntity();
-    Entity child = *manager.CreateEntity();
-    Entity firstGrandchild = *manager.CreateEntity();
-    Entity secondGrandchild = *manager.CreateEntity();
+    Entity parent = manager.CreateEntity();
+    Entity child = manager.CreateEntity();
+    Entity firstGrandchild = manager.CreateEntity();
+    Entity secondGrandchild = manager.CreateEntity();
     manager.Parent(parent, child);
     manager.Parent(child, firstGrandchild);
     manager.Parent(child, secondGrandchild);
@@ -115,23 +84,24 @@ void TestDestroyedEntityLinksAreClearedBeforeRidReuse() {
     manager.FlushRemovals();
 
     // a new entity can now take the destroyed child's runtime id
-    Entity reused = *manager.CreateEntity();
-    assert(reused.entityRuntimeIdx == child.entityRuntimeIdx);
+    Entity reused = manager.CreateEntity();
+    assert(reused.index == child.index);
 
-    assert(TransformOf(manager, parent).firstChildRid == INVALID_ECS_RID);
-    for (const Entity& entity : {parent, firstGrandchild, secondGrandchild, reused}) {
-        AssertRidLinksMatch(manager, entity);
-    }
-    assert(TransformOf(manager, firstGrandchild).nextSiblingRid == INVALID_ECS_RID);
-    assert(TransformOf(manager, secondGrandchild).nextSiblingRid == INVALID_ECS_RID);
+    assert(TransformOf(manager, parent).firstChild == Entity{});
+    assert(TransformOf(manager, firstGrandchild).parent == Entity{});
+    assert(TransformOf(manager, secondGrandchild).parent == Entity{});
+    assert(TransformOf(manager, reused).parent == Entity{});
+    assert(TransformOf(manager, reused).firstChild == Entity{});
+    assert(TransformOf(manager, firstGrandchild).nextSibling == Entity{});
+    assert(TransformOf(manager, secondGrandchild).nextSibling == Entity{});
 }
 
 void TestSyncUpdatesEveryChildOfAMovedParent() {
     EcsManager manager;
-    Entity scene = *manager.CreateEntity();
-    Entity parent = *manager.CreateEntity();
+    Entity scene = manager.CreateEntity();
+    Entity parent = manager.CreateEntity();
     manager.Parent(scene, parent);
-    Entity children[3] = {*manager.CreateEntity(), *manager.CreateEntity(), *manager.CreateEntity()};
+    Entity children[3] = {manager.CreateEntity(), manager.CreateEntity(), manager.CreateEntity()};
     for (Entity& child : children) {
         manager.Parent(parent, child);
         TFOps::SetLocalPosition(TransformOf(manager, child), glm::vec3(1.0f, 0.0f, 0.0f));
@@ -153,16 +123,31 @@ void TestSyncUpdatesEveryChildOfAMovedParent() {
 
 void TestInvalidRelationshipsAreIgnored() {
     EcsManager manager;
-    Entity parent = *manager.CreateEntity();
-    Entity child = *manager.CreateEntity();
+    Entity parent = manager.CreateEntity();
+    Entity child = manager.CreateEntity();
 
     manager.Parent(parent, child);
     manager.Parent(child, parent);
     manager.Parent(parent, parent);
 
-    assert(TransformOf(manager, parent).parentEntityId == INVALID_UUID);
-    assert(TransformOf(manager, parent).firstChildEntityId == child.entityId);
-    assert(TransformOf(manager, child).parentEntityId == parent.entityId);
+    assert(TransformOf(manager, parent).parent == Entity{});
+    assert(TransformOf(manager, parent).firstChild == child);
+    assert(TransformOf(manager, child).parent == parent);
+
+    // "no entity" and destroyed entities are ignored too
+    Entity destroyed = manager.CreateEntity();
+    manager.DestroyEntity(destroyed);
+    manager.FlushRemovals();
+    for (const Entity dead : {destroyed, Entity{}}) {
+        manager.Parent(dead, child);
+        manager.Parent(parent, dead);
+        manager.UnParent(dead);
+        assert(manager.GetParent(dead) == Entity{});
+        assert(manager.GetChildren(dead).empty());
+    }
+    assert(manager.GetParent(parent) == Entity{});
+    assert(manager.GetParent(child) == parent);
+    assert(manager.GetChildren(parent) == std::vector<Entity>{child});
 }
 }
 

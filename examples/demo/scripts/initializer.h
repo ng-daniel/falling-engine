@@ -59,12 +59,12 @@ struct Initializer : falling::ScriptData {
         
         if (initializer.firstUpdate) {
             initializer.firstUpdate = false;
-            falling::Entity * floor = falling::ECSExtras::BuildEntityFromModel(
+            const falling::Entity floor = falling::ECSExtras::BuildEntityFromModel(
                 context.assets,
                 context.ecs,
                 initializer.floorUUID
             );
-            falling::Transform * floorTransform = context.ecs.GetComponent<falling::Transform>(floor->entityRuntimeIdx);
+            falling::Transform * floorTransform = context.ecs.GetComponent<falling::Transform>(floor);
             falling::TFOps::SetWorldPosition(
                 context.ecs,
                 *floorTransform,
@@ -77,31 +77,25 @@ struct Initializer : falling::ScriptData {
             );
             falling::BoxCollider floorBox;
             floorBox.halfExtents = {1.0f, 1.0f, 1.0f};
-            context.ecs.AddComponent<falling::BoxCollider>(*floor, floorBox);
+            context.ecs.AddComponent<falling::BoxCollider>(floor, floorBox);
         }
         
         while (initializer.numToSpawn < initializer.totalCount) {
             
-            falling::Entity * modelRootEntity = falling::ECSExtras::BuildEntityFromModel(
+            const falling::Entity modelRootEntity = falling::ECSExtras::BuildEntityFromModel(
                 context.assets,
                 context.ecs,
                 initializer.modelUUID
             );
 
             // shift all meshes rooted at the model root entity down 1 unit
-            falling::Transform * modelRootTransform = context.ecs.GetComponent<falling::Transform>(*modelRootEntity);
-            falling::ECS_RID firstChild = modelRootTransform->firstChildRid;
-            falling::ECS_RID child = firstChild;
-            bool firstIteration = true;
-            while (child != firstChild || firstIteration) {
-                falling::Transform * childTransform = context.ecs.GetComponent<falling::Transform>(child);
+            falling::Transform * modelRootTransform = context.ecs.GetComponent<falling::Transform>(modelRootEntity);
+            for (falling::Entity child : context.ecs.GetChildren(modelRootEntity)) {
                 falling::TFOps::ChangeWorldPosition(
                     context.ecs,
-                    *childTransform,
+                    *context.ecs.GetComponent<falling::Transform>(child),
                     glm::vec3(0.0f, -1.0f, 0.0f)
                 );
-                child = childTransform->nextSiblingRid;
-                firstIteration = false;
             }
 
             int x = initializer.numToSpawn % initializer.xSize;
@@ -119,8 +113,8 @@ struct Initializer : falling::ScriptData {
 
             // const bool hasGravity = true;
             // if (hasGravity) {
-            //     falling::Rigidbody * rb = context.ecs.AddComponent<falling::Rigidbody>(*modelRootEntity);
-            //     AddSpawnCollider(context, initializer, *modelRootEntity);
+            //     falling::Rigidbody * rb = context.ecs.AddComponent<falling::Rigidbody>(modelRootEntity);
+            //     AddSpawnCollider(context, initializer, modelRootEntity);
 
             //     // apply an impulse in a random upwards direction
             //     // glm::vec3 impulse = glm::vec3(
@@ -131,8 +125,8 @@ struct Initializer : falling::ScriptData {
             //     // falling::Rigidbody::AddImpulse(*rb, impulse * 10.0f);
             // }
             // else {
-            //     AddSpawnCollider(context, initializer, *modelRootEntity);
-            //     Rotator * rotator = context.scripts.AddScript<Rotator>(*modelRootEntity);
+            //     AddSpawnCollider(context, initializer, modelRootEntity);
+            //     Rotator * rotator = context.scripts.AddScript<Rotator>(modelRootEntity);
             //     Rotator::SetSpeed(*rotator, falling::Random::RandFloat(10.0f, 20.0f));
             //     Rotator::SetHoverOscillationSpeed(*rotator, 1.0f);
             //     Rotator::SetHoverOscillationAmplitude(*rotator, 0.5f);
@@ -140,11 +134,11 @@ struct Initializer : falling::ScriptData {
             //     Rotator::SetInitialTimer(*rotator, float(x + z + y) / 2.0f);
             // }
 
-            falling::Rigidbody * rb = context.ecs.AddComponent<falling::Rigidbody>(*modelRootEntity);
+            falling::Rigidbody * rb = context.ecs.AddComponent<falling::Rigidbody>(modelRootEntity);
             falling::BoxCollider col;
             col.halfExtents = {0.45f, 1.0f, 0.1f};
             col.relativeOrigin = {0.0f, 0.0f, 0.0f};
-            context.ecs.AddComponent<falling::BoxCollider>(modelRootEntity->entityRuntimeIdx, col);
+            context.ecs.AddComponent<falling::BoxCollider>(modelRootEntity, col);
             
             initializer.numToSpawn++;
         }

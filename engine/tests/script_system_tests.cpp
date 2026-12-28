@@ -60,7 +60,7 @@ struct ValueComponent : Component {
 };
 
 struct ReferenceScript : ScriptData {
-    UUID targetEntityId = INVALID_UUID;
+    Entity target;
     int ownValue = -1;
     int targetValue = -1;
     std::string GetType() const override { return "ReferenceScript"; }
@@ -69,8 +69,8 @@ struct ReferenceScript : ScriptData {
         if (ValueComponent* own = context.ecs.GetComponent<ValueComponent>(entity)) {
             data.ownValue = own->value;
         }
-        if (ValueComponent* target = context.ecs.GetComponent<ValueComponent>(data.targetEntityId)) {
-            data.targetValue = target->value;
+        if (ValueComponent* value = context.ecs.GetComponent<ValueComponent>(data.target)) {
+            data.targetValue = value->value;
         } else {
             data.targetValue = -1;
         }
@@ -78,8 +78,8 @@ struct ReferenceScript : ScriptData {
 };
 
 struct RemoveDuringUpdateScript : ScriptData {
-    static inline UUID targetEntityId = INVALID_UUID;
-    static inline UUID cleanupEntityId = INVALID_UUID;
+    static inline Entity target;
+    static inline Entity cleanup;
     static inline int updates = 0;
     static inline int destroys = 0;
     std::string GetType() const override { return "RemoveDuringUpdateScript"; }
@@ -87,18 +87,14 @@ struct RemoveDuringUpdateScript : ScriptData {
     static void OnUpdate(ScriptContext& context, Entity entity, RemoveDuringUpdateScript&) {
         ++updates;
         context.ecs.RemoveComponent<RemoveDuringUpdateScript>(entity);
-        if (entity.entityId != targetEntityId) {
-            if (Entity* target = context.ecs.GetEntity(targetEntityId)) {
-                context.ecs.DestroyEntity(*target);
-            }
+        if (entity != target) {
+            context.ecs.DestroyEntity(target);
         }
     }
 
     static void OnDestroy(ScriptContext& context, Entity, RemoveDuringUpdateScript&) {
         ++destroys;
-        if (Entity* cleanup = context.ecs.GetEntity(cleanupEntityId)) {
-            context.ecs.DestroyEntity(*cleanup);
-        }
+        context.ecs.DestroyEntity(cleanup);
     }
 };
 
@@ -153,8 +149,8 @@ void ResetCounters() {
 void TestLifecycleAndDenseUpdates() {
     ResetCounters();
     EcsManager ecs;
-    const Entity first = *ecs.CreateEntity();
-    const Entity second = *ecs.CreateEntity();
+    const Entity first = ecs.CreateEntity();
+    const Entity second = ecs.CreateEntity();
     {
         AssetManager assets(EmptyAssetRoot());
         InputManager input;
@@ -209,7 +205,7 @@ void TestLifecycleAndDenseUpdates() {
 void TestScriptManagerProxies() {
     ResetCounters();
     EcsManager ecs;
-    const Entity entity = *ecs.CreateEntity();
+    const Entity entity = ecs.CreateEntity();
     AssetManager assets(EmptyAssetRoot());
     InputManager input;
     WindowManager window;
@@ -238,7 +234,7 @@ void TestScriptManagerProxies() {
 
 void TestInheritedNoOpCallbacks() {
     EcsManager ecs;
-    const Entity entity = *ecs.CreateEntity();
+    const Entity entity = ecs.CreateEntity();
     AssetManager assets(EmptyAssetRoot());
     InputManager input;
     WindowManager window;
@@ -254,8 +250,8 @@ void TestInheritedNoOpCallbacks() {
 
 void TestComponentAccessFromScript() {
     EcsManager ecs;
-    const Entity owner = *ecs.CreateEntity();
-    const Entity target = *ecs.CreateEntity();
+    const Entity owner = ecs.CreateEntity();
+    const Entity target = ecs.CreateEntity();
     ecs.AddComponent<ValueComponent>(owner)->value = 7;
     ecs.AddComponent<ValueComponent>(target)->value = 12;
 
@@ -264,7 +260,7 @@ void TestComponentAccessFromScript() {
     WindowManager window;
     ScriptManager scripts(ecs, assets, input, window);
     ReferenceScript initial;
-    initial.targetEntityId = target.entityId;
+    initial.target = target;
     ReferenceScript* script = scripts.AddScript<ReferenceScript>(owner, initial);
     assert(script);
 
@@ -274,8 +270,8 @@ void TestComponentAccessFromScript() {
 
     ecs.DestroyEntity(target);
     ecs.FlushRemovals();
-    const Entity replacement = *ecs.CreateEntity();
-    assert(replacement.entityRuntimeIdx == target.entityRuntimeIdx);
+    const Entity replacement = ecs.CreateEntity();
+    assert(replacement.index == target.index);
     ecs.AddComponent<ValueComponent>(replacement)->value = 99;
     scripts.UpdateAllScripts();
     assert(scripts.GetScript<ReferenceScript>(owner)->targetValue == -1);
@@ -284,7 +280,7 @@ void TestComponentAccessFromScript() {
 void TestRegistrationAfterExistingComponent() {
     ResetCounters();
     EcsManager ecs;
-    const Entity entity = *ecs.CreateEntity();
+    const Entity entity = ecs.CreateEntity();
     CounterScript initial;
     initial.value = 17;
     ecs.AddComponent<CounterScript>(entity, initial);
@@ -315,11 +311,11 @@ void TestDeferredRemovalDuringUpdate() {
     InputManager input;
     WindowManager window;
     ScriptManager scripts(ecs, assets, input, window);
-    const Entity first = *ecs.CreateEntity();
-    const Entity second = *ecs.CreateEntity();
-    const Entity cleanup = *ecs.CreateEntity();
-    RemoveDuringUpdateScript::targetEntityId = second.entityId;
-    RemoveDuringUpdateScript::cleanupEntityId = cleanup.entityId;
+    const Entity first = ecs.CreateEntity();
+    const Entity second = ecs.CreateEntity();
+    const Entity cleanup = ecs.CreateEntity();
+    RemoveDuringUpdateScript::target = second;
+    RemoveDuringUpdateScript::cleanup = cleanup;
     RemoveDuringUpdateScript* firstData = scripts.AddScript<RemoveDuringUpdateScript>(first);
     RemoveDuringUpdateScript* secondData = scripts.AddScript<RemoveDuringUpdateScript>(second);
     assert(firstData && secondData);
@@ -331,7 +327,7 @@ void TestDeferredRemovalDuringUpdate() {
     assert(secondData == scripts.GetScript<RemoveDuringUpdateScript>(second));
     assert(ecs.IsEntityAlive(second));
     ecs.DestroyEntity(second); // duplicate request must not invoke OnDestroy twice
-    const Entity added = *ecs.CreateEntity();
+    const Entity added = ecs.CreateEntity();
     ValueComponent* addedValue = ecs.AddComponent<ValueComponent>(added);
     assert(addedValue);
     addedValue->value = 42;
@@ -357,7 +353,7 @@ void TestRegistrationDuringUpdate() {
     InputManager input;
     WindowManager window;
     ScriptManager scripts(ecs, assets, input, window);
-    const Entity entity = *ecs.CreateEntity();
+    const Entity entity = ecs.CreateEntity();
     AddsScriptOnUpdate* source = scripts.AddScript<AddsScriptOnUpdate>(entity);
     TrailingScript* trailing = scripts.AddScript<TrailingScript>(entity);
     assert(source && trailing);
@@ -381,7 +377,7 @@ void TestInputFromScript() {
     InputManager input;
     WindowManager window;
     ScriptManager scripts(ecs, assets, input, window);
-    const InputScript* script = scripts.AddScript<InputScript>(*ecs.CreateEntity());
+    const InputScript* script = scripts.AddScript<InputScript>(ecs.CreateEntity());
 
     scripts.UpdateAllScripts();
     assert(!script->sawKeyDown);

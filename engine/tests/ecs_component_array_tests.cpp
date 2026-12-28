@@ -18,7 +18,7 @@ struct SecondComponent : Component {
 
 void TestQueriesBeforeCreation() {
     EcsWarehouse warehouse;
-    Entity entity = *warehouse.CreateEntityNew();
+    Entity entity = warehouse.CreateEntityNew();
     const EcsWarehouse& readOnly = warehouse;
 
     assert(warehouse.GetComponent<FirstComponent>(entity) == nullptr);
@@ -41,8 +41,8 @@ void TestQueriesBeforeCreation() {
 void TestSeparateWarehouses() {
     EcsWarehouse first;
     EcsWarehouse second;
-    Entity firstEntity = *first.CreateEntityNew();
-    Entity secondEntity = *second.CreateEntityNew();
+    Entity firstEntity = first.CreateEntityNew();
+    Entity secondEntity = second.CreateEntityNew();
 
     first.AddComponent<FirstComponent>(firstEntity)->value = 1;
     first.AddComponent<SecondComponent>(firstEntity)->value = 2;
@@ -60,8 +60,8 @@ void TestSeparateWarehouses() {
 
 void TestPagedDenseGrowthAndMappings() {
     EcsWarehouse warehouse;
-    const Entity first = *warehouse.CreateEntityNew();
-    const Entity second = *warehouse.CreateEntityNew();
+    const Entity first = warehouse.CreateEntityNew();
+    const Entity second = warehouse.CreateEntityNew();
     FirstComponent* firstComponent = warehouse.AddComponent<FirstComponent>(first);
     FirstComponent* secondComponent = warehouse.AddComponent<FirstComponent>(second);
     firstComponent->value = 1;
@@ -72,10 +72,10 @@ void TestPagedDenseGrowthAndMappings() {
     Entity lastAdded = second;
     size_t visited = 0;
     auto initialView = warehouse.GetEntityComponentView<FirstComponent>();
-    for (auto [runtimeId, component] : initialView) {
-        if (runtimeId == first.entityRuntimeIdx) {
+    for (auto [entity, component] : initialView) {
+        if (entity == first) {
             for (int i = 0; i < 600; ++i) {
-                lastAdded = *warehouse.CreateEntityNew();
+                lastAdded = warehouse.CreateEntityNew();
                 warehouse.AddComponent<FirstComponent>(lastAdded)->value = 1000 + i;
             }
             component.value = 41;
@@ -93,10 +93,8 @@ void TestPagedDenseGrowthAndMappings() {
 
     auto fullView = warehouse.GetEntityComponentView<FirstComponent>();
     assert(fullView.size() == 602);
-    for (auto [runtimeId, component] : fullView) {
-        Entity* entity = warehouse.FindEntityByRuntimeId(runtimeId);
-        assert(entity);
-        assert(warehouse.GetComponent<FirstComponent>(*entity) == &component);
+    for (auto [entity, component] : fullView) {
+        assert(warehouse.GetComponent<FirstComponent>(entity) == &component);
     }
 
     warehouse.RemoveComponent<FirstComponent>(second);
@@ -104,15 +102,48 @@ void TestPagedDenseGrowthAndMappings() {
     assert(warehouse.GetComponent<FirstComponent>(lastAdded)->value == 1599);
     auto afterRemoval = warehouse.GetEntityComponentView<FirstComponent>();
     assert(afterRemoval.size() == 601);
-    for (auto [runtimeId, component] : afterRemoval) {
-        Entity* entity = warehouse.FindEntityByRuntimeId(runtimeId);
-        assert(entity);
-        assert(warehouse.GetComponent<FirstComponent>(*entity) == &component);
+    for (auto [entity, component] : afterRemoval) {
+        assert(warehouse.GetComponent<FirstComponent>(entity) == &component);
     }
+}
+
+void TestHandlesDoNotOutliveTheirEntity() {
+    EcsWarehouse warehouse;
+    const Entity old = warehouse.CreateEntityNew();
+    warehouse.AddComponent<FirstComponent>(old)->value = 1;
+    warehouse.SetName(old, "old");
+    assert(warehouse.GetName(old) == "old");
+    warehouse.DeleteEntity(old);
+
+    const Entity reused = warehouse.CreateEntityNew();
+    assert(reused.index == old.index);
+    assert(reused != old);
+    assert(warehouse.GetName(reused).empty());
+    warehouse.AddComponent<FirstComponent>(reused)->value = 2;
+    warehouse.SetName(reused, "reused");
+
+    // nothing done through the old handle, or through Entity{}, reaches the new entity
+    for (const Entity dead : {old, Entity{}}) {
+        assert(!warehouse.IsAlive(dead));
+        assert(!warehouse.GetComponent<FirstComponent>(dead));
+        assert(!warehouse.HasComponent<FirstComponent>(dead));
+        assert(!warehouse.AddComponent<SecondComponent>(dead));
+        std::vector<Component*> components;
+        warehouse.GetAllComponents(dead, components);
+        assert(components.empty());
+        assert(warehouse.GetName(dead).empty());
+        warehouse.SetName(dead, "dead");
+        warehouse.RemoveComponent<FirstComponent>(dead);
+        warehouse.DeleteEntity(dead);
+    }
+    assert(warehouse.IsAlive(reused));
+    assert(warehouse.GetComponent<FirstComponent>(reused)->value == 2);
+    assert(warehouse.GetName(reused) == "reused");
 }
 }
 
 int main() {
+    TestHandlesDoNotOutliveTheirEntity();
     TestQueriesBeforeCreation();
     TestSeparateWarehouses();
     TestPagedDenseGrowthAndMappings();

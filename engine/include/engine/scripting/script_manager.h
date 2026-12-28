@@ -124,10 +124,8 @@ public:
 private:
     template <typename T>
     static void UpdateScriptType(ScriptContext& context) {
-        for (auto [runtimeId, data] : context.ecs.GetEntityComponentView<T>()) {
-            if (Entity* entity = context.ecs.GetEntity(runtimeId)) {
-                T::OnUpdate(context, *entity, data);
-            }
+        for (auto [entity, data] : context.ecs.GetEntityComponentView<T>()) {
+            T::OnUpdate(context, entity, data);
         }
     }
 

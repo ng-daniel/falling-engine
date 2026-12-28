@@ -133,10 +133,10 @@ namespace {
     };
 
     WorldScene BuildWorldScene(EcsManager& ecs, float parentScale) {
-        const Entity root = *ecs.CreateEntity();
-        const WorldScene scene{ *ecs.CreateEntity(), *ecs.CreateEntity() };
-        ecs.Parent(*ecs.GetEntity(root.entityId), *ecs.GetEntity(scene.parent.entityId));
-        ecs.Parent(*ecs.GetEntity(scene.parent.entityId), *ecs.GetEntity(scene.child.entityId));
+        const Entity root = ecs.CreateEntity();
+        const WorldScene scene{ ecs.CreateEntity(), ecs.CreateEntity() };
+        ecs.Parent(root, scene.parent);
+        ecs.Parent(scene.parent, scene.child);
 
         Transform& parent = *ecs.GetComponent<Transform>(scene.parent);
         TFOps::SetLocalPosition(parent, glm::vec3(5.0f, 0.0f, 0.0f));
