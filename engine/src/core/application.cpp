@@ -89,21 +89,23 @@ void Application::Run() {
             const std::optional<FrameCameraData> cameraFrame = GetMainCameraFrame();
             FrameCameraData frameCameraData = cameraFrame.value_or(FrameCameraData{});
             renderer.BeginFrame(frameCameraData, window.GetFramebufferSize());
-            {
+
+            if (cameraFrame) {
+                warnedNoCamera = false;
+                
                 ProfileScope scope("Mesh Submission");            
-                if (cameraFrame) {
-                    EntityComponentView<MeshRenderer> meshRenderers = entityManager.GetEntityComponentView<MeshRenderer>();
-                    for (auto [entity, meshRenderer] : meshRenderers) {
-                        Transform * tf = entityManager.GetComponent<Transform>(entity); 
-                        renderer.SubmitMesh(
-                            meshRenderer.meshId,
-                            tf->GetCachedWorldMatrix()
-                        );
-                    }
+                EntityComponentView<MeshRenderer> meshRenderers = entityManager.GetEntityComponentView<MeshRenderer>();
+                for (auto [entity, meshRenderer] : meshRenderers) {
+                    Transform * tf = entityManager.GetComponent<Transform>(entity); 
+                    renderer.SubmitMesh(
+                        meshRenderer.meshId,
+                        tf->GetCachedWorldMatrix()
+                    );
                 }
-                else {
-                    Logger::Warning("Application", "Missing Main Camera!");
-                }
+            }
+            else if (!warnedNoCamera) {
+                warnedNoCamera = true;
+                Logger::Warning("Application", "Missing Main Camera!");
             }
             
             
