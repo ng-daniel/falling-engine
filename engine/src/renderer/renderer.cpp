@@ -90,7 +90,7 @@ bool Renderer::Init() {
     return device->Init();
 }
 
-void Renderer::BeginFrame(const FrameUniformData& frame) {
+void Renderer::BeginFrame(const FrameCameraData& frame) {
     frameData.commands.clear();
     for (BatchedRenderSubmission& batch : meshBatches) {
         batch.worldTransforms.clear();
