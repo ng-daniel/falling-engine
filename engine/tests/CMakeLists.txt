@@ -117,3 +117,8 @@ add_executable(camera_tests
 target_link_libraries(camera_tests PRIVATE falling::engine)
 
 add_test(NAME camera_tests COMMAND camera_tests)
+
+# these test engine internals, so they also need the private headers
+foreach(internal_test bvh_tests collider_tests contact_solver_tests narrowphase_tests pair_cache_tests rigidbody_tests)
+    target_include_directories(${internal_test} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../src)
+endforeach()

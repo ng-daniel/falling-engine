@@ -1,4 +1,4 @@
-#include "falling/physics/bvh.h"
+#include "physics/bvh.h"
 #include "falling/debug/logger.h"
 #include "falling/ecs/ecs_runtime_id.h"
 #include <algorithm>

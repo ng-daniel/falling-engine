@@ -3,20 +3,16 @@
 #include "falling/ecs/ecs_manager.h"
 #include "falling/physics/components/sphere_collider.h"
 #include "falling/physics/components/box_collider.h"
-#include "falling/physics/bvh.h"
-#include "falling/physics/pair_cache.h"
-#include "falling/physics/contact_solver.h"
-#include "falling/physics/narrowphase.h"
+#include "falling/physics/physics_config.h"
+#include "physics/bvh.h"
+#include "physics/pair_cache.h"
+#include "physics/contact_solver.h"
+#include "physics/narrowphase.h"
 #include <optional>
 #include <glm/vec3.hpp>
 #include <glm/gtc/quaternion.hpp>
 
 namespace falling {
-
-struct PhysicsConfig {
-    glm::vec3 gravity = glm::vec3(0.0f, -PHYS_GRAVITY, 0.0f); // acceleration in m/s^2
-    ContactSolverSettings solver = {}; // bounciness, friction, ...
-};
 
 /**
  * @brief Manages rigidbody updates and collisions.

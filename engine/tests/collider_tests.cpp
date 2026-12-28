@@ -1,5 +1,5 @@
-#include "falling/physics/physics_manager.h"
-#include "falling/physics/physics_structures.h"
+#include "physics/physics_manager.h"
+#include "physics/physics_structures.h"
 #include "falling/physics/components/box_collider.h"
 #include "falling/physics/components/rigidbody.h"
 #include "falling/physics/components/sphere_collider.h"

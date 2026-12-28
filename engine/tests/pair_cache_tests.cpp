@@ -1,5 +1,5 @@
-#include "falling/physics/bvh.h"
-#include "falling/physics/pair_cache.h"
+#include "physics/bvh.h"
+#include "physics/pair_cache.h"
 
 #include <algorithm>
 #include <cassert>
