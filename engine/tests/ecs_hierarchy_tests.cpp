@@ -4,12 +4,18 @@
 
 #include <cassert>
 #include <cmath>
+#include <string>
+#include <vector>
 
 #include "engine/debug/logger.h"
 
 using namespace falling;
 
 namespace {
+struct DestroyListener : Component {
+    std::string GetType() const override { return "DestroyListener"; }
+};
+
 Transform& TransformOf(EcsManager& manager, Entity entity) {
     Transform* transform = manager.GetComponent<Transform>(entity);
     assert(transform);
@@ -70,30 +76,115 @@ void TestSiblingInsertionAndReparenting() {
     assert(TransformOf(manager, firstParent).firstChild == third);
 }
 
-void TestDestroyedEntityLinksAreClearedBeforeRidReuse() {
+void TestDestroyRemovesTheWholeSubtree() {
+    EcsManager manager;
+    Entity root = manager.CreateEntity();
+    Entity before = manager.CreateEntity();
+    Entity target = manager.CreateEntity();
+    Entity after = manager.CreateEntity();
+    Entity firstChild = manager.CreateEntity();
+    Entity secondChild = manager.CreateEntity();
+    Entity grandchild = manager.CreateEntity();
+    manager.Parent(root, before);
+    manager.Parent(root, target);
+    manager.Parent(root, after);
+    manager.Parent(target, firstChild);
+    manager.Parent(target, secondChild);
+    manager.Parent(firstChild, grandchild);
+
+    manager.DestroyEntity(target);
+    assert(manager.IsEntityAlive(grandchild)); // nothing happens before the flush
+    manager.FlushRemovals();
+
+    for (const Entity dead : {target, firstChild, secondChild, grandchild}) {
+        assert(!manager.IsEntityAlive(dead));
+    }
+    assert((manager.GetChildren(root) == std::vector<Entity>{before, after}));
+    assert(TransformOf(manager, before).prevSibling == after);
+    assert(TransformOf(manager, after).prevSibling == before);
+
+    // entities reusing the freed indices start without links
+    for (int i = 0; i < 4; ++i) {
+        const Entity reused = manager.CreateEntity();
+        assert(reused.index >= target.index && reused.index <= grandchild.index);
+        const Transform& transform = TransformOf(manager, reused);
+        assert(transform.parent == Entity{});
+        assert(transform.firstChild == Entity{});
+        assert(transform.nextSibling == Entity{});
+        assert(transform.prevSibling == Entity{});
+    }
+}
+
+void TestUnparentedChildSurvivesDestroy() {
     EcsManager manager;
     Entity parent = manager.CreateEntity();
-    Entity child = manager.CreateEntity();
-    Entity firstGrandchild = manager.CreateEntity();
-    Entity secondGrandchild = manager.CreateEntity();
-    manager.Parent(parent, child);
-    manager.Parent(child, firstGrandchild);
-    manager.Parent(child, secondGrandchild);
+    Entity kept = manager.CreateEntity();
+    Entity keptChild = manager.CreateEntity();
+    Entity other = manager.CreateEntity();
+    manager.Parent(parent, kept);
+    manager.Parent(parent, other);
+    manager.Parent(kept, keptChild);
 
+    // the tree is read at the flush, so this also works after DestroyEntity
+    manager.DestroyEntity(parent);
+    manager.UnParent(kept);
+    manager.FlushRemovals();
+
+    assert(!manager.IsEntityAlive(parent));
+    assert(!manager.IsEntityAlive(other));
+    assert(manager.IsEntityAlive(kept));
+    assert(manager.GetParent(kept) == Entity{});
+    assert(manager.GetParent(keptChild) == kept);
+}
+
+void TestOnDestroyRunsOnceParentFirst() {
+    EcsManager manager;
+    Entity parent = manager.CreateEntity();
+    Entity rescued = manager.CreateEntity();
+    Entity child = manager.CreateEntity();
+    Entity grandchild = manager.CreateEntity();
+    Entity lateChild;
+    std::vector<Entity> destroyed;
+    manager.GetComponentRegistry().RegisterLifecycle<DestroyListener>(
+        {},
+        [&](Entity entity, DestroyListener*) {
+            destroyed.push_back(entity);
+            const Entity owner = manager.GetParent(entity);
+            assert(owner == Entity{} || manager.GetComponent<DestroyListener>(owner));
+            if (entity == parent) {
+                manager.UnParent(rescued);
+                lateChild = manager.CreateEntity();
+                manager.Parent(parent, lateChild);
+            }
+        }
+    );
+    manager.Parent(parent, rescued);
+    manager.Parent(parent, child);
+    manager.Parent(child, grandchild);
+    for (const Entity entity : {parent, rescued, child, grandchild}) {
+        manager.AddComponent<DestroyListener>(entity);
+    }
+
+    manager.DestroyEntity(parent);
+    manager.DestroyEntity(grandchild);
     manager.DestroyEntity(child);
     manager.FlushRemovals();
 
-    // a new entity can now take the destroyed child's runtime id
-    Entity reused = manager.CreateEntity();
-    assert(reused.index == child.index);
+    // child and grandchild were queued too, but already died with parent
+    assert((destroyed == std::vector<Entity>{parent, child, grandchild}));
+    assert(manager.IsEntityAlive(rescued));
+    assert(manager.GetParent(rescued) == Entity{});
+    assert(lateChild != Entity{} && !manager.IsEntityAlive(lateChild));
 
-    assert(TransformOf(manager, parent).firstChild == Entity{});
-    assert(TransformOf(manager, firstGrandchild).parent == Entity{});
-    assert(TransformOf(manager, secondGrandchild).parent == Entity{});
-    assert(TransformOf(manager, reused).parent == Entity{});
-    assert(TransformOf(manager, reused).firstChild == Entity{});
-    assert(TransformOf(manager, firstGrandchild).nextSibling == Entity{});
-    assert(TransformOf(manager, secondGrandchild).nextSibling == Entity{});
+    // a child queued before its parent dies first, and still only once
+    destroyed.clear();
+    Entity secondParent = manager.CreateEntity();
+    manager.AddComponent<DestroyListener>(secondParent);
+    manager.Parent(secondParent, rescued);
+    manager.DestroyEntity(rescued);
+    manager.DestroyEntity(secondParent);
+    manager.FlushRemovals();
+    assert((destroyed == std::vector<Entity>{rescued, secondParent}));
 }
 
 void TestSyncUpdatesEveryChildOfAMovedParent() {
@@ -159,8 +250,12 @@ int main() {
     TestSiblingInsertionAndReparenting();
     Logger::Info("ECSHierarchyTest", "Running TestInvalidRelationshipsAreIgnored");
     TestInvalidRelationshipsAreIgnored();
-    Logger::Info("ECSHierarchyTest", "Running TestDestroyedEntityLinksAreClearedBeforeRidReuse");
-    TestDestroyedEntityLinksAreClearedBeforeRidReuse();
+    Logger::Info("ECSHierarchyTest", "Running TestDestroyRemovesTheWholeSubtree");
+    TestDestroyRemovesTheWholeSubtree();
+    Logger::Info("ECSHierarchyTest", "Running TestUnparentedChildSurvivesDestroy");
+    TestUnparentedChildSurvivesDestroy();
+    Logger::Info("ECSHierarchyTest", "Running TestOnDestroyRunsOnceParentFirst");
+    TestOnDestroyRunsOnceParentFirst();
     Logger::Info("ECSHierarchyTest", "Running TestSyncUpdatesEveryChildOfAMovedParent");
     TestSyncUpdatesEveryChildOfAMovedParent();
     Logger::Info("ECSHierarchyTest", "All ECS Hierarchy Tests Completed");

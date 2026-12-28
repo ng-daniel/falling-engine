@@ -20,13 +20,12 @@ public:
 
 	Entity CreateEntity();
 
-	/** @brief Queues an entity for destruction at the next FlushRemovals call. */
-	void DestroyEntity(Entity entity);
 	/**
-	 * @brief Applies queued component and entity removals at a safe point.
-	 * Queued entities and components remain accessible until this call.
-	 * Component references may be invalidated by the removals.
+	 * @brief Deferred entity freeing
+	 * 
+	 * @param entity 
 	 */
+	void DestroyEntity(Entity entity);
 	void FlushRemovals();
 	bool IsEntityAlive(Entity entity) const;
 
