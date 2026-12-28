@@ -40,8 +40,6 @@ add_library(falling_engine
     src/serialization/asset_metadata_serializer.cpp
     src/serialization/jsonarchive.cpp
     src/serialization/serialization_helpers.cpp
-    src/serialization/scene_serializer.cpp
-    src/serialization/matrix_serializer.cpp
 
     src/tools/ecs_extras.cpp
 

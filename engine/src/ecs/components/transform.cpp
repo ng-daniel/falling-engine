@@ -1,27 +1,7 @@
 #include "engine/ecs/ecs_runtime_id.h"
 #include "engine/ecs/components/transform.h"
-#include "engine/serialization/jsonarchive.h"
-#include "engine/serialization/matrix_serializer.h"
-#include "engine/serialization/uuid_serializer.h"
 
 namespace falling {
-
-// TODO: figure out what the heck Im gonna do for scene serialization
-// void TransformSerializer::Serialize(JsonArchive& archive, const Transform& transform) {
-//     MatrixSerializer::Serialize(archive, transform.GetMatrix());
-//     UUIDSerializer::Serialize(archive, transform.parentEntityId, "parentEntityId");
-//     UUIDSerializer::Serialize(archive, transform.firstChildEntityId, "firstChildEntityId");
-//     UUIDSerializer::Serialize(archive, transform.nextSiblingEntityId, "nextSiblingEntityId");
-//     UUIDSerializer::Serialize(archive, transform.prevSiblingEntityId, "prevSiblingEntityId");
-// }
-
-// void TransformSerializer::Deserialize(JsonArchive& archive, Transform& transform) {
-//     MatrixSerializer::Deserialize(archive, transform.GetMatrix());
-//     UUIDSerializer::Deserialize(archive, transform.parentEntityId, "parentEntityId");
-//     UUIDSerializer::Deserialize(archive, transform.firstChildEntityId, "firstChildEntityId");
-//     UUIDSerializer::Deserialize(archive, transform.nextSiblingEntityId, "nextSiblingEntityId");
-//     UUIDSerializer::Deserialize(archive, transform.prevSiblingEntityId, "prevSiblingEntityId");
-// }
 
 glm::vec3 Transform::GetLocalPosition() const {
     return localPosition;

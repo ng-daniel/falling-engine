@@ -9,6 +9,7 @@
 #include "engine/ecs/tfops.h"
 #include "engine/utils/transform_utils.h"
 #include "engine/debug/profiler.h"
+#include <algorithm>
 #include <glm/ext/vector_float3.hpp>
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>

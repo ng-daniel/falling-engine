@@ -129,7 +129,6 @@ void TestDestroyedEntityLinksAreClearedBeforeRidReuse() {
 void TestSyncUpdatesEveryChildOfAMovedParent() {
     EcsManager manager;
     Entity scene = *manager.CreateEntity();
-    manager.SetScene(scene);
     Entity parent = *manager.CreateEntity();
     manager.Parent(scene, parent);
     Entity children[3] = {*manager.CreateEntity(), *manager.CreateEntity(), *manager.CreateEntity()};

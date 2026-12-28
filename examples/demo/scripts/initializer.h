@@ -104,9 +104,6 @@ struct Initializer : falling::ScriptData {
                 firstIteration = false;
             }
 
-            falling::Entity * root = context.ecs.GetEntity(context.ecs.GetScene());
-            context.ecs.Parent(*root, *modelRootEntity);
-            
             int x = initializer.numToSpawn % initializer.xSize;
             int y = (initializer.numToSpawn / initializer.xSize) % initializer.ySize;
             int z = initializer.numToSpawn / (initializer.xSize * initializer.ySize);

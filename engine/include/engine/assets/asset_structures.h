@@ -55,8 +55,7 @@ struct Asset {
         Material,
         Texture,
         Image,
-        Shader,
-        Scene
+        Shader
     };
     UUID id;
     std::string name;

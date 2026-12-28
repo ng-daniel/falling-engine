@@ -17,7 +17,6 @@ namespace falling {
 class EcsWarehouse {
 public:
     const Entity * CreateEntityNew();
-    const Entity * CreateEntityFromScene(UUID entityId, std::string name);
     void DeleteEntity(Entity entity);
     bool IsAlive(const Entity& entity) const;
     Entity * FindEntity(UUID entityId);
@@ -101,14 +100,6 @@ public:
         return uuidToEntityMap;
     }
 
-    UUID GetRootEntityId() const {
-        return rootEntityId;
-    }
-
-    void SetScene(Entity& entity) {
-        rootEntityId = entity.entityId;
-    }
-
     template <typename T>
     EntityComponentView<T> GetEntityComponentView() {
         EcsComponentArray<T>* array = GetArray<T>();
@@ -124,7 +115,6 @@ private:
     std::vector<ECS_RID> freeRuntimeIds;
 
     // primary storage maps
-    UUID rootEntityId;
     std::unordered_map<UUID, Entity> uuidToEntityMap;
     std::unordered_map<ECS_RID, Entity> runtimeIdToEntityMap;
     std::vector<std::unique_ptr<IEcsComponentArray>> componentArrays;

@@ -4,8 +4,6 @@
 #include <vector>
 #include <glm/glm.hpp>
 
-#include "external/json.hpp"
-
 #include "engine/assets/asset_structures.h"
 #include "engine/utils/uuid.h"
 #include <glm/vec2.hpp>
@@ -117,22 +115,6 @@ struct ModelNode {
 struct ModelAsset : public Asset {
     std::vector<UUID> meshes; // all mesh references contained in the scene hierarchies
     std::vector<ModelNode> trees; // scene hierarchies
-};
-
-struct ComponentData {
-    std::string type;
-    nlohmann::json data;
-};
-
-struct EntityData {
-    UUID entityId;
-    std::string name;
-    std::vector<ComponentData> components;
-};
-
-struct SceneAsset : public Asset {
-    UUID rootEntity;
-    std::vector<EntityData> entities;
 };
 
 } // namespace falling

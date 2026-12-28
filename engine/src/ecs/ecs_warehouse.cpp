@@ -24,9 +24,6 @@ const Entity * EcsWarehouse::CreateEntityNew() {
         GenerateUniqueEntityName()
     );
 }
-const Entity * EcsWarehouse::CreateEntityFromScene(UUID entityId, std::string name) {
-    return CreateEntity(entityId, name);
-}
 
 Entity * EcsWarehouse::CreateEntity(UUID uuid, std::string name) {
     Entity entity;

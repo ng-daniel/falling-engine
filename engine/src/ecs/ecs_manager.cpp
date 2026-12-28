@@ -16,9 +16,6 @@ namespace falling {
 const Entity * EcsManager::CreateEntity() {
 	return warehouse.CreateEntityNew();
 }
-const Entity * EcsManager::CreateEntity(UUID entityId, std::string name) {
-	return warehouse.CreateEntityFromScene(entityId, name);
-}
 
 /**
  * @brief Queues an entity and its components for removal.
@@ -104,13 +101,6 @@ Entity * EcsManager::GetEntity(ECS_RID entityRid) {
 }
 const Entity * EcsManager::GetEntity(UUID entityId) const {
 	return warehouse.FindEntityReadOnly(entityId);
-}
-
-void EcsManager::RegisterComponents() {
-	// componentRegistry.RegisterSerialization<Transform>(
-	// 	TransformSerializer::Serialize,
-	// 	TransformSerializer::Deserialize
-	// );
 }
 
 /**
@@ -299,14 +289,6 @@ std::vector<Entity*> EcsManager::GetChildren(Entity& parent) {
 		childId = childTransform->nextSiblingEntityId;
 	} while (childId != parentTransform->firstChildEntityId);
 	return children;
-}
-
-void EcsManager::SetScene(Entity& entity) {
-	warehouse.SetScene(entity);
-}
-
-UUID EcsManager::GetScene() {
-	return warehouse.GetRootEntityId();
 }
 
 } // namespace falling
