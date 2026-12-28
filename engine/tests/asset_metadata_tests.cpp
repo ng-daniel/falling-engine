@@ -113,11 +113,40 @@ namespace {
             Check(ReadFile(brokenMeta) == malformed, "a malformed metadata file is left as it is");
         }
     }
+
+    void TestLoadSourceAsset() {
+        const TempAssetRoot root;
+        WriteFile(root.path / "basic.vert", "void main() {}\n");
+
+        AssetManager assets(root.path);
+        const UUID id = assets.GetAllSourceAssets().front().id;
+        Check(!assets.LoadSourceAsset(id + 1), "loading an unknown asset fails");
+        Check(assets.LoadSourceAsset(id), "loading a valid asset succeeds");
+        Check(assets.LoadSourceAsset(id), "loading it again succeeds");
+        Check(assets.GetRuntimeAssetsForSource(id).size() == 1, "loading twice does not list it twice");
+    }
+
+    // The first image is valid and gets stored, the second one has no data.
+    void TestPartlyBrokenModelKeepsFailing() {
+        const TempAssetRoot root;
+        WriteFile(root.path / "broken.gltf", R"({"asset":{"version":"2.0"},"images":[
+            {"uri":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC"},
+            {}
+        ]})");
+
+        AssetManager assets(root.path);
+        const UUID id = assets.GetAllSourceAssets().front().id;
+        Check(!assets.LoadSourceAsset(id), "a partly broken model fails to load");
+        Check(assets.GetRuntimeAssetsForSource(id).size() == 1, "its first image was stored");
+        Check(!assets.LoadSourceAsset(id), "a partly broken model fails again");
+    }
 }
 
 int main() {
     TestOldMetadataWithWrongPathLoadsUnchanged();
     TestNewMetadataHasNoPathAndSurvivesMove();
     TestMalformedMetadataSkipsOnlyThatAsset();
+    TestLoadSourceAsset();
+    TestPartlyBrokenModelKeepsFailing();
     return 0;
 }

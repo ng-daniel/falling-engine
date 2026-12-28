@@ -44,7 +44,7 @@ namespace {
                 continue;
             }
             // Runtime metadata is only registered once the source has been imported.
-            assets.ReimportAsset(source.id);
+            assets.LoadSourceAsset(source.id);
             for (const AssetInfo& runtime : assets.GetRuntimeAssetsForSource(source.id)) {
                 if (runtime.type == type) {
                     return runtime.id;

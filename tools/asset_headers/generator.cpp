@@ -91,7 +91,7 @@ void AssetHeaderGenerator::Generate(const std::string& assetRootDir, const std::
 
     for (const AssetInfo& source : sourceAssets) {
         Logger::Info("AssetHeaderGenerator", "Importing asset: " + source.path.string());
-        if (!assets.ReimportAsset(source.id)) {
+        if (!assets.LoadSourceAsset(source.id)) {
             throw std::runtime_error("Failed to import asset: " + source.path.string());
         }
     }

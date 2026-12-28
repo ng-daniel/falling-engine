@@ -2,7 +2,6 @@
 
 #include <filesystem>
 #include <memory>
-#include <optional>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -17,12 +16,7 @@ class AssetImporterService;
 class AssetWarehouseService;
 
 /**
- * @brief Public API for asset management: importing, loading, unloading, reimporting,
- * renaming, moving, deleting, and querying metadata.
- *
- * This is the single entry point that GUI/CLI/test code should use. Internal systems
- * (AssetWarehouseService, AssetImporterService, AssetMetadataService) are intentionally not
- * exposed so that clients cannot mutate asset state without going through this API.
+ * @brief Public API for loading assets and listing what is in the asset folder.
  */
 class AssetManager {
 public:
@@ -56,75 +50,20 @@ public:
         return RequestAssetReadOnly<T>(id.GetUUID());
     }
 
-    /// Importing = add new file to asset directory
-    /// -------------------------------------------------------------------------
-
-    /**
-     * @brief Imports a new asset file from outside the library into it. Copies the file into
-     * the asset root and registers metadata for it. The asset is not eagerly loaded into
-     * memory; it will be imported lazily the first time it is requested.
-     * @param externalFilePath Path to the file to bring into the library.
-     * @return The UUID of the new source asset, or std::nullopt on failure.
-     */
-    std::optional<UUID> ImportAsset(const std::filesystem::path& externalFilePath);
-
-    /**
-     * @brief Re-runs the importer for a source asset, refreshing all of its runtime sub-assets.
-     * Existing runtime asset UUIDs are preserved where possible, so existing references
-     * (e.g. AssetHandle constants) remain valid.
-     * @param sourceAssetId The UUID of the source asset to reimport.
-     * @return true on success.
-     */
-    bool ReimportAsset(UUID sourceAssetId);
-
-    /// Unloading = remove from memory, but keep metadata
-    /// -------------------------------------------------------------------------
-
-    /**
-     * @brief Unloads a single runtime asset from memory. Metadata is preserved.
-     * @param runtimeAssetId The UUID of the runtime asset to unload.
-     */
-    void UnloadAsset(UUID runtimeAssetId);
-
-    /**
-     * @brief Unloads every runtime asset belonging to a source asset.
-     * @param sourceAssetId The UUID of the source asset whose runtime assets should be unloaded.
-     */
-    void UnloadSourceAsset(UUID sourceAssetId);
-
-    /// Modifying and Deletion
-    /// -------------------------------------------------------------------------
-
-    /**
-     * @brief Renames a runtime asset's user-facing export name (used for header generation).
-     * Does not touch the underlying source file.
-     */
-    bool RenameAsset(UUID runtimeAssetId, const std::string& newExportName);
-    /**
-     * @brief Moves a source asset's underlying file to a new path within the library.
-     * @param sourceAssetId The UUID of the source asset to move.
-     * @param newPath The new path within the library.
-     * @return true on success.
-     */
-    bool MoveAsset(UUID sourceAssetId, const std::filesystem::path& newPath);
-    /**
-     * @brief Deletes a source asset's underlying file and all associated metadata/state.
-     * @param sourceAssetId The UUID of the source asset to delete.
-     * @return true on success.
-     */
-    bool DeleteAsset(UUID sourceAssetId);
-
-    // Metadata Querying
+    /// Listing = find out what is in the asset folder (used by the asset header generator)
     /// -------------------------------------------------------------------------
 
     std::vector<AssetInfo> GetAllSourceAssets() const;
-    std::optional<AssetInfo> GetSourceAssetInfo(UUID sourceAssetId) const;
+    /**
+     * @brief Lists the assets a source file contains, e.g. the meshes of a model.
+     * A file that was never loaded before lists nothing until LoadSourceAsset.
+     */
     std::vector<AssetInfo> GetRuntimeAssetsForSource(UUID sourceAssetId) const;
-    AssetInfo GetPrimaryRuntimeAssetForSource(UUID sourceAssetId) const;
-    std::optional<AssetInfo> GetRuntimeAssetInfo(UUID runtimeAssetId) const;
-    std::filesystem::path GetAssetRoot() const {
-        return assetRoot;
-    }
+    /**
+     * @brief Loads everything in a source file. RequestAsset does this when needed.
+     * @return false if the file is unknown or failed to load.
+     */
+    bool LoadSourceAsset(UUID sourceAssetId);
 
 private:
     template <typename T>
@@ -148,7 +87,6 @@ private:
 
     Asset* RequestAsset(UUID id, Asset::AssetType expectedType);
 
-    std::filesystem::path assetRoot;
     std::unique_ptr<AssetImporterService> assetImporterService;
     std::unique_ptr<AssetWarehouseService> assetWarehouseService;
 };
