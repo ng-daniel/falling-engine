@@ -129,7 +129,7 @@ namespace {
     // The first image is valid and gets stored, the second one has no data.
     void TestPartlyBrokenModelKeepsFailing() {
         const TempAssetRoot root;
-        WriteFile(root.path / "broken.gltf", R"({"asset":{"version":"2.0"},"images":[
+        WriteFile(root.path / "broken.gltf", R"({"asset":{"version":"2.0"},"scenes":[{}],"images":[
             {"uri":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC"},
             {}
         ]})");
@@ -140,6 +140,75 @@ namespace {
         Check(assets.GetRuntimeAssetsForSource(id).size() == 1, "its first image was stored");
         Check(!assets.LoadSourceAsset(id), "a partly broken model fails again");
     }
+
+    // One white pixel as PPM. stb_image goes by the contents, so it can be saved as .png.
+    const std::string TINY_IMAGE = "P6 1 1 255\n\xff\xff\xff";
+
+    // Loads models/model.gltf, whose only image is imageUri.
+    bool LoadModelWithImage(const std::filesystem::path& root, const std::string& imageUri) {
+        std::filesystem::create_directories(root / "models");
+        const std::filesystem::path model = root / "models" / "model.gltf";
+        WriteFile(model, R"({"asset":{"version":"2.0"},"scenes":[{}],"images":[{"uri":")" + imageUri + R"("}]})");
+
+        AssetManager assets(root);
+        for (const AssetInfo& source : assets.GetAllSourceAssets()) {
+            if (source.path == model) {
+                return assets.LoadSourceAsset(source.id);
+            }
+        }
+        Check(false, "the model is found");
+        return false;
+    }
+
+    void TestModelImagePaths() {
+        const TempAssetRoot root;
+        std::filesystem::create_directories(root.path / "models");
+        std::filesystem::create_directories(root.path / "textures");
+        WriteFile(root.path / "textures" / "a.png", TINY_IMAGE);
+        WriteFile(root.path / "models" / "my image.png", TINY_IMAGE);
+
+        Check(!LoadModelWithImage(root.path, "missing.png"), "a missing image fails to load");
+        Check(LoadModelWithImage(root.path, "../textures/a.png"), "an image in another folder loads");
+        Check(LoadModelWithImage(root.path, "my%20image.png"), "an image with a space in its name loads");
+    }
+
+    void TestModelWithoutSceneFails() {
+        const TempAssetRoot root;
+        WriteFile(root.path / "empty.gltf", R"({"asset":{"version":"2.0"}})");
+        AssetManager assets(root.path);
+        Check(!assets.LoadSourceAsset(assets.GetAllSourceAssets().front().id), "a model without a scene fails to load");
+    }
+
+    // Loads the only asset file and returns the assets listed for it.
+    std::vector<AssetInfo> LoadAndList(const std::filesystem::path& root) {
+        AssetManager assets(root);
+        const UUID id = assets.GetAllSourceAssets().front().id;
+        Check(assets.LoadSourceAsset(id), "the asset loads");
+        return assets.GetRuntimeAssetsForSource(id);
+    }
+
+    void TestRenamedAssetIsNotLoadedUnderItsOldName() {
+        const TempAssetRoot root;
+        const auto rename = [&](const std::string& from, const std::string& to) {
+            std::filesystem::rename(root.path / from, root.path / to);
+            std::filesystem::rename(root.path / (from + ".meta"), root.path / (to + ".meta"));
+        };
+
+        WriteFile(root.path / "old.vert", "void main() {}\n");
+        const std::vector<AssetInfo> original = LoadAndList(root.path);
+        Check(original.size() == 1 && original[0].loaded, "the original asset is loaded");
+
+        rename("old.vert", "new.vert");
+        const std::vector<AssetInfo> renamed = LoadAndList(root.path);
+        Check(renamed.size() == 2, "the old name stays in the metadata");
+        Check(renamed[0].name == "old" && !renamed[0].loaded, "the old name is not loaded");
+        Check(renamed[1].name == "new" && renamed[1].loaded, "the new name is loaded");
+
+        rename("new.vert", "old.vert");
+        const std::vector<AssetInfo> restored = LoadAndList(root.path);
+        Check(restored[0].loaded && restored[0].id == original[0].id, "the old name gets its ID back");
+        Check(!restored[1].loaded, "the new name is no longer loaded");
+    }
 }
 
 int main() {
@@ -148,5 +217,8 @@ int main() {
     TestMalformedMetadataSkipsOnlyThatAsset();
     TestLoadSourceAsset();
     TestPartlyBrokenModelKeepsFailing();
+    TestModelImagePaths();
+    TestModelWithoutSceneFails();
+    TestRenamedAssetIsNotLoadedUnderItsOldName();
     return 0;
 }

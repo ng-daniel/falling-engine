@@ -102,6 +102,13 @@ void AssetHeaderGenerator::Generate(const std::string& assetRootDir, const std::
     std::map<std::string, AssetInfo> runtimeAssets;
     for (const AssetInfo& source : sourceAssets) {
         for (const AssetInfo& runtime : assets.GetRuntimeAssetsForSource(source.id)) {
+            if (!runtime.loaded) {
+                Logger::Warning(
+                    "AssetHeaderGenerator",
+                    "Skipping '" + runtime.name + "', it is no longer contained in " + source.path.string()
+                );
+                continue;
+            }
             runtimeAssets[runtime.name] = runtime;
         }
     }

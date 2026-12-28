@@ -167,6 +167,9 @@ ModelImporter::LoadAsset(SourceAssetMetadata& metadata, AssetWarehouseService& a
         throw std::runtime_error("Failed to load glTF buffers.");
         return nullptr;
     }
+    if (data->scenes_count == 0) {
+        throw std::runtime_error("glTF file has no scene.");
+    }
     modelImportContext.parsedData = data;
 
     // process all assets in the model
@@ -306,11 +309,16 @@ const ImageAsset* ModelImporter::ProcessImage(
         check if the source image is already loaded
         if not, load it from the file path
         */
-        std::filesystem::path imagePath = modelImportContext.modelDirectory / image.uri;
+        std::string imageUri = image.uri;
+        imageUri.resize(cgltf_decode_uri(imageUri.data())); // e.g. %20 -> space
+        std::filesystem::path imagePath = modelImportContext.modelDirectory / imageUri;
         SourceAssetMetadata * imageMetadata;
         imageMetadata = modelImportContext.assetWarehouseService.DependencyResolver(imagePath);
+        if (imageMetadata == nullptr) {
+            throw std::runtime_error("Image not found in the asset folder: " + imagePath.string());
+        }
 
-        if (imageMetadata && imageMetadata->loaded) {
+        if (imageMetadata->loaded) {
             // pull from warehouse if already loaded
 
             const RuntimeAssetMetadata * runtimeMetadata = SourceAssetMetadata::GetPrimaryRuntimeMetadata(*imageMetadata);
