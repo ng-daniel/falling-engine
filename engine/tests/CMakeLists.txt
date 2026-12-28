@@ -109,3 +109,11 @@ add_executable(asset_metadata_tests
 target_link_libraries(asset_metadata_tests PRIVATE falling::engine)
 
 add_test(NAME asset_metadata_tests COMMAND asset_metadata_tests)
+
+add_executable(camera_tests
+    camera_tests.cpp
+)
+
+target_link_libraries(camera_tests PRIVATE falling::engine)
+
+add_test(NAME camera_tests COMMAND camera_tests)

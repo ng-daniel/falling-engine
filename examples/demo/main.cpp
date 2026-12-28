@@ -5,6 +5,8 @@
 #include "engine/ecs/components/transform.h"
 #include "include/asset_ids.h"
 #include "engine/core/application.h"
+#include "engine/ecs/tfops.h"
+#include "engine/renderer/components/camera.h"
 #include "engine/renderer/material_compiler.h"
 
 #include "engine/tools/ecs_extras.h"
@@ -13,6 +15,7 @@
 #include "engine/utils/random.h"
 
 #include "scripts/rotator.h"
+#include "scripts/fly_camera.h"
 #include "scripts/initializer.h"
 
 using namespace falling;
@@ -112,6 +115,12 @@ int main() {
     
     AssetManager& assetManager = app.GetAssetManager();
     ScriptManager& scriptManager = app.GetScriptSystem();
+
+    Entity camera = *ecsManager.CreateEntity();
+    ecsManager.AddComponent<Camera>(camera);
+    TFOps::SetLocalPosition(*ecsManager.GetComponent<Transform>(camera), glm::vec3(0.0f, 2.0f, 4.0f));
+    scriptManager.AddScript<FlyCamera>(camera)->pitchDegrees = -14.0f;
+    ecsManager.SetMainCamera(camera);
 
     const Entity * newEntity = ecsManager.CreateEntity();
     Initializer::Initialize(

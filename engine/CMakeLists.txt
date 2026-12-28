@@ -31,9 +31,9 @@ add_library(falling_engine
     src/physics/contact_solver.cpp
     src/physics/narrowphase.cpp
 
+    src/renderer/components/camera.cpp
     src/renderer/components/mesh_renderer.cpp
     src/renderer/renderer.cpp
-    src/renderer/debug_camera.cpp
     src/renderer/material_compiler.cpp
     src/renderer/opengl/opengl_device.cpp
 
