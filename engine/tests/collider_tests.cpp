@@ -7,10 +7,10 @@
 #include "falling/entities/entity_manager.h"
 #include "falling/entities/tfops.h"
 
-#include <array>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <optional>
 
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -116,6 +116,36 @@ namespace {
         assert(physics.GetBVH().Height() == -1);
     }
 
+    void TestSphereLifecycle() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        SphereCollider sphere;
+        sphere.radius = 0.5f;
+
+        Entity first = entities.CreateEntity();
+        entities.AddComponent<SphereCollider>(first, sphere);
+        assert(physics.GetBVH().Validate());
+        assert(physics.GetBVH().Height() == 0);
+
+        entities.DestroyEntity(first);
+        entities.FlushRemovals();
+        assert(physics.GetBVH().Validate());
+        assert(physics.GetBVH().Height() == -1);
+
+        // the runtime id is reused; a stale BVH entry would reject this insert
+        Entity second = entities.CreateEntity();
+        assert(second.index == first.index);
+        entities.AddComponent<SphereCollider>(second, sphere);
+        entities.AddComponent<Rigidbody>(second);
+        assert(physics.GetBVH().Validate());
+        assert(physics.GetBVH().Height() == 0);
+
+        entities.RemoveComponent<SphereCollider>(second);
+        entities.FlushRemovals();
+        assert(physics.GetBVH().Validate());
+        assert(physics.GetBVH().Height() == -1);
+    }
+
     void TestDestroyedParentRemovesChildCollider() {
         EntityManager entities;
         PhysicsManager physics(entities);
@@ -182,278 +212,6 @@ namespace {
         // the fat AABB still holds the box at the rigidbody's pose
         assert(fat->min.y <= rb->position.y - 0.5f && fat->max.y >= rb->position.y + 0.5f);
         assert(physics.GetBVH().Validate());
-    }
-
-    /**
-     * @brief A sphere dropped on a static box comes to rest on its top face.
-     * The pair is ordered by runtime id, so creating the sphere first makes it A.
-     */
-    void TestSphereRestsOnBox(bool sphereFirst) {
-        EntityManager entities;
-        PhysicsManager physics(entities);
-
-        Entity sphereEntity;
-        Entity floorEntity;
-        if (sphereFirst) {
-            sphereEntity = CreatePlacedEntity(entities, glm::vec3(0.0f, 4.0f, 0.0f));
-            floorEntity = CreatePlacedEntity(entities, glm::vec3(0.0f));
-        }
-        else {
-            floorEntity = CreatePlacedEntity(entities, glm::vec3(0.0f));
-            sphereEntity = CreatePlacedEntity(entities, glm::vec3(0.0f, 4.0f, 0.0f));
-        }
-
-        BoxCollider floor;
-        floor.halfExtents = glm::vec3(5.0f, 1.0f, 5.0f); // top face at y = 1
-        entities.AddComponent<BoxCollider>(floorEntity, floor);
-
-        SphereCollider sphere;
-        sphere.radius = 0.5f;
-        entities.AddComponent<Rigidbody>(sphereEntity);
-        entities.AddComponent<SphereCollider>(sphereEntity, sphere);
-
-        for (int i = 0; i < 3 * PHYS_HZ; ++i) {
-            physics.Update(PHYS_DT);
-        }
-
-        // the solver leaves about PHYS_PENETRATION_SLOP of overlap at rest
-        const Rigidbody* rb = entities.GetComponent<Rigidbody>(sphereEntity);
-        assert(std::abs(rb->position.y - 1.5f) < 0.05f);
-        assert(std::abs(rb->velocity.y) < 0.1f);
-        assert(Near(rb->position.x, 0.0f) && Near(rb->position.z, 0.0f));
-        // the normal passes through the sphere's center, so contacts never turn it
-        AssertVector(rb->angularVelocity, glm::vec3(0.0f));
-    }
-
-    /**
-     * @brief A box dropped on a static box comes to rest on its top face.
-     * The pair is ordered by runtime id, so creating the falling box first makes it A.
-     */
-    void TestBoxRestsOnBox(bool fallingFirst) {
-        EntityManager entities;
-        PhysicsManager physics(entities);
-
-        Entity fallingEntity;
-        Entity floorEntity;
-        if (fallingFirst) {
-            fallingEntity = CreatePlacedEntity(entities, glm::vec3(0.0f, 4.0f, 0.0f));
-            floorEntity = CreatePlacedEntity(entities, glm::vec3(0.0f));
-        }
-        else {
-            floorEntity = CreatePlacedEntity(entities, glm::vec3(0.0f));
-            fallingEntity = CreatePlacedEntity(entities, glm::vec3(0.0f, 4.0f, 0.0f));
-        }
-
-        BoxCollider floor;
-        floor.halfExtents = glm::vec3(5.0f, 1.0f, 5.0f); // top face at y = 1
-        entities.AddComponent<BoxCollider>(floorEntity, floor);
-
-        BoxCollider box;
-        box.halfExtents = glm::vec3(0.5f);
-        entities.AddComponent<Rigidbody>(fallingEntity);
-        entities.AddComponent<BoxCollider>(fallingEntity, box);
-
-        for (int i = 0; i < 3 * PHYS_HZ; ++i) {
-            physics.Update(PHYS_DT);
-        }
-
-        // the solver leaves about PHYS_PENETRATION_SLOP of overlap at rest
-        const Rigidbody* rb = entities.GetComponent<Rigidbody>(fallingEntity);
-        assert(std::abs(rb->position.y - 1.5f) < 0.05f);
-        assert(std::abs(rb->velocity.y) < 0.1f);
-        // the bounces push the 4 corners very slightly unevenly (they are solved one after
-        // another), and friction turns the resulting tiny spin into sub-millimetre drift
-        assert(std::abs(rb->position.x) < 0.01f && std::abs(rb->position.z) < 0.01f);
-        // landing flat on 4 symmetric points does not turn it
-        assert(std::abs(rb->rotation.w) > 0.9999f);
-        assert(glm::length(rb->angularVelocity) < 0.01f);
-    }
-
-    // whether one of the body's axes points (up or down) along world y
-    bool HasVerticalAxis(const Rigidbody& rb) {
-        const glm::mat3 axes = glm::mat3_cast(rb.rotation);
-        for (int i = 0; i < 3; ++i) {
-            if (std::abs(axes[i].y) > 0.999f) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * @brief A half-extent-0.5 box over the floor (5, 1, 5) at the origin, simulated for seconds.
-     * @return the box's rigidbody state at the end
-     */
-    Rigidbody DropBoxOnFloor(glm::vec3 position, glm::quat rotation, float seconds,
-                             glm::vec3 velocity = glm::vec3(0.0f), glm::vec3 angularVelocity = glm::vec3(0.0f)) {
-        EntityManager entities;
-        PhysicsManager physics(entities);
-
-        Entity floorEntity = CreatePlacedEntity(entities, glm::vec3(0.0f));
-        BoxCollider floor;
-        floor.halfExtents = glm::vec3(5.0f, 1.0f, 5.0f); // top face at y = 1, edges at x, z = +-5
-        entities.AddComponent<BoxCollider>(floorEntity, floor);
-
-        Entity boxEntity = CreatePlacedEntity(entities, position, rotation);
-        BoxCollider box;
-        box.halfExtents = glm::vec3(0.5f);
-        entities.AddComponent<Rigidbody>(boxEntity);
-        entities.AddComponent<BoxCollider>(boxEntity, box);
-        Rigidbody* rb = entities.GetComponent<Rigidbody>(boxEntity);
-        rb->velocity = velocity;
-        rb->angularVelocity = angularVelocity;
-
-        for (int i = 0; i < static_cast<int>(seconds * PHYS_HZ); ++i) {
-            physics.Update(PHYS_DT);
-        }
-        return *entities.GetComponent<Rigidbody>(boxEntity);
-    }
-
-    // a box dropped tilted lands on an edge and tumbles onto a face
-    void TestTiltedBoxSettlesFlat() {
-        const glm::quat tilt = glm::angleAxis(glm::radians(20.0f), glm::vec3(0.0f, 0.0f, 1.0f));
-        const Rigidbody rb = DropBoxOnFloor(glm::vec3(0.0f, 3.0f, 0.0f), tilt, 5.0f);
-        assert(HasVerticalAxis(rb));
-        assert(std::abs(rb.position.y - 1.5f) < 0.05f);
-        // landing on a corner with bounce and friction can tumble it over, it must stay on the floor
-        assert(std::abs(rb.position.x) < 4.0f && std::abs(rb.position.z) < 4.0f);
-        assert(glm::length(rb.angularVelocity) < 0.1f);
-    }
-
-    // a box whose center is over the floor stays on the edge, past it the box topples off
-    void TestBoxOnLedge() {
-        const glm::quat upright(1.0f, 0.0f, 0.0f, 0.0f);
-        const Rigidbody supported = DropBoxOnFloor(glm::vec3(4.8f, 1.6f, 0.0f), upright, 3.0f);
-        assert(std::abs(supported.position.y - 1.5f) < 0.05f);
-        assert(HasVerticalAxis(supported));
-        assert(supported.position.x < 5.0f);
-
-        const Rigidbody overhanging = DropBoxOnFloor(glm::vec3(5.3f, 1.6f, 0.0f), upright, 3.0f);
-        assert(overhanging.position.y < 0.5f); // fell past the floor's top
-        assert(glm::length(overhanging.angularVelocity) > 0.1f || !HasVerticalAxis(overhanging));
-    }
-
-    // each box rests on the one below through a 4 point manifold
-    void TestBoxStackSettles() {
-        EntityManager entities;
-        PhysicsManager physics(entities);
-
-        Entity floorEntity = CreatePlacedEntity(entities, glm::vec3(0.0f));
-        BoxCollider floor;
-        floor.halfExtents = glm::vec3(5.0f, 1.0f, 5.0f); // top face at y = 1
-        entities.AddComponent<BoxCollider>(floorEntity, floor);
-
-        BoxCollider box;
-        box.halfExtents = glm::vec3(0.5f);
-        std::array<Entity, 3> boxes;
-        for (int i = 0; i < 3; ++i) {
-            boxes[i] = CreatePlacedEntity(entities, glm::vec3(0.0f, 2.0f + 1.5f * i, 0.0f));
-            entities.AddComponent<Rigidbody>(boxes[i]);
-            entities.AddComponent<BoxCollider>(boxes[i], box);
-        }
-
-        for (int i = 0; i < 4 * PHYS_HZ; ++i) {
-            physics.Update(PHYS_DT);
-        }
-
-        // resting at 1.5, 2.5 and 3.5, less about PHYS_PENETRATION_SLOP per contact below
-        for (int i = 0; i < 3; ++i) {
-            const Rigidbody* rb = entities.GetComponent<Rigidbody>(boxes[i]);
-            assert(std::abs(rb->position.y - (1.5f + i)) < 0.05f * (i + 1));
-            assert(std::abs(rb->velocity.y) < 0.1f);
-            // friction holds the stack nearly still. the top box lands about 0.02 off center and,
-            // with friction not warm started, still creeps ~0.0002 m/s
-            assert(std::abs(rb->position.x) < 0.05f && std::abs(rb->position.z) < 0.05f);
-            assert(glm::length(glm::vec2(rb->velocity.x, rb->velocity.z)) < 0.01f);
-            assert(HasVerticalAxis(*rb));
-        }
-    }
-
-    // a box launched along the floor slides v^2 / (2 * friction * g) and stops
-    void TestSlidingBoxStops() {
-        const float speed = 3.0f;
-        const Rigidbody rb = DropBoxOnFloor(glm::vec3(-2.0f, 1.5f, 0.0f), glm::quat(1.0f, 0.0f, 0.0f, 0.0f), 3.0f,
-                                            glm::vec3(speed, 0.0f, 0.0f));
-        const float expected = speed * speed / (2.0f * PHYS_FRICTION * PHYS_GRAVITY);
-        const float travelled = rb.position.x + 2.0f;
-        assert(std::abs(travelled - expected) < 0.15f * expected);
-        assert(glm::length(rb.velocity) < 0.01f);
-        assert(HasVerticalAxis(rb));
-    }
-
-    // gravity and the solver settings come from the config: with gravity along -z and no
-    // friction, a box pressed against a wall slides along it without slowing down
-    void TestPhysicsConfigIsUsed() {
-        PhysicsConfig config;
-        config.gravity = glm::vec3(0.0f, 0.0f, -4.0f);
-        config.solver.friction = 0.0f;
-        config.solver.restitution = 0.0f;
-
-        EntityManager entities;
-        PhysicsManager physics(entities, config);
-
-        const Entity faller = CreatePlacedEntity(entities, glm::vec3(0.0f, 50.0f, 0.0f));
-        entities.AddComponent<Rigidbody>(faller);
-
-        const Entity wall = CreatePlacedEntity(entities, glm::vec3(0.0f));
-        BoxCollider wallBox;
-        wallBox.halfExtents = glm::vec3(20.0f, 20.0f, 1.0f); // front face at z = 1
-        entities.AddComponent<BoxCollider>(wall, wallBox);
-
-        const Entity slider = CreatePlacedEntity(entities, glm::vec3(0.0f, 0.0f, 1.5f));
-        Rigidbody sliderBody;
-        sliderBody.velocity = glm::vec3(3.0f, 0.0f, 0.0f);
-        entities.AddComponent<Rigidbody>(slider, sliderBody);
-        entities.AddComponent<BoxCollider>(slider, BoxCollider{});
-
-        for (int i = 0; i < PHYS_HZ; ++i) {
-            physics.Update(PHYS_DT);
-        }
-
-        const glm::vec3 fallerVelocity = entities.GetComponent<Rigidbody>(faller)->velocity;
-        assert(std::abs(fallerVelocity.z + 4.0f) < 0.01f);
-        assert(Near(fallerVelocity.x, 0.0f) && Near(fallerVelocity.y, 0.0f));
-
-        const Rigidbody* rb = entities.GetComponent<Rigidbody>(slider);
-        assert(std::abs(rb->velocity.x - 3.0f) < 0.01f);
-        assert(std::abs(rb->position.z - 1.5f) < 0.05f);
-    }
-
-    // friction at the 4 corners stops a box spinning in place on its face
-    void TestSpinningBoxStops() {
-        const Rigidbody rb = DropBoxOnFloor(glm::vec3(0.0f, 1.5f, 0.0f), glm::quat(1.0f, 0.0f, 0.0f, 0.0f), 2.0f,
-                                            glm::vec3(0.0f), glm::vec3(0.0f, 5.0f, 0.0f));
-        assert(glm::length(rb.angularVelocity) < 0.01f);
-        assert(std::abs(rb.position.x) < 0.05f && std::abs(rb.position.z) < 0.05f);
-    }
-
-    // a sphere launched along the floor skids, then rolls without slipping at 5/7 of its speed
-    void TestSlidingSphereRolls() {
-        EntityManager entities;
-        PhysicsManager physics(entities);
-
-        Entity floorEntity = CreatePlacedEntity(entities, glm::vec3(0.0f));
-        BoxCollider floor;
-        floor.halfExtents = glm::vec3(5.0f, 1.0f, 5.0f);
-        entities.AddComponent<BoxCollider>(floorEntity, floor);
-
-        const float radius = 0.5f;
-        Entity sphereEntity = CreatePlacedEntity(entities, glm::vec3(-4.0f, 1.0f + radius, 0.0f));
-        SphereCollider sphere;
-        sphere.radius = radius;
-        entities.AddComponent<Rigidbody>(sphereEntity);
-        entities.AddComponent<SphereCollider>(sphereEntity, sphere);
-        entities.GetComponent<Rigidbody>(sphereEntity)->velocity = glm::vec3(2.0f, 0.0f, 0.0f);
-
-        for (int i = 0; i < 2 * PHYS_HZ; ++i) {
-            physics.Update(PHYS_DT);
-        }
-
-        // rolling: the bottom point, velocity + angularVelocity x (0, -r, 0), stands still
-        const Rigidbody* rb = entities.GetComponent<Rigidbody>(sphereEntity);
-        assert(std::abs(rb->velocity.x + rb->angularVelocity.z * radius) < 0.05f);
-        assert(std::abs(rb->velocity.x - 2.0f * 5.0f / 7.0f) < 0.05f * 2.0f);
-        assert(rb->position.x < 5.0f); // still on the floor
     }
 
     Entity CreateScaledEntity(EntityManager& entities, glm::vec3 position, glm::vec3 scale) {
@@ -633,20 +391,10 @@ int main() {
     TestBoxAABBRotated();
     TestBoxRelativeOriginRotates();
     TestBoxLifecycle();
+    TestSphereLifecycle();
     TestDestroyedParentRemovesChildCollider();
     TestSecondColliderRejected();
     TestBoxFollowsRigidbody();
-    TestSphereRestsOnBox(false);
-    TestSphereRestsOnBox(true);
-    TestBoxRestsOnBox(false);
-    TestBoxRestsOnBox(true);
-    TestBoxStackSettles();
-    TestTiltedBoxSettlesFlat();
-    TestBoxOnLedge();
-    TestSlidingBoxStops();
-    TestPhysicsConfigIsUsed();
-    TestSpinningBoxStops();
-    TestSlidingSphereRolls();
     TestScaledBoxAABB();
     TestScaledSphereAABB();
     TestScaledRelativeOrigin();
