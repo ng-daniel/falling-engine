@@ -1,7 +1,7 @@
 #include <fstream>
 #include <stdexcept>
 
-#include "falling/assets/asset_warehouse_service.h"
+#include "assets/asset_warehouse_service.h"
 #include "assets/importers/shader_importer.h"
 #include "falling/assets/asset_data.h"
 #include "assets/asset_helpers.h"

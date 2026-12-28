@@ -4,7 +4,7 @@
 #include "falling/assets/asset_structures.h"
 
 #include "cgltf.h"
-#include "falling/assets/asset_warehouse_service.h"
+#include "assets/asset_warehouse_service.h"
 
 #include <unordered_set>
 

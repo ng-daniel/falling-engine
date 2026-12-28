@@ -1,7 +1,7 @@
 #pragma once
 
 #include "falling/assets/asset_structures.h"
-#include "falling/assets/asset_warehouse_service.h"
+#include "assets/asset_warehouse_service.h"
 #include <vector>
 
 namespace falling {
