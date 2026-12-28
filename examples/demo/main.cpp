@@ -10,16 +10,6 @@
 
 using namespace falling;
 
-struct TestConfig {
-    UUID model;
-    UUID material;
-    int x;
-    int y;
-    int z;
-    float spacing = 2.0f;
-    bool boxColliders = false;
-};
-
 void PrintModelNodeTree(ModelNode node, int depth = 0) {
     std::string indent(depth * 2, ' ');
     Logger::Info("main", indent + "Node name: " + node.name + ", Mesh ID: " + std::to_string(node.meshId));
@@ -41,12 +31,17 @@ void PrintModelNodeTree(ModelNode node, int depth = 0) {
 }
 
 int main() {
-    TestConfig ryujin = {
-        GameAssets::RYUJIN7_M_MODEL.GetUUID(),
-        GameAssets::RYUJIN7_M_MATERIAL_MATERIAL.GetUUID(),
-        22,
-        22,
-        22
+
+    // Configuration for the test scene
+
+    struct TestConfig {
+        UUID model;
+        UUID material;
+        int x;
+        int y;
+        int z;
+        float spacing = 2.0f;
+        bool boxColliders = false;
     };
 
     TestConfig ryujinPhys = {
@@ -58,45 +53,10 @@ int main() {
         2.5f,
         true
     };
-
-    TestConfig ryujinPlane = {
-        GameAssets::RYUJIN7_M_MODEL.GetUUID(),
-        GameAssets::RYUJIN7_M_MATERIAL_MATERIAL.GetUUID(),
-        100,
-        1,
-        100
-    };
-
-    TestConfig shark = {
-        GameAssets::HAMMERHEAD_SHARK_MODEL.GetUUID(),
-        GameAssets::HAMMERHEAD_SHARK_MATERIAL_MATERIAL.GetUUID(),
-        14,
-        14,
-        13
-    };
-
-    TestConfig sayjin = {
-        GameAssets::SAYJINBALL_MODEL.GetUUID(),
-        GameAssets::SAYJINBALL_MATERIAL_001_MATERIAL.GetUUID(),
-        22,
-        22,
-        22
-    };
-
-    // cubes are spaced apart so their unit-extent boxes do not start face to face
-    TestConfig cube = {
-        GameAssets::CUBE_MODEL.GetUUID(),
-        GameAssets::CUBE_MATERIAL_MATERIAL.GetUUID(),
-        20,
-        20,
-        20,
-        2.5f,
-        true
-    };
-
     TestConfig testConfig = ryujinPhys;
     
-    
+    // Initialize the application
+
     Application app = Application("./examples/demo/assets");
 
     EcsManager& ecsManager = app.GetECSManager();
@@ -106,7 +66,14 @@ int main() {
     const Entity camera = ecsManager.CreateEntity();
     ecsManager.AddComponent<Camera>(camera);
     TFOps::SetLocalPosition(*ecsManager.GetComponent<Transform>(camera), glm::vec3(0.0f, 2.0f, 4.0f));
-    scriptManager.AddScript<FlyCamera>(camera)->pitchDegrees = -14.0f;
+    
+    FlyCamera flyCamera;
+    flyCamera.pitchDegrees = -14.0f;
+    scriptManager.AddScript<FlyCamera>(
+        camera,
+        flyCamera
+    );
+
     ecsManager.SetMainCamera(camera);
 
     const Entity spawner = ecsManager.CreateEntity();
@@ -136,9 +103,6 @@ int main() {
     );
     app.GetRenderer().RegisterShaderProgram(floorShaderProgram);
 
-    //Logger::Info("main", "Finished compiling shader program with ID: " + std::to_string(basicShaderProgram.id));
-
     app.Run();
-
     return 0;
 }
