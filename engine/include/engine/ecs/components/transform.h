@@ -70,10 +70,4 @@ public:
     static glm::mat4 ComposeTransforms(const glm::mat4 &parentTransform, const glm::mat4 &childTransform);
 };
 
-class TransformSerializer : public ComponentSerializer {
-public:
-    static void Serialize(JsonArchive& archive, const Transform& transform);
-    static void Deserialize(JsonArchive& archive, Transform& transform);
-};
-
 } // namespace falling

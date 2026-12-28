@@ -16,31 +16,12 @@ namespace falling {
  */
 struct ComponentInfo {
     std::string type;
-    std::function<void(JsonArchive&, const Component&)> serializeFunc;
-    std::function<void(JsonArchive&, Component&)> deserializeFunc;
     std::function<void(Entity, Component*)> onCreateFunc;
     std::function<void(Entity, Component*)> onDestroyFunc;
 };
 
 class ECSComponentRegistry {
 public:
-    template <typename T>
-    void RegisterSerialization(
-        void (*serializeFunc)(JsonArchive&, const T&),
-        void (*deserializeFunc)(JsonArchive&, T&)
-    ) {
-        ComponentInfo& info = EnsureComponentInfo<T>();
-        if (info.serializeFunc || info.deserializeFunc) {
-            throw std::runtime_error("Serialization already registered: " + info.type);
-        }
-        info.serializeFunc = [serializeFunc](JsonArchive& archive, const Component& component) {
-                serializeFunc(archive, static_cast<const T&>(component));
-            };
-        info.deserializeFunc = [deserializeFunc](JsonArchive& archive, Component& component) {
-                deserializeFunc(archive, static_cast<T&>(component));
-            };
-    }
-
     template <typename T>
     void RegisterLifecycle(
         std::function<void(Entity, T*)> onCreate,

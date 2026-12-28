@@ -161,10 +161,6 @@ void TFOps::UpdateWorldMatrices(EcsManager &ecs) {
         stack.push_back({&root,true });
     }
 
-    // UUID rootUUID = ecs.GetScene();
-    // Transform * rootT = ecs.GetComponent<Transform>(rootUUID);
-    // stack.push_back({rootT,false});
-    
     while (stack.size() > 0) {
         auto cur = stack.back();
         stack.pop_back();

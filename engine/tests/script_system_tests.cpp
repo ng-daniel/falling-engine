@@ -375,29 +375,6 @@ void TestRegistrationDuringUpdate() {
     assert(LateRegisteredScript::updates == 1);
 }
 
-void SerializeCounter(JsonArchive&, const CounterScript&) {}
-void DeserializeCounter(JsonArchive&, CounterScript&) {}
-
-void TestRegistrationPreservesSerialization() {
-    ECSComponentRegistry registry;
-    registry.RegisterSerialization<CounterScript>(SerializeCounter, DeserializeCounter);
-    registry.RegisterLifecycle<CounterScript>([](Entity, CounterScript*) {}, [](Entity, CounterScript*) {});
-    const ComponentInfo* info = registry.GetComponentInfo("CounterScript");
-    assert(info && info->serializeFunc && info->deserializeFunc);
-    assert(info->onCreateFunc && info->onDestroyFunc);
-
-    registry.RegisterLifecycle<CounterScript>({}, {});
-    assert(info->serializeFunc && info->deserializeFunc);
-    assert(!info->onCreateFunc && !info->onDestroyFunc);
-
-    ECSComponentRegistry scriptFirst;
-    scriptFirst.RegisterLifecycle<CounterScript>([](Entity, CounterScript*) {}, [](Entity, CounterScript*) {});
-    scriptFirst.RegisterSerialization<CounterScript>(SerializeCounter, DeserializeCounter);
-    info = scriptFirst.GetComponentInfo("CounterScript");
-    assert(info && info->serializeFunc && info->deserializeFunc);
-    assert(info->onCreateFunc && info->onDestroyFunc);
-}
-
 void TestInputFromScript() {
     EcsManager ecs;
     AssetManager assets(EmptyAssetRoot());
@@ -414,22 +391,6 @@ void TestInputFromScript() {
     assert(script->sawKeyDown);
 }
 
-// void TestSceneSaveSkipsRuntimeScript() {
-//     EcsManager ecs;
-//     ecs.RegisterComponents();
-//     const Entity entity = *ecs.CreateEntity();
-//     AssetManager assets(EmptyAssetRoot());
-//     InputManager input;
-//     WindowManager window;
-//     ScriptManager scripts(ecs, assets, input, window);
-//     scripts.RegisterScript<CounterScript>();
-//     ecs.AddComponent<CounterScript>(entity);
-
-//     const SceneAsset scene = ECSSceneService::BuildSceneFromEntities(ecs, entity.entityId);
-//     assert(scene.entities.size() == 1);
-//     assert(scene.entities[0].components.size() == 1);
-//     assert(scene.entities[0].components[0].type == "Transform");
-// }
 }
 
 int main() {
@@ -440,7 +401,5 @@ int main() {
     TestRegistrationAfterExistingComponent();
     TestDeferredRemovalDuringUpdate();
     TestRegistrationDuringUpdate();
-    TestRegistrationPreservesSerialization();
     TestInputFromScript();
-    // TestSceneSaveSkipsRuntimeScript();
 }

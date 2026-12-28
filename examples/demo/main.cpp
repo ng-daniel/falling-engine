@@ -110,9 +110,6 @@ int main() {
     Application app = Application("./examples/demo/assets");
 
     EcsManager& ecsManager = app.GetECSManager();
-    Entity * rootEntity = ecsManager.GetEntity(ecsManager.CreateEntity()->entityId);
-    ecsManager.SetScene(*rootEntity);
-    
     AssetManager& assetManager = app.GetAssetManager();
     ScriptManager& scriptManager = app.GetScriptSystem();
 

@@ -135,7 +135,6 @@ namespace {
     WorldScene BuildWorldScene(EcsManager& ecs, float parentScale) {
         const Entity root = *ecs.CreateEntity();
         const WorldScene scene{ *ecs.CreateEntity(), *ecs.CreateEntity() };
-        ecs.SetScene(*ecs.GetEntity(root.entityId));
         ecs.Parent(*ecs.GetEntity(root.entityId), *ecs.GetEntity(scene.parent.entityId));
         ecs.Parent(*ecs.GetEntity(scene.parent.entityId), *ecs.GetEntity(scene.child.entityId));
 

@@ -20,11 +20,6 @@ public:
 
 	const Entity * CreateEntity();
 
-	/**
-	 * IMPORTANT: only used by the scene serializer/builder, do NOT use anywhere else
-	 */
-	const Entity * CreateEntity(UUID entityId, std::string name);
-	
 	/** @brief Queues an entity for destruction at the next FlushRemovals call. */
 	void DestroyEntity(Entity entity);
 	/**
@@ -42,21 +37,6 @@ public:
     /// COMPONENT OPS
     /// pretty self explanatory these ones
     /// ----------------------------------------------
-
-	// /**
-	//  * @brief This is only used by scene serializer/builder
-	//  * DNI for now idk what im gonna do with scene serialization
-	//  * 
-	//  * @param entity 
-	//  * @param type 
-	//  * @return Component* 
-	//  */
-	// Component * AddComponent(const Entity& entity, const std::string& type) {
-	// 	if (type == "Transform") {
-	// 		return AddComponent<Transform>(entity);
-	// 	}
-	// 	return nullptr;
-	// }
 
 	template <typename T>
 	T * AddComponent(UUID uuid) {
@@ -189,15 +169,6 @@ public:
 		return warehouse.GetEntityComponentView<T>();
 	}
 
-	/// COMPONENT REGISTRATION
-	/// ----------------------------------------------
-
-	/**
-	 * @brief All component type registrations are hardcoded
-	 * Maybe I make a better version if I can think of one 
-	 */
-	void RegisterComponents();
-
 	/// HIERARCHY OPS
 	/// ----------------------------------------------
 
@@ -212,11 +183,8 @@ public:
 	Entity* GetParent(Entity& child);
 	std::vector<Entity*> GetChildren(Entity& parent);
 
-	/// SCENE OPS
+	/// CAMERA OPS
 	/// ----------------------------------------------
-
-	void SetScene(Entity& entity);
-	UUID GetScene();
 
 	void SetMainCamera(const Entity& entity) { mainCameraId = entity.entityId; }
 	UUID GetMainCamera() const { return mainCameraId; }
