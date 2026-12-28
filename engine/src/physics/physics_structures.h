@@ -1,6 +1,6 @@
 #pragma once
 
-#include "falling/ecs/ecs_runtime_id.h"
+#include "falling/entities/entity_index.h"
 #include "physics/narrowphase.h"
 #include <array>
 #include <cstdint>
@@ -66,8 +66,8 @@ struct ContactCache {
  * @brief Two colliders whose fat AABBs overlap, stored with a < b.
  */
 struct ColliderPair {
-    ECS_RID a = INVALID_ECS_RID;
-    ECS_RID b = INVALID_ECS_RID;
+    EntityIndex a = INVALID_ENTITY_INDEX;
+    EntityIndex b = INVALID_ENTITY_INDEX;
 
     ContactCache cache; // last tick's contact points and impulses, for warm starting
 

@@ -10,7 +10,7 @@ namespace falling {
  * 
  * @param id 
  */
-void PairCache::Invalidate(ECS_RID id) {
+void PairCache::Invalidate(EntityIndex id) {
     if (id >= dirty.size()) {
         dirty.resize(static_cast<size_t>(id) + 1, 0);
     }
@@ -62,7 +62,7 @@ void PairCache::Update(std::span<const ColliderPair> found) {
     pairs.erase(dirtyBegin, pairs.end());
     pairs.insert(pairs.end(), merged.begin(), merged.end());
 
-    for (const ECS_RID id : dirtyIds) {
+    for (const EntityIndex id : dirtyIds) {
         dirty[id] = 0;
     }
     dirtyIds.clear();

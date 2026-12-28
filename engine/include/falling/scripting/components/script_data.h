@@ -1,7 +1,7 @@
 #pragma once
 
-#include "falling/ecs/components/component.h"
-#include "falling/ecs/ecs_structures.h"
+#include "falling/entities/components/component.h"
+#include "falling/entities/entity.h"
 
 namespace falling {
 

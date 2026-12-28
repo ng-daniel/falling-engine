@@ -5,8 +5,8 @@
 #include "physics/narrowphase.h"
 #include "falling/physics/components/sphere_collider.h"
 #include "falling/physics/components/box_collider.h"
-#include "falling/ecs/components/transform.h"
-#include "falling/ecs/tfops.h"
+#include "falling/entities/components/transform.h"
+#include "falling/entities/tfops.h"
 #include "falling/utils/transform_utils.h"
 #include "falling/debug/profiler.h"
 #include <algorithm>
@@ -17,18 +17,18 @@
 
 namespace falling {
 
-PhysicsManager::PhysicsManager(EcsManager& ecsManager, const PhysicsConfig& config)
-    : ecsManager(ecsManager), config(config) {
-    ECSComponentRegistry& registry = ecsManager.GetComponentRegistry();
+PhysicsManager::PhysicsManager(EntityManager& entityManager, const PhysicsConfig& config)
+    : entityManager(entityManager), config(config) {
+    ComponentRegistry& registry = entityManager.GetComponentRegistry();
 
     registry.RegisterLifecycle<Rigidbody>(
         [this](Entity entity, Rigidbody* rb) {
-            const ECS_RID rid = entity.index;
+            const EntityIndex rid = entity.index;
             const Pose pose = ComputeHierarchyWorldPose(rid);
             rb->position = pose.position;
             rb->rotation = pose.rotation;
             rb->scale = pose.scale;
-            if (const Transform* transform = this->ecsManager.GetComponentUnchecked<Transform>(rid)) {
+            if (const Transform* transform = this->entityManager.GetComponentUnchecked<Transform>(rid)) {
                 rb->prevLocalPosition = transform->GetLocalPosition();
                 rb->prevLocalRotation = transform->GetLocalRotation();
                 rb->prevLocalScale = transform->GetLocalScale();
@@ -40,7 +40,7 @@ PhysicsManager::PhysicsManager(EcsManager& ecsManager, const PhysicsConfig& conf
 
     registry.RegisterLifecycle<SphereCollider>(
         [this](Entity entity, SphereCollider* sphere) {
-            const ECS_RID rid = entity.index;
+            const EntityIndex rid = entity.index;
             AddCollider(rid, ColliderType::Sphere, ComputeSphereAABB(GetColliderPose(rid), *sphere));
         },
         [this](Entity entity, SphereCollider*) {
@@ -50,7 +50,7 @@ PhysicsManager::PhysicsManager(EcsManager& ecsManager, const PhysicsConfig& conf
 
     registry.RegisterLifecycle<BoxCollider>(
         [this](Entity entity, BoxCollider* box) {
-            const ECS_RID rid = entity.index;
+            const EntityIndex rid = entity.index;
             AddCollider(rid, ColliderType::Box, ComputeBoxAABB(GetColliderPose(rid), *box));
         },
         [this](Entity entity, BoxCollider*) {
@@ -61,13 +61,13 @@ PhysicsManager::PhysicsManager(EcsManager& ecsManager, const PhysicsConfig& conf
 
 PhysicsManager::~PhysicsManager() {
     // unregister create/destroy hooks
-    ECSComponentRegistry& registry = ecsManager.GetComponentRegistry();
+    ComponentRegistry& registry = entityManager.GetComponentRegistry();
     registry.RegisterLifecycle<Rigidbody>({}, {});
     registry.RegisterLifecycle<SphereCollider>({}, {});
     registry.RegisterLifecycle<BoxCollider>({}, {});
 }
 
-void PhysicsManager::AddCollider(ECS_RID rid, ColliderType type, const AABB& aabb) {
+void PhysicsManager::AddCollider(EntityIndex rid, ColliderType type, const AABB& aabb) {
     if (rid >= colliderTypes.size()) {
         colliderTypes.resize(static_cast<size_t>(rid) + 1, ColliderType::NoCollider);
     }
@@ -80,7 +80,7 @@ void PhysicsManager::AddCollider(ECS_RID rid, ColliderType type, const AABB& aab
     UpdateInertia(rid);
 }
 
-void PhysicsManager::RemoveCollider(ECS_RID rid, ColliderType type) {
+void PhysicsManager::RemoveCollider(EntityIndex rid, ColliderType type) {
     if (GetColliderType(rid) != type) {
         return; // a rejected duplicate, the leaf belongs to the entity's other collider
     }
@@ -94,8 +94,8 @@ void PhysicsManager::RemoveCollider(ECS_RID rid, ColliderType type) {
  * @brief Solid sphere: 2/5 r^2 about every axis.
  * Solid box: 1/12 (w^2 + d^2) about each axis, which is 1/3 (h1^2 + h2^2) in half extents.
  */
-void PhysicsManager::UpdateInertia(ECS_RID rid) {
-    Rigidbody* rb = ecsManager.GetComponentUnchecked<Rigidbody>(rid);
+void PhysicsManager::UpdateInertia(EntityIndex rid) {
+    Rigidbody* rb = entityManager.GetComponentUnchecked<Rigidbody>(rid);
     if (!rb) {
         return;
     }
@@ -104,12 +104,12 @@ void PhysicsManager::UpdateInertia(ECS_RID rid) {
     glm::vec3 inertiaPerMass(0.4f); // unit sphere
     switch (GetColliderType(rid)) {
         case ColliderType::Sphere: {
-            const float radius = ScaledRadius(pose, *ecsManager.GetComponentUnchecked<SphereCollider>(rid));
+            const float radius = ScaledRadius(pose, *entityManager.GetComponentUnchecked<SphereCollider>(rid));
             inertiaPerMass = glm::vec3(0.4f * radius * radius);
             break;
         }
         case ColliderType::Box: {
-            const glm::vec3 h = ScaledHalfExtents(pose, *ecsManager.GetComponentUnchecked<BoxCollider>(rid));
+            const glm::vec3 h = ScaledHalfExtents(pose, *entityManager.GetComponentUnchecked<BoxCollider>(rid));
             const glm::vec3 h2 = h * h;
             inertiaPerMass = glm::vec3(h2.y + h2.z, h2.x + h2.z, h2.x + h2.y) / 3.0f;
             break;
@@ -123,9 +123,9 @@ void PhysicsManager::UpdateInertia(ECS_RID rid) {
 /**
  * @brief Computes the world pose from the scene hierarchy.
  */
-PhysicsManager::Pose PhysicsManager::ComputeHierarchyWorldPose(ECS_RID rid) {
+PhysicsManager::Pose PhysicsManager::ComputeHierarchyWorldPose(EntityIndex rid) {
     const TransformDecomposition world = TransformUtils::Decompose(
-        ecsManager.ComputeWorldMatrix(rid)
+        entityManager.ComputeWorldMatrix(rid)
     );
     return Pose{ world.translation, world.rotation, world.scale };
 }
@@ -134,11 +134,11 @@ PhysicsManager::Pose PhysicsManager::ComputeHierarchyWorldPose(ECS_RID rid) {
  * @brief A collider follows its entity's rigidbody if it has one, otherwise it is
  * static at the entity's current world pose.
  */
-PhysicsManager::Pose PhysicsManager::GetColliderPose(ECS_RID rid) {
-    return GetColliderPose(rid, ecsManager.GetComponentUnchecked<Rigidbody>(rid));
+PhysicsManager::Pose PhysicsManager::GetColliderPose(EntityIndex rid) {
+    return GetColliderPose(rid, entityManager.GetComponentUnchecked<Rigidbody>(rid));
 }
 
-PhysicsManager::Pose PhysicsManager::GetColliderPose(ECS_RID rid, const Rigidbody* rb) {
+PhysicsManager::Pose PhysicsManager::GetColliderPose(EntityIndex rid, const Rigidbody* rb) {
     if (rb) {
         return Pose{
             rb->position,
@@ -158,10 +158,10 @@ PhysicsManager::Pose PhysicsManager::GetColliderPose(ECS_RID rid, const Rigidbod
  * @param rb 
  * @return std::optional<ColliderShape> 
  */
-std::optional<ColliderShape> PhysicsManager::BuildShape(ECS_RID rid, const Rigidbody* rb) {
+std::optional<ColliderShape> PhysicsManager::BuildShape(EntityIndex rid, const Rigidbody* rb) {
     switch (GetColliderType(rid)) {
         case ColliderType::Sphere: {
-            const SphereCollider* sphere = ecsManager.GetComponentUnchecked<SphereCollider>(rid);
+            const SphereCollider* sphere = entityManager.GetComponentUnchecked<SphereCollider>(rid);
             const Pose pose = GetColliderPose(rid, rb);
             return SphereShape{
                 ColliderCenter(pose, sphere->relativeOrigin),
@@ -169,7 +169,7 @@ std::optional<ColliderShape> PhysicsManager::BuildShape(ECS_RID rid, const Rigid
             };
         }
         case ColliderType::Box: {
-            const BoxCollider* box = ecsManager.GetComponentUnchecked<BoxCollider>(rid);
+            const BoxCollider* box = entityManager.GetComponentUnchecked<BoxCollider>(rid);
             const Pose pose = GetColliderPose(rid, rb);
             return BoxShape{
                 ColliderCenter(pose, box->relativeOrigin),
@@ -237,7 +237,7 @@ void PhysicsManager::Update(float dt) {
 }
 
 void PhysicsManager::Tick() {
-    EntityComponentView view = ecsManager.GetEntityComponentView<Rigidbody>();
+    EntityComponentView view = entityManager.GetEntityComponentView<Rigidbody>();
     
     /// RESOLVE FORCES
     /// -------------------------
@@ -278,8 +278,8 @@ void PhysicsManager::Tick() {
             const ContactCache previous = pair.cache;
             pair.cache = ContactCache{};
 
-            Rigidbody* rbA = ecsManager.GetComponentUnchecked<Rigidbody>(pair.a);
-            Rigidbody* rbB = ecsManager.GetComponentUnchecked<Rigidbody>(pair.b);
+            Rigidbody* rbA = entityManager.GetComponentUnchecked<Rigidbody>(pair.a);
+            Rigidbody* rbB = entityManager.GetComponentUnchecked<Rigidbody>(pair.b);
             if (!rbA && !rbB) {
                 continue;
             }
@@ -333,27 +333,27 @@ void PhysicsManager::Tick() {
 
     {
         ProfileScope scope("Update Positions");
-        for (auto [entity, rb] : ecsManager.GetEntityComponentView<Rigidbody>()) {
+        for (auto [entity, rb] : entityManager.GetEntityComponentView<Rigidbody>()) {
             Rigidbody::Integrate(rb, PHYS_DT);
         }
     }
     
     {
         ProfileScope scope("Secondary Physics Delta");    
-        for (auto [entity, sphere] : ecsManager.GetEntityComponentView<SphereCollider>()) {
+        for (auto [entity, sphere] : entityManager.GetEntityComponentView<SphereCollider>()) {
             if (GetColliderType(entity.index) != ColliderType::Sphere) {
                 continue; // rejected duplicate collider
             }
-            const Rigidbody* rb = ecsManager.GetComponentUnchecked<Rigidbody>(entity.index);
+            const Rigidbody* rb = entityManager.GetComponentUnchecked<Rigidbody>(entity.index);
             const glm::vec3 displacement = rb ? rb->velocity * PHYS_DT : glm::vec3(0.0f);
             AABB aabb = ComputeSphereAABB(GetColliderPose(entity.index), sphere);
             bvh.Move(entity.index, aabb, displacement);
         }
-        for (auto [entity, box] : ecsManager.GetEntityComponentView<BoxCollider>()) {
+        for (auto [entity, box] : entityManager.GetEntityComponentView<BoxCollider>()) {
             if (GetColliderType(entity.index) != ColliderType::Box) {
                 continue; // rejected duplicate collider
             }
-            const Rigidbody* rb = ecsManager.GetComponentUnchecked<Rigidbody>(entity.index);
+            const Rigidbody* rb = entityManager.GetComponentUnchecked<Rigidbody>(entity.index);
             const glm::vec3 displacement = rb ? rb->velocity * PHYS_DT : glm::vec3(0.0f);
             AABB aabb = ComputeBoxAABB(GetColliderPose(entity.index), box);
             bvh.Move(entity.index, aabb, displacement);
@@ -363,7 +363,7 @@ void PhysicsManager::Tick() {
 
 void PhysicsManager::Broadphase() {
     bvh.UpdatePairs(foundPairs, movedIds);
-    for (const ECS_RID id : movedIds) {
+    for (const EntityIndex id : movedIds) {
         pairCache.Invalidate(id);
     }
     pairCache.Update(foundPairs);
@@ -378,21 +378,21 @@ void PhysicsManager::Broadphase() {
  * dont do it you freak
  */
 void PhysicsManager::SyncToTransforms() {
-    EntityComponentView view = ecsManager.GetEntityComponentView<Rigidbody>();
+    EntityComponentView view = entityManager.GetEntityComponentView<Rigidbody>();
     for (auto [entity, rb] : view) {
-        Transform& transform = *ecsManager.GetComponentUnchecked<Transform>(entity.index);
+        Transform& transform = *entityManager.GetComponentUnchecked<Transform>(entity.index);
 
-        TFOps::SetWorldPosition(ecsManager, transform, rb.position);
-        TFOps::SetWorldRotation(ecsManager, transform, rb.rotation);
+        TFOps::SetWorldPosition(entityManager, transform, rb.position);
+        TFOps::SetWorldRotation(entityManager, transform, rb.rotation);
         rb.prevLocalPosition = transform.GetLocalPosition();
         rb.prevLocalRotation = transform.GetLocalRotation();
     }
 }
 
 void PhysicsManager::SyncFromTransforms() {
-    EntityComponentView view = ecsManager.GetEntityComponentView<Rigidbody>();
+    EntityComponentView view = entityManager.GetEntityComponentView<Rigidbody>();
     for (auto [entity, rb] : view) {
-        const Transform& transform = *ecsManager.GetComponentUnchecked<Transform>(entity.index);
+        const Transform& transform = *entityManager.GetComponentUnchecked<Transform>(entity.index);
 
         // a scale edit resizes the collider, and with it the inertia. like position, the cached
         // world scale is only read after an edit, since it is valid once the main loop has synced it

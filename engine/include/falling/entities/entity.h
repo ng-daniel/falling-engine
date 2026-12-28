@@ -1,6 +1,6 @@
 #pragma once
 
-#include "falling/ecs/ecs_runtime_id.h"
+#include "falling/entities/entity_index.h"
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -9,14 +9,14 @@
 namespace falling {
 
 struct Entity {
-    ECS_RID index = INVALID_ECS_RID; // slot in the ECS component arrays
-    std::uint32_t generation = 0;    // how many earlier entities used the slot
+    EntityIndex index = INVALID_ENTITY_INDEX; // slot in the ECS component arrays
+    std::uint32_t generation = 0;             // how many earlier entities used the slot
 
     bool operator==(const Entity&) const = default;
 };
 
 template <typename T>
-class EcsComponentArray;
+class ComponentArray;
 
 /**
  * @brief Iterates a snapshot of the current dense component count.
@@ -62,7 +62,7 @@ struct EntityComponentView {
     size_t size() const { return count; }
     bool empty() const { return count == 0; }
 
-    EcsComponentArray<T>* array = nullptr;
+    ComponentArray<T>* array = nullptr;
     size_t count = 0;
 };
 

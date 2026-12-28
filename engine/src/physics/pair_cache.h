@@ -1,6 +1,6 @@
 #pragma once
 
-#include "falling/ecs/ecs_runtime_id.h"
+#include "falling/entities/entity_index.h"
 #include "physics/physics_structures.h"
 #include <cstdint>
 #include <span>
@@ -22,7 +22,7 @@ public:
     /**
      * @brief Marks a collider whose pairs may have changed (moved, inserted or removed).
      */
-    void Invalidate(ECS_RID id);
+    void Invalidate(EntityIndex id);
 
     /**
      * @brief Replaces every pair involving an invalidated collider with found, which
@@ -42,11 +42,11 @@ public:
 
 private:
     std::vector<ColliderPair> pairs;
-    std::vector<uint8_t> dirty;     // indexed by ECS_RID, grown on demand
-    std::vector<ECS_RID> dirtyIds;  // which dirty flags to reset, so Update never scans all of dirty
+    std::vector<uint8_t> dirty;     // indexed by EntityIndex, grown on demand
+    std::vector<EntityIndex> dirtyIds;  // which dirty flags to reset, so Update never scans all of dirty
     std::vector<ColliderPair> merged; // Update scratch: sorted found pairs with carried-over contact caches
 
-    bool IsDirty(ECS_RID id) const { return id < dirty.size() && dirty[id]; }
+    bool IsDirty(EntityIndex id) const { return id < dirty.size() && dirty[id]; }
 };
 
 } // namespace falling

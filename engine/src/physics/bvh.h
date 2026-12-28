@@ -1,6 +1,6 @@
 #pragma once
 
-#include "falling/ecs/ecs_runtime_id.h"
+#include "falling/entities/entity_index.h"
 #include "physics/physics_structures.h"
 #include <glm/vec3.hpp>
 #include <cstdint>
@@ -27,7 +27,7 @@ struct BVHNodeHandle {
 };
 
 struct BVHNode {
-    ECS_RID entityId = INVALID_ECS_RID;
+    EntityIndex entityId = INVALID_ENTITY_INDEX;
     AABB bounds;
 
     BVHIndex parent = INVALID_BVH_INDEX;        // parent if active, free list prev if free
@@ -64,10 +64,10 @@ public:
         return aabb;
     }
 
-    void Insert(ECS_RID id, const AABB& tight);
-    void Remove(ECS_RID id);
-    void Move(ECS_RID id, const AABB& tight, glm::vec3 displacement = glm::vec3(0.0f));
-    void Query(const AABB& bounds, std::vector<ECS_RID>& results);
+    void Insert(EntityIndex id, const AABB& tight);
+    void Remove(EntityIndex id);
+    void Move(EntityIndex id, const AABB& tight, glm::vec3 displacement = glm::vec3(0.0f));
+    void Query(const AABB& bounds, std::vector<EntityIndex>& results);
 
     /**
      * @brief Queries every leaf whose fat AABB changed (inserted or reinserted) since the
@@ -80,12 +80,12 @@ public:
      * @note Pairs between two leaves that did not move are not reported,
      * since this means their fat AABBs have not changed ie. no possible new overlap pair
      */
-    void UpdatePairs(std::vector<ColliderPair>& outPairs, std::vector<ECS_RID>& outMoved);
+    void UpdatePairs(std::vector<ColliderPair>& outPairs, std::vector<EntityIndex>& outMoved);
 
     // read-only diagnostics
     bool Validate() const;  // checks structural invariants, logs the first violation found
     int Height() const;     // height of the root, -1 if empty
-    std::optional<AABB> GetFatAABB(ECS_RID id) const; // stored (fat) bounds, nullopt if id is not in the tree
+    std::optional<AABB> GetFatAABB(EntityIndex id) const; // stored (fat) bounds, nullopt if id is not in the tree
 
     int lastQueryVisitedNodeCount = 0;
 
@@ -97,7 +97,7 @@ private:
     // node pool with an implicit free list, doubles when exhausted.
     // growth invalidates BVHNode references, so never hold one across AllocateNode
     std::vector<BVHNode> nodes = std::vector<BVHNode>(INITIAL_CAPACITY);
-    std::unordered_map<ECS_RID, BVHNodeHandle> handles;
+    std::unordered_map<EntityIndex, BVHNodeHandle> handles;
 
     std::vector<BVHIndex> stack; // temporary stack for tree traversal
                                  // used by query ops
@@ -135,7 +135,7 @@ private:
     void InsertLeaf(BVHIndex leaf);
     void MarkMoved(BVHIndex leaf);
     void RemoveLeaf(BVHIndex leaf);
-    BVHIndex FindLeaf(ECS_RID id, const char* caller) const;
+    BVHIndex FindLeaf(EntityIndex id, const char* caller) const;
 
     bool IsLeaf(BVHIndex nodeIndex) const;
 

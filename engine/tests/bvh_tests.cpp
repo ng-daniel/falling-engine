@@ -46,8 +46,8 @@ namespace {
         std::uniform_real_distribution<float> position(-100.0f, 100.0f);
         std::uniform_real_distribution<float> extent(0.1f, 3.0f);
 
-        constexpr ECS_RID count = 1000;
-        for (ECS_RID id = 0; id < count; ++id) {
+        constexpr EntityIndex count = 1000;
+        for (EntityIndex id = 0; id < count; ++id) {
             bvh.Insert(id, Box(
                 glm::vec3(position(rng), position(rng), position(rng)),
                 glm::vec3(extent(rng), extent(rng), extent(rng))
@@ -55,25 +55,25 @@ namespace {
             assert(bvh.Validate());
         }
 
-        std::vector<ECS_RID> ids(count);
-        for (ECS_RID id = 0; id < count; ++id) {
+        std::vector<EntityIndex> ids(count);
+        for (EntityIndex id = 0; id < count; ++id) {
             ids[id] = id;
         }
         std::shuffle(ids.begin(), ids.end(), rng);
-        const std::vector<ECS_RID> removed(ids.begin(), ids.begin() + count / 2);
+        const std::vector<EntityIndex> removed(ids.begin(), ids.begin() + count / 2);
 
-        for (ECS_RID id : removed) {
+        for (EntityIndex id : removed) {
             bvh.Remove(id);
             assert(bvh.Validate());
         }
-        for (ECS_RID id : removed) {
+        for (EntityIndex id : removed) {
             bvh.Insert(id, Box(
                 glm::vec3(position(rng), position(rng), position(rng)),
                 glm::vec3(extent(rng), extent(rng), extent(rng))
             ));
             assert(bvh.Validate());
         }
-        for (ECS_RID id = 0; id < count; ++id) {
+        for (EntityIndex id = 0; id < count; ++id) {
             bvh.Remove(id);
         }
         assert(bvh.Validate());
@@ -84,8 +84,8 @@ namespace {
     // incremental SAH insertion; without rotations the tree becomes a chain.
     void TestSortedLineStaysShallow() {
         BVH bvh;
-        constexpr ECS_RID count = 1024;
-        for (ECS_RID id = 0; id < count; ++id) {
+        constexpr EntityIndex count = 1024;
+        for (EntityIndex id = 0; id < count; ++id) {
             bvh.Insert(id, Box(glm::vec3(float(id) * 2.0f, 0.0f, 0.0f), glm::vec3(0.5f)));
         }
         assert(bvh.Validate());
@@ -100,15 +100,15 @@ namespace {
     // the pool starts at 8192 nodes; 5000 leaves need 9999, forcing a grow mid-insert
     void TestGrowsPastInitialCapacity() {
         BVH bvh;
-        constexpr ECS_RID count = 5000;
-        for (ECS_RID id = 0; id < count; ++id) {
+        constexpr EntityIndex count = 5000;
+        for (EntityIndex id = 0; id < count; ++id) {
             const float x = static_cast<float>(id % 100) * 3.0f;
             const float z = static_cast<float>(id / 100) * 3.0f;
             bvh.Insert(id, Box(glm::vec3(x, 0.0f, z), glm::vec3(1.0f)));
         }
         assert(bvh.Validate());
 
-        for (ECS_RID id = 0; id < count; ++id) {
+        for (EntityIndex id = 0; id < count; ++id) {
             bvh.Remove(id);
         }
         assert(bvh.Validate());
@@ -117,8 +117,8 @@ namespace {
 }
 
 namespace {
-    std::vector<ECS_RID> QuerySorted(BVH& bvh, const AABB& bounds) {
-        std::vector<ECS_RID> results;
+    std::vector<EntityIndex> QuerySorted(BVH& bvh, const AABB& bounds) {
+        std::vector<EntityIndex> results;
         bvh.Query(bounds, results);
         std::sort(results.begin(), results.end());
         return results;
@@ -144,10 +144,10 @@ namespace {
 
         // straddles the gap between 1 and 2, contains neither
         assert((QuerySorted(bvh, Box(glm::vec3(1.5f, 0.0f, 0.0f), glm::vec3(0.8f)))
-            == std::vector<ECS_RID>{ 1, 2 }));
+            == std::vector<EntityIndex>{ 1, 2 }));
         // small box inside leaf 3
         assert((QuerySorted(bvh, Box(glm::vec3(20.0f, 0.0f, 0.0f), glm::vec3(0.1f)))
-            == std::vector<ECS_RID>{ 3 }));
+            == std::vector<EntityIndex>{ 3 }));
         // empty space
         assert(QuerySorted(bvh, Box(glm::vec3(10.0f, 0.0f, 0.0f), glm::vec3(1.0f))).empty());
         // overlapping on x only is not an overlap
@@ -157,9 +157,9 @@ namespace {
     void TestQueryAppends() {
         BVH bvh;
         bvh.Insert(1, Box(glm::vec3(0.0f), glm::vec3(1.0f)));
-        std::vector<ECS_RID> results{ 99 };
+        std::vector<EntityIndex> results{ 99 };
         bvh.Query(Box(glm::vec3(0.0f), glm::vec3(1.0f)), results);
-        assert((results == std::vector<ECS_RID>{ 99, 1 }));
+        assert((results == std::vector<EntityIndex>{ 99, 1 }));
     }
 
     // the fat margin, measured through the public padding function so tests track its value
@@ -182,7 +182,7 @@ namespace {
 
         // only the old fat box reaches past x = -1 - m/2, where a refit box would start
         assert((QuerySorted(bvh, XSlab(-1.0f - 0.9f * m, -1.0f - 0.8f * m))
-            == std::vector<ECS_RID>{ 1 }));
+            == std::vector<EntityIndex>{ 1 }));
     }
 
     void TestMoveOutsideFatMarginReinserts() {
@@ -196,12 +196,12 @@ namespace {
 
         assert(QuerySorted(bvh, Box(glm::vec3(0.0f), glm::vec3(0.5f))).empty());
         assert((QuerySorted(bvh, Box(glm::vec3(target, 0.0f, 0.0f), glm::vec3(0.5f)))
-            == std::vector<ECS_RID>{ 1 }));
+            == std::vector<EntityIndex>{ 1 }));
 
         // fat box ends at target + 1 + m on x: padded once, not twice
         const float edge = target + 1.0f;
         assert((QuerySorted(bvh, XSlab(edge + 0.5f * m, edge + 0.8f * m))
-            == std::vector<ECS_RID>{ 1 }));
+            == std::vector<EntityIndex>{ 1 }));
         assert(QuerySorted(bvh, XSlab(edge + 1.2f * m, edge + 1.5f * m)).empty());
     }
 
@@ -213,7 +213,7 @@ namespace {
         assert(bvh.Validate());
         assert(bvh.Height() == 0);
         assert((QuerySorted(bvh, Box(glm::vec3(10.0f, 0.0f, 0.0f), glm::vec3(0.5f)))
-            == std::vector<ECS_RID>{ 1 }));
+            == std::vector<EntityIndex>{ 1 }));
         assert(QuerySorted(bvh, Box(glm::vec3(0.0f), glm::vec3(0.5f))).empty());
     }
 
@@ -226,18 +226,18 @@ namespace {
         assert(bvh.Validate());
         assert(bvh.Height() == 1);
         assert((QuerySorted(bvh, Box(glm::vec3(-10.0f, 0.0f, 0.0f), glm::vec3(0.5f)))
-            == std::vector<ECS_RID>{ 1 }));
+            == std::vector<EntityIndex>{ 1 }));
     }
 
     // handles stay valid across many reinserting moves
     void TestMoveThenRemove() {
         BVH bvh;
-        constexpr ECS_RID count = 64;
-        for (ECS_RID id = 0; id < count; ++id) {
+        constexpr EntityIndex count = 64;
+        for (EntityIndex id = 0; id < count; ++id) {
             bvh.Insert(id, Box(glm::vec3(float(id) * 3.0f, 0.0f, 0.0f), glm::vec3(1.0f)));
         }
         for (int step = 1; step <= 50; ++step) {
-            for (ECS_RID id = 0; id < count; ++id) {
+            for (EntityIndex id = 0; id < count; ++id) {
                 bvh.Move(id, Box(
                     glm::vec3(float(id) * 3.0f, float(step) * 5.0f, 0.0f),
                     glm::vec3(1.0f)
@@ -245,7 +245,7 @@ namespace {
             }
             assert(bvh.Validate());
         }
-        for (ECS_RID id = 0; id < count; ++id) {
+        for (EntityIndex id = 0; id < count; ++id) {
             bvh.Remove(id);
         }
         assert(bvh.Validate());
@@ -282,14 +282,14 @@ namespace {
         // stretched box ends at start + 1 + m + 4s on x
         const float farEdge = start + 1.0f + m + 4.0f * s;
         const AABB farProbe = XSlab(farEdge - 0.05f, farEdge - 0.01f);
-        assert((QuerySorted(bvh, farProbe) == std::vector<ECS_RID>{ 1 }));
+        assert((QuerySorted(bvh, farProbe) == std::vector<EntityIndex>{ 1 }));
 
         for (int step = 1; step <= 3; ++step) {
             const float x = start + float(step) * s;
             bvh.Move(1, Box(glm::vec3(x, 0.0f, 0.0f), glm::vec3(1.0f)), displacement);
             assert(bvh.Validate());
             // a rebuild would have moved the far edge to x + 1 + m + 4s
-            assert((QuerySorted(bvh, farProbe) == std::vector<ECS_RID>{ 1 }));
+            assert((QuerySorted(bvh, farProbe) == std::vector<EntityIndex>{ 1 }));
             assert(QuerySorted(bvh, XSlab(farEdge + 0.01f, farEdge + 0.05f)).empty());
         }
     }
@@ -310,9 +310,9 @@ namespace {
         std::uniform_real_distribution<float> step(-2.0f, 2.0f);
         std::uniform_real_distribution<float> extent(0.2f, 2.0f);
 
-        constexpr ECS_RID count = 500;
+        constexpr EntityIndex count = 500;
         std::vector<AABB> tight(count);
-        for (ECS_RID id = 0; id < count; ++id) {
+        for (EntityIndex id = 0; id < count; ++id) {
             tight[id] = Box(
                 glm::vec3(position(rng), position(rng), position(rng)),
                 glm::vec3(extent(rng), extent(rng), extent(rng))
@@ -321,7 +321,7 @@ namespace {
         }
 
         for (int frame = 0; frame < 20; ++frame) {
-            for (ECS_RID id = 0; id < count; ++id) {
+            for (EntityIndex id = 0; id < count; ++id) {
                 const glm::vec3 delta(step(rng), step(rng), step(rng));
                 tight[id].min += delta;
                 tight[id].max += delta;
@@ -334,8 +334,8 @@ namespace {
                     glm::vec3(position(rng), position(rng), position(rng)),
                     glm::vec3(5.0f)
                 );
-                const std::vector<ECS_RID> found = QuerySorted(bvh, query);
-                for (ECS_RID id = 0; id < count; ++id) {
+                const std::vector<EntityIndex> found = QuerySorted(bvh, query);
+                for (EntityIndex id = 0; id < count; ++id) {
                     if (Overlap(tight[id], query)) {
                         assert(std::binary_search(found.begin(), found.end(), id));
                     }
@@ -359,11 +359,11 @@ namespace {
         bvh.Insert(3, Box(glm::vec3(20.0f, 0.0f, 0.0f), glm::vec3(1.0f)));
 
         std::vector<ColliderPair> pairs;
-        std::vector<ECS_RID> moved;
+        std::vector<EntityIndex> moved;
         bvh.UpdatePairs(pairs, moved);
         assert((SortedPairs(pairs) == std::vector<ColliderPair>{ { 1, 2 } }));
         std::sort(moved.begin(), moved.end());
-        assert((moved == std::vector<ECS_RID>{ 1, 2, 3 }));
+        assert((moved == std::vector<EntityIndex>{ 1, 2, 3 }));
 
         bvh.Move(1, Box(glm::vec3(0.0f), glm::vec3(1.0f))); // inside its fat box, no reinsert
         bvh.UpdatePairs(pairs, moved);
@@ -380,7 +380,7 @@ namespace {
         bvh.Insert(2, Box(glm::vec3(1.5f, 0.0f, 0.0f), glm::vec3(1.0f)));
         bvh.Insert(3, Box(glm::vec3(20.0f, 0.0f, 0.0f), glm::vec3(1.0f)));
         std::vector<ColliderPair> pairs;
-        std::vector<ECS_RID> moved;
+        std::vector<EntityIndex> moved;
         bvh.UpdatePairs(pairs, moved);
 
         bvh.Move(1, Box(glm::vec3(-10.0f, 0.0f, 0.0f), glm::vec3(1.0f)));
@@ -394,7 +394,7 @@ namespace {
         bvh.Insert(2, Box(glm::vec3(20.5f, 0.0f, 0.0f), glm::vec3(1.0f)));
         bvh.UpdatePairs(pairs, moved);
         assert((pairs == std::vector<ColliderPair>{ { 2, 3 } }));
-        assert((moved == std::vector<ECS_RID>{ 2 }));
+        assert((moved == std::vector<EntityIndex>{ 2 }));
         assert(bvh.Validate());
     }
 
@@ -408,9 +408,9 @@ namespace {
         std::uniform_real_distribution<float> extent(0.2f, 2.0f);
         std::bernoulli_distribution moves(0.3);
 
-        constexpr ECS_RID count = 300;
+        constexpr EntityIndex count = 300;
         std::vector<AABB> tight(count);
-        for (ECS_RID id = 0; id < count; ++id) {
+        for (EntityIndex id = 0; id < count; ++id) {
             tight[id] = Box(
                 glm::vec3(position(rng), position(rng), position(rng)),
                 glm::vec3(extent(rng), extent(rng), extent(rng))
@@ -419,13 +419,13 @@ namespace {
         }
 
         std::vector<ColliderPair> pairs;
-        std::vector<ECS_RID> moved;
+        std::vector<EntityIndex> moved;
         for (int tick = 0; tick < 30; ++tick) {
             std::vector<AABB> fatBefore(count);
-            for (ECS_RID id = 0; id < count; ++id) {
+            for (EntityIndex id = 0; id < count; ++id) {
                 fatBefore[id] = *bvh.GetFatAABB(id);
             }
-            for (ECS_RID id = 0; id < count; ++id) {
+            for (EntityIndex id = 0; id < count; ++id) {
                 if (!moves(rng)) {
                     continue;
                 }
@@ -441,13 +441,13 @@ namespace {
             // tick 0 also carries the initial inserts, so derive the moved set from the tree
             std::vector<bool> isMoved(count, tick == 0);
             if (tick > 0) {
-                for (ECS_RID id = 0; id < count; ++id) {
+                for (EntityIndex id = 0; id < count; ++id) {
                     const AABB fat = *bvh.GetFatAABB(id);
                     isMoved[id] = fat.min != fatBefore[id].min || fat.max != fatBefore[id].max;
                 }
             }
-            std::vector<ECS_RID> expectedMoved;
-            for (ECS_RID id = 0; id < count; ++id) {
+            std::vector<EntityIndex> expectedMoved;
+            for (EntityIndex id = 0; id < count; ++id) {
                 if (isMoved[id]) {
                     expectedMoved.push_back(id);
                 }
@@ -456,8 +456,8 @@ namespace {
             assert(moved == expectedMoved);
 
             std::vector<ColliderPair> expected;
-            for (ECS_RID a = 0; a < count; ++a) {
-                for (ECS_RID b = a + 1; b < count; ++b) {
+            for (EntityIndex a = 0; a < count; ++a) {
+                for (EntityIndex b = a + 1; b < count; ++b) {
                     if ((isMoved[a] || isMoved[b]) &&
                         Overlap(*bvh.GetFatAABB(a), *bvh.GetFatAABB(b))) {
                         expected.push_back({ a, b });

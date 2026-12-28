@@ -1,8 +1,8 @@
-#include "falling/ecs/ecs_structures.h"
-#include "falling/ecs/ecs_warehouse.h"
+#include "falling/entities/entity.h"
+#include "falling/entities/entity_warehouse.h"
 #include <string>
 #include <utility>
-#include "falling/ecs/components/transform.h"
+#include "falling/entities/components/transform.h"
 
 namespace falling {
 
@@ -11,13 +11,13 @@ namespace falling {
  * 
  * @return Entity 
  */
-Entity EcsWarehouse::CreateEntityNew() {
+Entity EntityWarehouse::CreateEntityNew() {
     Entity entity;
     if (!freeRuntimeIds.empty()) {
         entity.index = freeRuntimeIds.back();
         freeRuntimeIds.pop_back();
     } else {
-        entity.index = static_cast<ECS_RID>(generations.size());
+        entity.index = static_cast<EntityIndex>(generations.size());
         generations.push_back(0);
         names.emplace_back();
     }
@@ -34,7 +34,7 @@ Entity EcsWarehouse::CreateEntityNew() {
  * 
  * @param entity 
  */
-void EcsWarehouse::DeleteEntity(Entity entity) {
+void EntityWarehouse::DeleteEntity(Entity entity) {
     if (!IsAlive(entity)) {
         return;
     }    
@@ -44,13 +44,13 @@ void EcsWarehouse::DeleteEntity(Entity entity) {
     freeRuntimeIds.push_back(entity.index);
 }
 
-void EcsWarehouse::SetName(Entity entity, std::string name) {
+void EntityWarehouse::SetName(Entity entity, std::string name) {
     if (IsAlive(entity)) {
         names[entity.index] = std::move(name);
     }
 }
 
-std::string EcsWarehouse::GetName(Entity entity) const {
+std::string EntityWarehouse::GetName(Entity entity) const {
     return IsAlive(entity) ? names[entity.index] : std::string();
 }
 
@@ -60,7 +60,7 @@ std::string EcsWarehouse::GetName(Entity entity) const {
  * 
  * @param entity 
  */
-void EcsWarehouse::RemoveAllComponents(Entity entity) {
+void EntityWarehouse::RemoveAllComponents(Entity entity) {
     for (auto& array : componentArrays) {
         if (array) {
             array->DeleteComponent(entity.index);
@@ -77,7 +77,7 @@ void EcsWarehouse::RemoveAllComponents(Entity entity) {
  * @details Iterate over each component array, if entity has component there, add it to the components vector
  * component vector is readonly, getallcomponents should not be used for modifying stuff
  */
-void EcsWarehouse::GetAllComponents(Entity entity, std::vector<const Component*>& components) const {
+void EntityWarehouse::GetAllComponents(Entity entity, std::vector<const Component*>& components) const {
     if (!IsAlive(entity)) {
         return;
     }
@@ -93,7 +93,7 @@ void EcsWarehouse::GetAllComponents(Entity entity, std::vector<const Component*>
     }
 }
 
-void EcsWarehouse::GetAllComponents(Entity entity, std::vector<Component*>& components) {
+void EntityWarehouse::GetAllComponents(Entity entity, std::vector<Component*>& components) {
     if (!IsAlive(entity)) {
         return;
     }

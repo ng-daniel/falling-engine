@@ -60,7 +60,7 @@ struct FlyCamera : falling::ScriptData {
             axis(KeyCode::Q, KeyCode::E),
             axis(KeyCode::S, KeyCode::W)
         );
-        falling::Transform* transform = context.ecs.GetComponent<falling::Transform>(entity);
+        falling::Transform* transform = context.entities.GetComponent<falling::Transform>(entity);
         falling::TFOps::ChangeLocalPosition(*transform, yaw * direction * fly.moveSpeed * dt);
         falling::TFOps::SetLocalRotation(*transform, yaw * pitch);
     }

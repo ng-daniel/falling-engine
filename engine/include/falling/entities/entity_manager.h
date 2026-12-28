@@ -1,10 +1,10 @@
 #pragma once
 
-#include "falling/ecs/components/component.h"
-#include "falling/ecs/ecs_runtime_id.h"
-#include "falling/ecs/ecs_structures.h"
-#include "falling/ecs/ecs_warehouse.h"
-#include "falling/ecs/ecs_component_registry.h"
+#include "falling/entities/components/component.h"
+#include "falling/entities/entity_index.h"
+#include "falling/entities/entity.h"
+#include "falling/entities/entity_warehouse.h"
+#include "falling/entities/component_registry.h"
 #include <string>
 #include <utility>
 #include <vector>
@@ -12,7 +12,7 @@
 
 namespace falling {
 
-class EcsManager {
+class EntityManager {
 public:
 
     /// ENTITY OPS
@@ -74,7 +74,7 @@ public:
 	 * index of an entity known to be alive, otherwise use GetComponent.
 	 */
 	template <typename T>
-	T * GetComponentUnchecked(ECS_RID index) {
+	T * GetComponentUnchecked(EntityIndex index) {
 		return warehouse.GetComponentUnchecked<T>(index);
 	}
 	
@@ -91,7 +91,7 @@ public:
 	const ComponentInfo * GetComponentInfo(const std::string& type) const {
 		return componentRegistry.GetComponentInfo(type);
 	}
-	ECSComponentRegistry& GetComponentRegistry() {
+	ComponentRegistry& GetComponentRegistry() {
 		return componentRegistry;
 	}
 
@@ -110,7 +110,7 @@ public:
 	void Parent(Entity parent, Entity child);
 	void UnParent(Entity child);
 	
-	glm::mat4 ComputeWorldMatrix(ECS_RID index);
+	glm::mat4 ComputeWorldMatrix(EntityIndex index);
 	Entity GetParent(Entity child);
 	std::vector<Entity> GetChildren(Entity parent);
 
@@ -123,20 +123,20 @@ public:
 private:
 	struct PendingRemoval {
 		Entity entity;
-		void (*removeComponent)(EcsManager&, Entity); // nullptr means destroy the entity
+		void (*removeComponent)(EntityManager&, Entity); // nullptr means destroy the entity
 	};
 
-	EcsWarehouse warehouse;
-	ECSComponentRegistry componentRegistry;
+	EntityWarehouse warehouse;
+	ComponentRegistry componentRegistry;
 	std::vector<PendingRemoval> pendingRemovals;
 	bool flushingRemovals = false;
 	Entity mainCamera;
 
 	template <typename T>
-	static void RemoveComponentNow(EcsManager& ecs, Entity entity) {
-		if (T* component = ecs.warehouse.GetComponent<T>(entity)) {
-			ecs.componentRegistry.OnDestroy(entity, *component);
-			ecs.warehouse.RemoveComponent<T>(entity);
+	static void RemoveComponentNow(EntityManager& entities, Entity entity) {
+		if (T* component = entities.warehouse.GetComponent<T>(entity)) {
+			entities.componentRegistry.OnDestroy(entity, *component);
+			entities.warehouse.RemoveComponent<T>(entity);
 		}
 	}
 

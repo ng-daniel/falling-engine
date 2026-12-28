@@ -4,8 +4,8 @@
 
 #include <glm/mat4x4.hpp>
 
-#include "falling/ecs/components/component.h"
-#include "falling/ecs/components/transform.h"
+#include "falling/entities/components/component.h"
+#include "falling/entities/components/transform.h"
 
 namespace falling {
 

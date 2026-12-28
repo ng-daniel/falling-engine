@@ -1,6 +1,6 @@
 #include "physics/bvh.h"
 #include "falling/debug/logger.h"
-#include "falling/ecs/ecs_runtime_id.h"
+#include "falling/entities/entity_index.h"
 #include <algorithm>
 #include <cstdint>
 #include <glm/common.hpp>
@@ -105,7 +105,7 @@ void BVH::FreeNode(BVHIndex nodeIndex) {
     }
     freeListHead = nodeIndex;
     
-    node.entityId = INVALID_ECS_RID;
+    node.entityId = INVALID_ENTITY_INDEX;
     node.isFree = true;
     node.moved = false;
     node.generation++;
@@ -198,9 +198,9 @@ namespace {
  * @param id
  * @param tight
  */
-void BVH::Insert(ECS_RID id, const AABB& tight) {
+void BVH::Insert(EntityIndex id, const AABB& tight) {
     if (handles.contains(id)) {
-        Logger::Error("BVH::Insert", "ECS runtime ID already exists in the tree/handle mapping.");
+        Logger::Error("BVH::Insert", "Entity index already exists in the tree/handle mapping.");
         return;
     }
 
@@ -354,7 +354,7 @@ void BVH::InsertLeaf(BVHIndex leaf) {
  *
  * @param id
  */
-void BVH::Remove(ECS_RID id) {
+void BVH::Remove(EntityIndex id) {
     const BVHIndex leaf = FindLeaf(id, "BVH::Remove");
     if (leaf == INVALID_BVH_INDEX) {
         return;
@@ -408,10 +408,10 @@ void BVH::RemoveLeaf(BVHIndex leaf) {
  * @brief Resolves id's handle to its leaf index, or INVALID_BVH_INDEX (logged under
  * caller) if the id is unknown or its handle is stale.
  */
-BVHIndex BVH::FindLeaf(ECS_RID id, const char* caller) const {
+BVHIndex BVH::FindLeaf(EntityIndex id, const char* caller) const {
     const auto it = handles.find(id);
     if (it == handles.end()) {
-        Logger::Error(caller, "ECS runtime ID not found in the tree/handle mapping.");
+        Logger::Error(caller, "Entity index not found in the tree/handle mapping.");
         return INVALID_BVH_INDEX;
     }
     const BVHNodeHandle handle = it->second;
@@ -541,7 +541,7 @@ int BVH::Height() const {
     return rootIndex == INVALID_BVH_INDEX ? -1 : nodes[rootIndex].height;
 }
 
-std::optional<AABB> BVH::GetFatAABB(ECS_RID id) const {
+std::optional<AABB> BVH::GetFatAABB(EntityIndex id) const {
     const auto it = handles.find(id);
     if (it == handles.end()) {
         return std::nullopt;
@@ -604,7 +604,7 @@ bool BVH::Validate() const {
                 return false;
             }
             auto it = handles.find(node.entityId);
-            if (node.entityId == INVALID_ECS_RID || it == handles.end() ||
+            if (node.entityId == INVALID_ENTITY_INDEX || it == handles.end() ||
                 it->second.index != index || it->second.generation != node.generation) {
                 Logger::Error("BVH::Validate", "Leaf does not match its handle.");
                 return false;
@@ -665,7 +665,7 @@ namespace {
     }
 }
 
-void BVH::Move(ECS_RID id, const AABB& tight, glm::vec3 displacement) {
+void BVH::Move(EntityIndex id, const AABB& tight, glm::vec3 displacement) {
     const BVHIndex leaf = FindLeaf(id, "BVH::Move");
     if (leaf == INVALID_BVH_INDEX) {
         return;
@@ -688,7 +688,7 @@ void BVH::Move(ECS_RID id, const AABB& tight, glm::vec3 displacement) {
  * @param bounds 
  * @param results 
  */
-void BVH::Query(const AABB& bounds, std::vector<ECS_RID>& results) {
+void BVH::Query(const AABB& bounds, std::vector<EntityIndex>& results) {
     if (rootIndex == INVALID_BVH_INDEX) {
         return;
     }
@@ -726,7 +726,7 @@ void BVH::Query(const AABB& bounds, std::vector<ECS_RID>& results) {
  *
  * The moved flags are cleared only after every query, since the rule reads them.
  */
-void BVH::UpdatePairs(std::vector<ColliderPair>& outPairs, std::vector<ECS_RID>& outMoved) {
+void BVH::UpdatePairs(std::vector<ColliderPair>& outPairs, std::vector<EntityIndex>& outMoved) {
     outPairs.clear();
     outMoved.clear();
     lastQueryVisitedNodeCount = 0;
@@ -740,7 +740,7 @@ void BVH::UpdatePairs(std::vector<ColliderPair>& outPairs, std::vector<ECS_RID>&
 
         // push this node's ID onto the outMoved array
 
-        const ECS_RID id = movedNode.entityId;
+        const EntityIndex id = movedNode.entityId;
         const AABB bounds = movedNode.bounds;
         outMoved.push_back(id);
 

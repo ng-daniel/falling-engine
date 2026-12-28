@@ -1,5 +1,5 @@
-#include "falling/ecs/tfops.h"
-#include "falling/ecs/components/transform.h"
+#include "falling/entities/tfops.h"
+#include "falling/entities/components/transform.h"
 #include <glm/matrix.hpp>
 #include <utility>
 #include <vector>
@@ -8,8 +8,8 @@ namespace falling {
 
 namespace {
     // parent's Transform or nullptr for root-level transforms
-    const Transform* GetParentTransform(EcsManager& ecs, const Transform& transform) {
-        return ecs.GetComponent<Transform>(transform.parent);
+    const Transform* GetParentTransform(EntityManager& entities, const Transform& transform) {
+        return entities.GetComponent<Transform>(transform.parent);
     }
 
     // value / divisor per component, using fallback where the divisor is zero
@@ -25,8 +25,8 @@ namespace {
 /// WORLD SPACE OPS
 /// ----------------------------------------------
 
-void TFOps::SetWorldPosition(EcsManager& ecs, Transform& transform, glm::vec3 newVal) {
-    const Transform* parent = GetParentTransform(ecs, transform);
+void TFOps::SetWorldPosition(EntityManager& entities, Transform& transform, glm::vec3 newVal) {
+    const Transform* parent = GetParentTransform(entities, transform);
     if (!parent) {
         SetLocalPosition(transform, newVal);
         return;
@@ -35,8 +35,8 @@ void TFOps::SetWorldPosition(EcsManager& ecs, Transform& transform, glm::vec3 ne
     SetLocalPosition(transform, glm::vec3(inverseParent * glm::vec4(newVal, 1.0f)));
 }
 
-void TFOps::ChangeWorldPosition(EcsManager& ecs, Transform& transform, glm::vec3 diff) {
-    const Transform* parent = GetParentTransform(ecs, transform);
+void TFOps::ChangeWorldPosition(EntityManager& entities, Transform& transform, glm::vec3 diff) {
+    const Transform* parent = GetParentTransform(entities, transform);
     if (!parent) {
         ChangeLocalPosition(transform, diff);
         return;
@@ -46,8 +46,8 @@ void TFOps::ChangeWorldPosition(EcsManager& ecs, Transform& transform, glm::vec3
     ChangeLocalPosition(transform, glm::vec3(inverseParent * glm::vec4(diff, 0.0f)));
 }
 
-void TFOps::SetWorldRotation(EcsManager& ecs, Transform& transform, glm::quat newVal) {
-    const Transform* parent = GetParentTransform(ecs, transform);
+void TFOps::SetWorldRotation(EntityManager& entities, Transform& transform, glm::quat newVal) {
+    const Transform* parent = GetParentTransform(entities, transform);
     if (!parent) {
         SetLocalRotation(transform, newVal);
         return;
@@ -55,8 +55,8 @@ void TFOps::SetWorldRotation(EcsManager& ecs, Transform& transform, glm::quat ne
     SetLocalRotation(transform, glm::inverse(parent->GetWorldRotation()) * newVal);
 }
 
-void TFOps::ChangeWorldRotation(EcsManager& ecs, Transform& transform, glm::quat diff) {
-    const Transform* parent = GetParentTransform(ecs, transform);
+void TFOps::ChangeWorldRotation(EntityManager& entities, Transform& transform, glm::quat diff) {
+    const Transform* parent = GetParentTransform(entities, transform);
     if (!parent) {
         SetLocalRotation(transform, diff * transform.GetLocalRotation());
         return;
@@ -69,8 +69,8 @@ void TFOps::ChangeWorldRotation(EcsManager& ecs, Transform& transform, glm::quat
     );
 }
 
-void TFOps::SetWorldScale(EcsManager& ecs, Transform& transform, glm::vec3 newVal) {
-    const Transform* parent = GetParentTransform(ecs, transform);
+void TFOps::SetWorldScale(EntityManager& entities, Transform& transform, glm::vec3 newVal) {
+    const Transform* parent = GetParentTransform(entities, transform);
     if (!parent) {
         SetLocalScale(transform, newVal);
         return;
@@ -81,8 +81,8 @@ void TFOps::SetWorldScale(EcsManager& ecs, Transform& transform, glm::vec3 newVa
     );
 }
 
-void TFOps::ChangeWorldScale(EcsManager& ecs, Transform& transform, glm::vec3 diff) {
-    const Transform* parent = GetParentTransform(ecs, transform);
+void TFOps::ChangeWorldScale(EntityManager& entities, Transform& transform, glm::vec3 diff) {
+    const Transform* parent = GetParentTransform(entities, transform);
     if (!parent) {
         ChangeLocalScale(transform, diff);
         return;
@@ -123,32 +123,32 @@ void TFOps::ChangeLocalScale(Transform& transform, glm::vec3 diff) {
     SetLocalScale(transform, transform.GetLocalScale() + diff);
 }
 
-void TFOps::UpdateWorldMatrices(EcsManager &ecs) {
+void TFOps::UpdateWorldMatrices(EntityManager &entities) {
     std::vector<std::pair<Transform*, bool>> stack;
     
     // preprocessing
     // for every transform, only push onto stack if
     // 1. it is dirty
     // 2. none of it's ancestors are dirty
-    for (auto [entity, root] : ecs.GetEntityComponentView<Transform>()) {
+    for (auto [entity, root] : entities.GetEntityComponentView<Transform>()) {
         if (!root.dirty) {
             continue;
         }
 
         bool hasDirtyAncestor = false;
-        const Transform * parent = ecs.GetComponentUnchecked<Transform>(root.parent.index);
+        const Transform * parent = entities.GetComponentUnchecked<Transform>(root.parent.index);
         while (parent) {
             if (parent->dirty) {
                 hasDirtyAncestor = true;
                 break;
             }
-            parent = ecs.GetComponentUnchecked<Transform>(parent->parent.index);
+            parent = entities.GetComponentUnchecked<Transform>(parent->parent.index);
         }
         if (hasDirtyAncestor) {
             continue;
         }
 
-        root.UpdateWorldMatrix(ecs.ComputeWorldMatrix(entity.index));
+        root.UpdateWorldMatrix(entities.ComputeWorldMatrix(entity.index));
         stack.push_back({&root,true });
     }
 
@@ -161,7 +161,7 @@ void TFOps::UpdateWorldMatrices(EcsManager &ecs) {
             continue;
         }
         const Entity firstChild = tf->firstChild;
-        Transform * child = ecs.GetComponentUnchecked<Transform>(firstChild.index);
+        Transform * child = entities.GetComponentUnchecked<Transform>(firstChild.index);
 
         while (child != nullptr) {
             bool dirty = cur.second || child->dirty;
@@ -180,7 +180,7 @@ void TFOps::UpdateWorldMatrices(EcsManager &ecs) {
                 break;
             }
 
-            child = ecs.GetComponentUnchecked<Transform>(child->nextSibling.index);
+            child = entities.GetComponentUnchecked<Transform>(child->nextSibling.index);
         }
     }
 }

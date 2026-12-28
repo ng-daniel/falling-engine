@@ -1,6 +1,6 @@
 #pragma once
 
-#include "falling/ecs/components/component.h"
+#include "falling/entities/components/component.h"
 #include <glm/vec3.hpp>
 
 namespace falling {

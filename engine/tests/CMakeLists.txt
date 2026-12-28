@@ -1,18 +1,18 @@
-add_executable(ecs_component_array_tests
-    ecs_component_array_tests.cpp
+add_executable(component_array_tests
+    component_array_tests.cpp
 )
 
-target_link_libraries(ecs_component_array_tests PRIVATE falling::engine)
+target_link_libraries(component_array_tests PRIVATE falling::engine)
 
-add_test(NAME ecs_component_array_tests COMMAND ecs_component_array_tests)
+add_test(NAME component_array_tests COMMAND component_array_tests)
 
-add_executable(ecs_hierarchy_tests
-    ecs_hierarchy_tests.cpp
+add_executable(entity_hierarchy_tests
+    entity_hierarchy_tests.cpp
 )
 
-target_link_libraries(ecs_hierarchy_tests PRIVATE falling::engine)
+target_link_libraries(entity_hierarchy_tests PRIVATE falling::engine)
 
-add_test(NAME ecs_hierarchy_tests COMMAND ecs_hierarchy_tests)
+add_test(NAME entity_hierarchy_tests COMMAND entity_hierarchy_tests)
 
 add_executable(transform_tests
     transform_tests.cpp

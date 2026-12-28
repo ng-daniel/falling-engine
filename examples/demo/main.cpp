@@ -59,13 +59,13 @@ int main() {
 
     Application app = Application("./examples/demo/assets");
 
-    EcsManager& ecsManager = app.GetECSManager();
+    EntityManager& entityManager = app.GetEntityManager();
     AssetManager& assetManager = app.GetAssetManager();
-    ScriptManager& scriptManager = app.GetScriptSystem();
+    ScriptManager& scriptManager = app.GetScriptManager();
 
-    const Entity camera = ecsManager.CreateEntity();
-    ecsManager.AddComponent<Camera>(camera);
-    TFOps::SetLocalPosition(*ecsManager.GetComponent<Transform>(camera), glm::vec3(0.0f, 2.0f, 4.0f));
+    const Entity camera = entityManager.CreateEntity();
+    entityManager.AddComponent<Camera>(camera);
+    TFOps::SetLocalPosition(*entityManager.GetComponent<Transform>(camera), glm::vec3(0.0f, 2.0f, 4.0f));
     
     FlyCamera flyCamera;
     flyCamera.pitchDegrees = -14.0f;
@@ -74,9 +74,9 @@ int main() {
         flyCamera
     );
 
-    ecsManager.SetMainCamera(camera);
+    entityManager.SetMainCamera(camera);
 
-    const Entity spawner = ecsManager.CreateEntity();
+    const Entity spawner = entityManager.CreateEntity();
     Initializer::Initialize(
         *scriptManager.AddScript<Initializer>(spawner),
         testConfig.x, testConfig.y, testConfig.z, testConfig.spacing,
