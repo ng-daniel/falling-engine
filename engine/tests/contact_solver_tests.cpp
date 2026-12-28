@@ -1,4 +1,4 @@
-#include "falling/physics/contact_solver.h"
+#include "physics/contact_solver.h"
 #include "falling/physics/components/rigidbody.h"
 
 #include <array>

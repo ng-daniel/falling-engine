@@ -1,4 +1,4 @@
-#include "falling/physics/narrowphase.h"
+#include "physics/narrowphase.h"
 
 #include <cassert>
 #include <cmath>

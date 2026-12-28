@@ -7,6 +7,7 @@
 #include "falling/renderer/components/camera.h"
 #include "falling/renderer/components/mesh_renderer.h"
 #include "falling/input/input_manager.h"
+#include "physics/physics_manager.h"
 #include "falling/utils/time.h"
 
 #include <stdexcept>
@@ -17,7 +18,7 @@ Application::Application(std::filesystem::path assetRoot, const ApplicationConfi
     : assetManager(assetRoot)
     , scriptSystem(ecsManager, assetManager, inputManager, window)
     , renderer(assetManager, config.renderer)
-    , physicsManager(ecsManager, config.physics)
+    , physicsManager(std::make_unique<PhysicsManager>(ecsManager, config.physics))
     {
     Profiler::SetFpsLogging(config.profiler.logFps);
     Profiler::SetReportLogging(config.profiler.logReport);
@@ -72,7 +73,7 @@ void Application::Run() {
 
             {
                 ProfileScope scope("Physics Update");
-                physicsManager.Update(Time::GetDeltaTime());
+                physicsManager->Update(Time::GetDeltaTime());
             }
                     
             {

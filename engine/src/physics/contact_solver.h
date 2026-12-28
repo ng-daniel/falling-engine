@@ -1,18 +1,10 @@
 #pragma once
 
-#include "falling/physics/physics_structures.h"
+#include "falling/physics/physics_config.h"
+#include "physics/physics_structures.h"
 #include <span>
 
 namespace falling {
-
-struct ContactSolverSettings {
-    float restitution = PHYS_RESTITUTION;
-    float restitutionThreshold = PHYS_RESTITUTION_THRESHOLD;
-    float baumgarte = PHYS_BAUMGARTE;
-    float slop = PHYS_PENETRATION_SLOP;
-    float friction = PHYS_FRICTION;
-    int iterations = PHYS_SOLVER_ITERATIONS;
-};
 
 /**
  * @brief Projected Gauss-Seidel solver for contact constraints with Coulomb friction. Impulses act at the contact

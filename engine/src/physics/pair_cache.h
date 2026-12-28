@@ -1,7 +1,7 @@
 #pragma once
 
 #include "falling/ecs/ecs_runtime_id.h"
-#include "falling/physics/physics_structures.h"
+#include "physics/physics_structures.h"
 #include <cstdint>
 #include <span>
 #include <vector>

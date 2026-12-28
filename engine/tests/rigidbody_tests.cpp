@@ -1,5 +1,5 @@
 #include "falling/physics/components/rigidbody.h"
-#include "falling/physics/physics_structures.h"
+#include "physics/physics_structures.h"
 
 #include <cassert>
 #include <cmath>

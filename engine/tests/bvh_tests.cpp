@@ -1,4 +1,4 @@
-#include "falling/physics/bvh.h"
+#include "physics/bvh.h"
 
 #include <algorithm>
 #include <cassert>

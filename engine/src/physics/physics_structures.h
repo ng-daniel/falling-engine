@@ -1,7 +1,7 @@
 #pragma once
 
 #include "falling/ecs/ecs_runtime_id.h"
-#include "falling/physics/narrowphase.h"
+#include "physics/narrowphase.h"
 #include <array>
 #include <cstdint>
 #include <glm/geometric.hpp>
@@ -13,17 +13,8 @@ struct Rigidbody;
 
 const int PHYS_HZ = 60; // 60 hz physics simulation
 const float PHYS_DT = 1.0f / PHYS_HZ;
-const float PHYS_GRAVITY = 9.81f; // Gravity constant
 const int PHYS_MAX_STEPS = 4; // maximum physics steps per frame
 
-// contact solver defaults, see ContactSolverSettings
-const int PHYS_SOLVER_ITERATIONS = 30;          // solver passes over the contacts per tick
-const float PHYS_RESTITUTION = 0.5f;            // bounciness, 0 = no bounce, 1 = elastic
-const float PHYS_RESTITUTION_THRESHOLD = 1.0f;  // speed in m/s, slow collisions never bounce
-const float PHYS_BAUMGARTE = 0.2f;              // fraction of the penetration corrected per tick
-const float PHYS_PENETRATION_SLOP = 0.01f;      // penetration left uncorrected, avoids jitter at rest
-                                                // amt of "tolerance" for penetration values
-const float PHYS_FRICTION = 0.5f;               // friction coefficient: max friction impulse / normal impulse
 const float PHYS_CONTACT_MATCH_DISTANCE = 0.05f; // a contact point moved less than this keeps its warm start impulse
 
 enum class ColliderType : uint8_t {
