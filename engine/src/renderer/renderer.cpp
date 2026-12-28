@@ -3,7 +3,6 @@
 #include "engine/renderer/renderer_structures.h"
 
 #include "engine/debug/logger.h"
-#include "engine/input/input_manager.h"
 
 #include <array>
 #include <stdexcept>
@@ -87,22 +86,16 @@ void Renderer::ConfigureWindow() {
     device->ConfigureWindow();
 }
 
-bool Renderer::Init(WindowManager& window) {
-    if (!device->Init()) {
-        return false;
-    }
-    this->window = &window;
-    return true;
+bool Renderer::Init() {
+    return device->Init();
 }
 
-void Renderer::BeginFrame(const InputManager& inputManager) {
+void Renderer::BeginFrame(const FrameUniformData& frame) {
     frameData.commands.clear();
     for (BatchedRenderSubmission& batch : meshBatches) {
         batch.worldTransforms.clear();
     }
-    if (window) {
-        frameData.frame = debugCamera.Update(*window, inputManager);
-    }
+    frameData.frame = frame;
     device->BeginFrame(config.clearColor);
 }
 

@@ -4,6 +4,7 @@
 #include "engine/debug/profiler.h"
 #include "engine/ecs/components/transform.h"
 #include "engine/ecs/tfops.h"
+#include "engine/renderer/components/camera.h"
 #include "engine/renderer/components/mesh_renderer.h"
 #include "engine/input/input_manager.h"
 #include "engine/utils/time.h"
@@ -29,7 +30,7 @@ Application::Application(std::filesystem::path assetRoot, const ApplicationConfi
     }
 
     // 3. initialize the renderer after its graphics context exists
-    if (!renderer.Init(window)) {
+    if (!renderer.Init()) {
         throw std::runtime_error("Failed to initialize the renderer");
     }
 
@@ -37,6 +38,21 @@ Application::Application(std::filesystem::path assetRoot, const ApplicationConfi
 }
 
 Application::~Application() = default;
+
+std::optional<FrameCameraData> Application::GetMainCameraFrame() {
+    const UUID cameraId = ecsManager.GetMainCamera();
+    const Camera * camera = ecsManager.GetComponent<Camera>(cameraId);
+    if (!camera) {
+        return std::nullopt;
+    }
+    const Transform * transform = ecsManager.GetComponent<Transform>(cameraId);
+    return FrameCameraData{
+        Camera::GetView(*transform), 
+        camera->GetProjection(
+            window.GetAspectRatio()
+        )
+    };
+}
 
 void Application::Run() {
     Time::Reset();
@@ -69,19 +85,26 @@ void Application::Run() {
                 TFOps::UpdateWorldMatrices(ecsManager);
             }
 
-            renderer.BeginFrame(inputManager);
+            const std::optional<FrameCameraData> cameraFrame = GetMainCameraFrame();
+            FrameCameraData frameCameraData = cameraFrame.value_or(FrameCameraData{});
+            renderer.BeginFrame(frameCameraData);
             {
                 ProfileScope scope("Mesh Submission");            
-
-                EntityComponentView<MeshRenderer> meshRenderers = ecsManager.GetEntityComponentView<MeshRenderer>();
-                for (auto [entityRuntimeId, meshRenderer] : meshRenderers) {
-                    Transform * tf = ecsManager.GetComponent<Transform>(entityRuntimeId); 
-                    renderer.SubmitMesh(
-                        meshRenderer.meshId,
-                        tf->GetCachedWorldMatrix()
-                    );
+                if (cameraFrame) {
+                    EntityComponentView<MeshRenderer> meshRenderers = ecsManager.GetEntityComponentView<MeshRenderer>();
+                    for (auto [entityRuntimeId, meshRenderer] : meshRenderers) {
+                        Transform * tf = ecsManager.GetComponent<Transform>(entityRuntimeId); 
+                        renderer.SubmitMesh(
+                            meshRenderer.meshId,
+                            tf->GetCachedWorldMatrix()
+                        );
+                    }
+                }
+                else {
+                    Logger::Warning("Application", "Missing Main Camera!");
                 }
             }
+            
             
             {
                 ProfileScope scope("Render (CPU side)");

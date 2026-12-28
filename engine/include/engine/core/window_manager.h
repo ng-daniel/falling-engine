@@ -35,6 +35,7 @@ public:
     void SetVsync(bool enabled);
     void SetCursorCaptured(bool captured);
     glm::ivec2 GetFramebufferSize() const;
+    float GetAspectRatio() const;
 
     /**
      * @brief used by engine only, not for use in application code

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <optional>
 #include "engine/input/input_manager.h"
 #include "engine/renderer/renderer.h"
 #include "engine/core/window_manager.h"
@@ -41,6 +42,8 @@ public:
     WindowManager& GetWindow() { return window; }
     PhysicsManager& GetPhysicsManager() { return physicsManager; }
 private:
+    std::optional<FrameCameraData> GetMainCameraFrame();
+
     InputManager inputManager;
     WindowManager window;
     AssetManager assetManager;
@@ -48,6 +51,8 @@ private:
     ScriptManager scriptSystem;
     Renderer renderer;
     PhysicsManager physicsManager;
+
+    bool warnedNoCamera = false;
 };
 
 } // namespace falling

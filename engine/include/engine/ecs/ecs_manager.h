@@ -218,6 +218,9 @@ public:
 	void SetScene(Entity& entity);
 	UUID GetScene();
 
+	void SetMainCamera(const Entity& entity) { mainCameraId = entity.entityId; }
+	UUID GetMainCamera() const { return mainCameraId; }
+
 private:
 	struct PendingRemoval {
 		UUID entityId;
@@ -229,6 +232,7 @@ private:
 	ECSComponentRegistry componentRegistry;
 	std::vector<PendingRemoval> pendingRemovals;
 	bool flushingRemovals = false;
+	UUID mainCameraId = INVALID_UUID;
 
 	template <typename T>
 	static void RemoveComponentNow(EcsManager& ecs, Entity entity) {

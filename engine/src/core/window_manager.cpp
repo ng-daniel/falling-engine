@@ -101,6 +101,11 @@ glm::ivec2 WindowManager::GetFramebufferSize() const {
     return size;
 }
 
+float WindowManager::GetAspectRatio() const {
+    const glm::ivec2 size = GetFramebufferSize();
+    return size.x > 0 && size.y > 0 ? static_cast<float>(size.x) / static_cast<float>(size.y) : 1.0f;
+}
+
 /**
  * @brief Hide and lock the cursor to the window for unbounded mouse movement
  * 

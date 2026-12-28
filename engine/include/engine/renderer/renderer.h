@@ -5,7 +5,6 @@
 #include <vector>
 
 #include "engine/utils/uuid.h"
-#include "engine/renderer/debug_camera.h"
 #include "engine/renderer/renderer_structures.h"
 #include "engine/renderer/graphics_device.h"
 #include <glm/mat4x4.hpp>
@@ -14,9 +13,6 @@
 #include "engine/assets/asset_manager.h"
 
 namespace falling {
-
-class WindowManager;
-class InputManager;
 
 struct RendererConfig {
     glm::vec3 clearColor = glm::vec3(0.0f);
@@ -28,8 +24,8 @@ public:
     ~Renderer();
 
     void ConfigureWindow();
-    bool Init(WindowManager& window);
-    void BeginFrame(const InputManager& inputManager);
+    bool Init();
+    void BeginFrame(const FrameCameraData& frame);
     void SubmitMesh(UUID meshId, const glm::mat4& worldTransform);
     RenderStats Render();
     void EndFrame();
@@ -46,9 +42,7 @@ public:
 private:
     // dependencies to external systems
     AssetManager& assetManagerRef;
-    WindowManager* window = nullptr;
     RendererConfig config;
-    DebugCamera debugCamera;
 
     // graphics device and caches
     std::unique_ptr<GraphicsDevice> device;

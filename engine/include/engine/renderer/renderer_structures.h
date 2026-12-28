@@ -104,7 +104,7 @@ struct BatchedRenderSubmission {
 /**
  * @brief View and projection matrices for a single frame
  */
-struct FrameUniformData {
+struct FrameCameraData {
     glm::mat4 view = glm::mat4(1.0f);
     glm::mat4 projection = glm::mat4(1.0f);
 };
@@ -142,7 +142,7 @@ struct DrawCommand {
  * @brief Device-ready data for a single frame.
  */
 struct RenderData {
-    FrameUniformData frame;
+    FrameCameraData frame;
     std::vector<DrawCommand> commands;
 };
 
