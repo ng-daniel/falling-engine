@@ -3,6 +3,7 @@
 #include "falling/assets/asset_data.h"
 #include "falling/renderer/renderer_structures.h"
 #include "falling/renderer/render_stats.h"
+#include <glm/vec2.hpp>
 
 namespace falling {
 
@@ -15,7 +16,7 @@ public:
     virtual bool Init() = 0;
     virtual void Close() = 0;
 
-    virtual void BeginFrame(const glm::vec3& clearColor) = 0;
+    virtual void BeginFrame(const glm::vec3& clearColor, glm::ivec2 framebufferSize) = 0;
     virtual RenderStats Render(const RenderData& renderData) = 0;
     virtual void EndFrame() = 0;
 

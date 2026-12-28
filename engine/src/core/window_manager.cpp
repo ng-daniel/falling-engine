@@ -3,7 +3,6 @@
 #include "falling/input/input_manager.h"
 
 #define GLFW_INCLUDE_NONE
-#include <glad/glad.h>
 #include <GLFW/glfw3.h>
 
 namespace falling {
@@ -50,7 +49,6 @@ bool WindowManager::Init(
     // set callbacks
     this->inputManager = &inputManager;
     glfwSetWindowUserPointer(handle, this);
-    glfwSetFramebufferSizeCallback(handle, FrameBufferSizeCallback);
     glfwSetKeyCallback(handle, KeyCallback);
     glfwSetMouseButtonCallback(handle, MouseButtonCallback);
     glfwSetScrollCallback(handle, ScrollCallback);
@@ -119,10 +117,6 @@ void WindowManager::SetCursorCaptured(bool captured) {
     if (glfwRawMouseMotionSupported()) {
         glfwSetInputMode(handle, GLFW_RAW_MOUSE_MOTION, captured ? GLFW_TRUE : GLFW_FALSE);
     }
-}
-
-void WindowManager::FrameBufferSizeCallback(GLFWwindow*, int width, int height) {
-    glViewport(0, 0, width, height);
 }
 
 void WindowManager::KeyCallback(GLFWwindow* window, int key, int, int action, int) {

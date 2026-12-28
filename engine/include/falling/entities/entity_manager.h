@@ -6,11 +6,14 @@
 #include "falling/entities/entity_warehouse.h"
 #include "falling/entities/component_registry.h"
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 #include <glm/mat4x4.hpp>
 
 namespace falling {
+
+struct Transform;
 
 class EntityManager {
 public:
@@ -59,6 +62,7 @@ public:
 
 	template <typename T>
 	void RemoveComponent(Entity entity) {
+		static_assert(!std::is_same_v<T, Transform>, "You cannot remove a Transform from an entity.");
 		if (warehouse.GetComponent<T>(entity)) {
 			pendingRemovals.push_back({entity, &RemoveComponentNow<T>});
 		}

@@ -90,13 +90,13 @@ bool Renderer::Init() {
     return device->Init();
 }
 
-void Renderer::BeginFrame(const FrameCameraData& frame) {
+void Renderer::BeginFrame(const FrameCameraData& frame, glm::ivec2 framebufferSize) {
     frameData.commands.clear();
     for (BatchedRenderSubmission& batch : meshBatches) {
         batch.worldTransforms.clear();
     }
     frameData.frame = frame;
-    device->BeginFrame(config.clearColor);
+    device->BeginFrame(config.clearColor, framebufferSize);
 }
 
 void Renderer::SubmitMesh(UUID meshId, const glm::mat4& worldTransform) {

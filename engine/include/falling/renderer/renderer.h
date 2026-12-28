@@ -8,6 +8,7 @@
 #include "falling/renderer/renderer_structures.h"
 #include "falling/renderer/render_stats.h"
 #include <glm/mat4x4.hpp>
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
 #include "falling/assets/asset_manager.h"
@@ -27,7 +28,7 @@ public:
 
     void ConfigureWindow();
     bool Init();
-    void BeginFrame(const FrameCameraData& frame);
+    void BeginFrame(const FrameCameraData& frame, glm::ivec2 framebufferSize);
     void SubmitMesh(UUID meshId, const glm::mat4& worldTransform);
     RenderStats Render();
     void EndFrame();

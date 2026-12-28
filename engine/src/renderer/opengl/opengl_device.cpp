@@ -209,7 +209,8 @@ bool OpenGLDevice::Init() {
     return true;
 }
 
-void OpenGLDevice::BeginFrame(const glm::vec3& clearColor) {
+void OpenGLDevice::BeginFrame(const glm::vec3& clearColor, glm::ivec2 framebufferSize) {
+    glViewport(0, 0, framebufferSize.x, framebufferSize.y);
     glClearColor(clearColor.r, clearColor.g, clearColor.b, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }

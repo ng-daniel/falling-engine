@@ -88,7 +88,7 @@ void Application::Run() {
 
             const std::optional<FrameCameraData> cameraFrame = GetMainCameraFrame();
             FrameCameraData frameCameraData = cameraFrame.value_or(FrameCameraData{});
-            renderer.BeginFrame(frameCameraData);
+            renderer.BeginFrame(frameCameraData, window.GetFramebufferSize());
             {
                 ProfileScope scope("Mesh Submission");            
                 if (cameraFrame) {
