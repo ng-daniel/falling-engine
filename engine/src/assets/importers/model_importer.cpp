@@ -159,10 +159,11 @@ ModelImporter::LoadAsset(SourceAssetMetadata& metadata, AssetWarehouseService& a
         throw std::runtime_error("Failed to parse glTF file.");
         return nullptr;
     }
+    const std::unique_ptr<cgltf_data, decltype(&cgltf_free)> dataOwner(data, &cgltf_free);
+
     result = cgltf_load_buffers(&options, data,
         gltf_path.c_str());
     if (result != cgltf_result_success) {
-        cgltf_free(data);
         throw std::runtime_error("Failed to load glTF buffers.");
         return nullptr;
     }
@@ -226,7 +227,6 @@ ModelImporter::LoadAsset(SourceAssetMetadata& metadata, AssetWarehouseService& a
     );
     importedAssets.push_back(storedModelAsset);
 
-    cgltf_free(data);
     return storedModelAsset;
 
     // FINALLY DONE :)

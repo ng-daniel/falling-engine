@@ -42,6 +42,7 @@ std::vector<const Asset*> AssetImporterService::ImportSourceAsset(
         return assets;
 
     } catch (const std::runtime_error& e) {
+        metadata.loaded = false; // catches partial failed loads
         throw std::runtime_error("Failed to import asset: " + metadata.path.string() + ". " + e.what());
     }
 }
