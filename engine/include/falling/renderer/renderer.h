@@ -6,7 +6,7 @@
 
 #include "falling/utils/uuid.h"
 #include "falling/renderer/renderer_structures.h"
-#include "falling/renderer/graphics_device.h"
+#include "falling/renderer/render_stats.h"
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
 
@@ -17,6 +17,8 @@ namespace falling {
 struct RendererConfig {
     glm::vec3 clearColor = glm::vec3(0.0f);
 };
+
+class GraphicsDevice;
 
 class Renderer {
 public:

@@ -5,7 +5,7 @@
 #include <unordered_set>
 
 #include "falling/renderer/renderer_structures.h"
-#include "falling/renderer/graphics_device.h"
+#include "renderer/graphics_device.h"
 
 namespace falling {
 
