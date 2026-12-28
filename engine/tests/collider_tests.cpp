@@ -116,6 +116,22 @@ namespace {
         assert(physics.GetBVH().Height() == -1);
     }
 
+    void TestDestroyedParentRemovesChildCollider() {
+        EcsManager ecs;
+        PhysicsManager physics(ecs);
+
+        Entity parent = CreatePlacedEntity(ecs, glm::vec3(0.0f));
+        Entity child = CreatePlacedEntity(ecs, glm::vec3(1.0f));
+        ecs.Parent(parent, child);
+        ecs.AddComponent<BoxCollider>(child);
+        assert(physics.GetBVH().Height() == 0);
+
+        ecs.DestroyEntity(parent);
+        ecs.FlushRemovals();
+        assert(physics.GetBVH().Validate());
+        assert(physics.GetBVH().Height() == -1);
+    }
+
     void TestSecondColliderRejected() {
         EcsManager ecs;
         PhysicsManager physics(ecs);
@@ -617,6 +633,7 @@ int main() {
     TestBoxAABBRotated();
     TestBoxRelativeOriginRotates();
     TestBoxLifecycle();
+    TestDestroyedParentRemovesChildCollider();
     TestSecondColliderRejected();
     TestBoxFollowsRigidbody();
     TestSphereRestsOnBox(false);

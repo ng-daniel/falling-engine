@@ -16,7 +16,8 @@ Entity EcsManager::CreateEntity() {
 }
 
 /**
- * @brief Queues an entity and its components for removal.
+ * @brief Adds an entity to the deletion queue, which is executed at
+ * the end of a frame.
  * 
  * @param entity 
  */
@@ -27,6 +28,10 @@ void EcsManager::DestroyEntity(Entity entity) {
 	pendingRemovals.push_back({entity, nullptr});
 }
 
+/**
+ * @brief Executes the deletion queue at the end of a frame.
+ * 
+ */
 void EcsManager::FlushRemovals() {
 	if (flushingRemovals) {
 		return;
@@ -47,32 +52,27 @@ void EcsManager::FlushRemovals() {
 	flushingRemovals = false;
 }
 
+/**
+ * @brief Instantly destroys and frees entities, including its children.
+ * Primarily used by FlushRemovals.
+ * 
+ * @param entity 
+ */
 void EcsManager::DestroyEntityNow(Entity entity) {
 	std::vector<Component*> components;
 	warehouse.GetAllComponents(entity, components);
 	for (Component* component : components) {
 		componentRegistry.OnDestroy(entity, *component);
 	}
-
-	// Keep surviving entities from retaining references to a deleted parent or
-	// sibling. Children become detached root-level entities.
-	Transform* transform = warehouse.GetComponent<Transform>(entity);
-	if (transform) {
-		DetachEntity(entity);
-		while (warehouse.HasComponent<Transform>(transform->firstChild)) {
-			DetachEntity(transform->firstChild);
-		}
+	for (Transform* transform = warehouse.GetComponent<Transform>(entity);
+		transform && warehouse.HasComponent<Transform>(transform->firstChild);
+		transform = warehouse.GetComponent<Transform>(entity)) {
+		DestroyEntityNow(transform->firstChild);
 	}
+	DetachEntity(entity);
 	warehouse.DeleteEntity(entity);
 }
 
-/**
- * @brief Checks if an entity is alive/valid by asking the warehouse
- * 
- * @param entity 
- * @return true 
- * @return false 
- */
 bool EcsManager::IsEntityAlive(Entity entity) const {
 	return warehouse.IsAlive(entity);
 }
