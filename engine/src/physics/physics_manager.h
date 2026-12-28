@@ -1,6 +1,6 @@
 #pragma once
 
-#include "falling/ecs/ecs_manager.h"
+#include "falling/entities/entity_manager.h"
 #include "falling/physics/components/sphere_collider.h"
 #include "falling/physics/components/box_collider.h"
 #include "falling/physics/physics_config.h"
@@ -25,7 +25,7 @@ namespace falling {
  * SyncToTransforms writes the poses back to the Transforms once per frame
  *
  * Collider additions/deletions in the BVH are handled through ECS lifecycle hooks.
- * An entity can only have one collider (one BVH leaf per ECS_RID)
+ * An entity can only have one collider (one BVH leaf per EntityIndex)
  * ColliderTypes records
  * which component owns the leaf, and a second collider added to the same entity is ignored
  *
@@ -34,7 +34,7 @@ namespace falling {
  */
 class PhysicsManager {
 public:
-    explicit PhysicsManager(EcsManager& ecsManager, const PhysicsConfig& config = {});
+    explicit PhysicsManager(EntityManager& entityManager, const PhysicsConfig& config = {});
     ~PhysicsManager();
 
     void Update(float dt);
@@ -49,17 +49,17 @@ private:
         glm::vec3 scale = glm::vec3(1.0f); // world scale, applied to collider sizes and offsets
     };
 
-    EcsManager& ecsManager;
+    EntityManager& entityManager;
     BVH bvh;
     PairCache pairCache;
     PhysicsConfig config;
 
     // broadphase scratch arrays, temporary for each tick
     std::vector<ColliderPair> foundPairs;
-    std::vector<ECS_RID> movedIds;
+    std::vector<EntityIndex> movedIds;
     std::vector<ContactConstraint> contactConstraints; // rebuilt by the narrowphase every tick
 
-    // indexed by ECS_RID, grown on demand: which collider component owns the entity's BVH leaf
+    // indexed by EntityIndex, grown on demand: which collider component owns the entity's BVH leaf
     std::vector<ColliderType> colliderTypes;
 
     float accumulatedTime = 0.0f; // sits between 0 and PHYS_DT, since it resets after PHYS_DT
@@ -95,36 +95,36 @@ private:
      * @brief Inserts the entity's collider into the BVH and records its type, unless the
      * entity already owns a collider, in which case the new one is rejected and logged
      */
-    void AddCollider(ECS_RID rid, ColliderType type, const AABB& aabb);
+    void AddCollider(EntityIndex rid, ColliderType type, const AABB& aabb);
 
     /**
      * @brief Removes the entity's BVH leaf if it is owned by a collider of this type,
      * a rejected duplicate collider owns nothing and removes nothing
      */
-    void RemoveCollider(ECS_RID rid, ColliderType type);
+    void RemoveCollider(EntityIndex rid, ColliderType type);
 
     /**
      * @brief Sets the entity's rigidbody inertia from its collider's shape,
      * a unit sphere if it has no collider. Does nothing without a rigidbody.
      */
-    void UpdateInertia(ECS_RID rid);
+    void UpdateInertia(EntityIndex rid);
 
-    ColliderType GetColliderType(ECS_RID rid) const {
+    ColliderType GetColliderType(EntityIndex rid) const {
         return rid < colliderTypes.size() ? colliderTypes[rid] : ColliderType::NoCollider;
     }
 
-    Pose ComputeHierarchyWorldPose(ECS_RID rid);
-    Pose GetColliderPose(ECS_RID rid);
+    Pose ComputeHierarchyWorldPose(EntityIndex rid);
+    Pose GetColliderPose(EntityIndex rid);
     /**
      * @brief GetColliderPose for a caller that already looked up the entity's rigidbody (nullptr if none)
      */
-    Pose GetColliderPose(ECS_RID rid, const Rigidbody* rb);
+    Pose GetColliderPose(EntityIndex rid, const Rigidbody* rb);
 
     /**
      * @brief The entity's collider as a world-space shape, nullopt if it owns no collider
      * @param rb the entity's rigidbody, nullptr if it has none
      */
-    std::optional<ColliderShape> BuildShape(ECS_RID rid, const Rigidbody* rb);
+    std::optional<ColliderShape> BuildShape(EntityIndex rid, const Rigidbody* rb);
     static AABB ComputeSphereAABB(const Pose& pose, const SphereCollider& sphere);
     static AABB ComputeBoxAABB(const Pose& pose, const BoxCollider& box);
 

@@ -9,7 +9,7 @@
 
 #include "falling/assets/asset_manager.h"
 #include "falling/core/window_manager.h"
-#include "falling/ecs/ecs_manager.h"
+#include "falling/entities/entity_manager.h"
 #include "falling/input/input_manager.h"
 #include "falling/scripting/components/script_data.h"
 
@@ -23,7 +23,7 @@ class ScriptManager;
 struct ScriptContext {
     ScriptManager& scripts;
 
-    EcsManager& ecs;
+    EntityManager& entities;
     AssetManager& assets;
     InputManager& input;
     WindowManager& window;
@@ -44,8 +44,8 @@ struct ScriptRegistryInfo {
  */
 class ScriptManager {
 public:
-    ScriptManager(EcsManager& ecs, AssetManager& assets, InputManager& input, WindowManager& window)
-        : context{*this, ecs, assets, input, window} {}
+    ScriptManager(EntityManager& entities, AssetManager& assets, InputManager& input, WindowManager& window)
+        : context{*this, entities, assets, input, window} {}
     ~ScriptManager() {}
     ScriptManager(const ScriptManager&) = delete;
     ScriptManager& operator=(const ScriptManager&) = delete;
@@ -62,24 +62,24 @@ public:
         if (!IsTypeAlreadyRegistered(typeid(T))) {
             RegisterScript<T>();
         }
-        return context.ecs.AddComponent<T>(entity, std::move(initialValue));
+        return context.entities.AddComponent<T>(entity, std::move(initialValue));
     }
 
     /**
-     * @brief Returns script data through the ECS manager.
+     * @brief Returns script data through the entity manager.
      */
     template <typename T>
     T* GetScript(Entity entity) {
-        return context.ecs.GetComponent<T>(entity);
+        return context.entities.GetComponent<T>(entity);
     }
 
     /**
-     * @brief Removes script data through the ECS manager.
+     * @brief Removes script data through the entity manager.
      * 
      */
     template <typename T>
     void RemoveScript(Entity entity) {
-        context.ecs.RemoveComponent<T>(entity);
+        context.entities.RemoveComponent<T>(entity);
     }
 
     /**
@@ -96,7 +96,7 @@ public:
             return false;
         }
 
-        context.ecs.GetComponentRegistry().RegisterLifecycle<T>(
+        context.entities.GetComponentRegistry().RegisterLifecycle<T>(
             [this](Entity entity, T* data) {
                 T::OnCreate(context, entity, *data);
             },
@@ -124,7 +124,7 @@ public:
 private:
     template <typename T>
     static void UpdateScriptType(ScriptContext& context) {
-        for (auto [entity, data] : context.ecs.GetEntityComponentView<T>()) {
+        for (auto [entity, data] : context.entities.GetEntityComponentView<T>()) {
             T::OnUpdate(context, entity, data);
         }
     }

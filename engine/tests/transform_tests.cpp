@@ -1,6 +1,6 @@
-#include "falling/ecs/components/transform.h"
-#include "falling/ecs/ecs_manager.h"
-#include "falling/ecs/tfops.h"
+#include "falling/entities/components/transform.h"
+#include "falling/entities/entity_manager.h"
+#include "falling/entities/tfops.h"
 #include "falling/utils/transform_utils.h"
 
 #include <cassert>
@@ -132,95 +132,95 @@ namespace {
         Entity child;
     };
 
-    WorldScene BuildWorldScene(EcsManager& ecs, float parentScale) {
-        const Entity root = ecs.CreateEntity();
-        const WorldScene scene{ ecs.CreateEntity(), ecs.CreateEntity() };
-        ecs.Parent(root, scene.parent);
-        ecs.Parent(scene.parent, scene.child);
+    WorldScene BuildWorldScene(EntityManager& entities, float parentScale) {
+        const Entity root = entities.CreateEntity();
+        const WorldScene scene{ entities.CreateEntity(), entities.CreateEntity() };
+        entities.Parent(root, scene.parent);
+        entities.Parent(scene.parent, scene.child);
 
-        Transform& parent = *ecs.GetComponent<Transform>(scene.parent);
+        Transform& parent = *entities.GetComponent<Transform>(scene.parent);
         TFOps::SetLocalPosition(parent, glm::vec3(5.0f, 0.0f, 0.0f));
         TFOps::SetLocalRotation(parent, QUARTER_TURN_Y);
         TFOps::SetLocalScale(parent, glm::vec3(parentScale));
-        TFOps::UpdateWorldMatrices(ecs);
+        TFOps::UpdateWorldMatrices(entities);
         return scene;
     }
 
     void TestWorldSettersWithoutParent() {
-        EcsManager ecs;
+        EntityManager entities;
         Transform transform; // no parent: world ops act directly on the local pose
 
-        TFOps::SetWorldPosition(ecs, transform, glm::vec3(1.0f, 2.0f, 3.0f));
-        TFOps::ChangeWorldPosition(ecs, transform, glm::vec3(1.0f, 0.0f, 0.0f));
+        TFOps::SetWorldPosition(entities, transform, glm::vec3(1.0f, 2.0f, 3.0f));
+        TFOps::ChangeWorldPosition(entities, transform, glm::vec3(1.0f, 0.0f, 0.0f));
         AssertVector(transform.GetLocalPosition(), glm::vec3(2.0f, 2.0f, 3.0f));
 
         const glm::quat diff = glm::angleAxis(0.5f, glm::vec3(1.0f, 0.0f, 0.0f));
-        TFOps::SetWorldRotation(ecs, transform, QUARTER_TURN_Y);
-        TFOps::ChangeWorldRotation(ecs, transform, diff);
+        TFOps::SetWorldRotation(entities, transform, QUARTER_TURN_Y);
+        TFOps::ChangeWorldRotation(entities, transform, diff);
         AssertSameRotation(transform.GetLocalRotation(), diff * QUARTER_TURN_Y);
 
-        TFOps::SetWorldScale(ecs, transform, glm::vec3(2.0f, 3.0f, 4.0f));
-        TFOps::ChangeWorldScale(ecs, transform, glm::vec3(1.0f));
+        TFOps::SetWorldScale(entities, transform, glm::vec3(2.0f, 3.0f, 4.0f));
+        TFOps::ChangeWorldScale(entities, transform, glm::vec3(1.0f));
         AssertVector(transform.GetLocalScale(), glm::vec3(3.0f, 4.0f, 5.0f));
     }
 
     void TestWorldPositionUnderParent() {
-        EcsManager ecs;
-        const WorldScene scene = BuildWorldScene(ecs, 1.0f);
-        Transform& child = *ecs.GetComponent<Transform>(scene.child);
+        EntityManager entities;
+        const WorldScene scene = BuildWorldScene(entities, 1.0f);
+        Transform& child = *entities.GetComponent<Transform>(scene.child);
 
-        TFOps::SetWorldPosition(ecs, child, glm::vec3(5.0f, 2.0f, -1.0f));
+        TFOps::SetWorldPosition(entities, child, glm::vec3(5.0f, 2.0f, -1.0f));
         AssertVector(child.GetLocalPosition(), glm::vec3(1.0f, 2.0f, 0.0f));
-        TFOps::UpdateWorldMatrices(ecs);
+        TFOps::UpdateWorldMatrices(entities);
         AssertVector(child.GetWorldPosition(), glm::vec3(5.0f, 2.0f, -1.0f));
 
         // a world offset ignores the parent's translation but follows its rotation
-        TFOps::ChangeWorldPosition(ecs, child, glm::vec3(0.0f, 0.0f, -1.0f));
+        TFOps::ChangeWorldPosition(entities, child, glm::vec3(0.0f, 0.0f, -1.0f));
         AssertVector(child.GetLocalPosition(), glm::vec3(2.0f, 2.0f, 0.0f));
-        TFOps::UpdateWorldMatrices(ecs);
+        TFOps::UpdateWorldMatrices(entities);
         AssertVector(child.GetWorldPosition(), glm::vec3(5.0f, 2.0f, -2.0f));
     }
 
     void TestWorldRotationUnderParent() {
-        EcsManager ecs;
-        const WorldScene scene = BuildWorldScene(ecs, 1.0f);
-        Transform& child = *ecs.GetComponent<Transform>(scene.child);
+        EntityManager entities;
+        const WorldScene scene = BuildWorldScene(entities, 1.0f);
+        Transform& child = *entities.GetComponent<Transform>(scene.child);
 
         const glm::quat target = glm::angleAxis(0.3f, glm::vec3(0.0f, 0.0f, 1.0f));
-        TFOps::SetWorldRotation(ecs, child, target);
-        TFOps::UpdateWorldMatrices(ecs);
+        TFOps::SetWorldRotation(entities, child, target);
+        TFOps::UpdateWorldMatrices(entities);
         AssertSameRotation(child.GetWorldRotation(), target);
 
         // the change is applied about the world X axis, not the child's local X axis
         const glm::quat diff = glm::angleAxis(0.5f, glm::vec3(1.0f, 0.0f, 0.0f));
-        TFOps::ChangeWorldRotation(ecs, child, diff);
-        TFOps::UpdateWorldMatrices(ecs);
+        TFOps::ChangeWorldRotation(entities, child, diff);
+        TFOps::UpdateWorldMatrices(entities);
         AssertSameRotation(child.GetWorldRotation(), diff * target);
     }
 
     void TestWorldScaleUnderParent() {
-        EcsManager ecs;
-        const WorldScene scene = BuildWorldScene(ecs, 2.0f);
-        Transform& child = *ecs.GetComponent<Transform>(scene.child);
+        EntityManager entities;
+        const WorldScene scene = BuildWorldScene(entities, 2.0f);
+        Transform& child = *entities.GetComponent<Transform>(scene.child);
 
-        TFOps::SetWorldScale(ecs, child, glm::vec3(4.0f, 6.0f, 8.0f));
+        TFOps::SetWorldScale(entities, child, glm::vec3(4.0f, 6.0f, 8.0f));
         AssertVector(child.GetLocalScale(), glm::vec3(2.0f, 3.0f, 4.0f));
-        TFOps::UpdateWorldMatrices(ecs);
+        TFOps::UpdateWorldMatrices(entities);
         AssertVector(child.GetWorldScale(), glm::vec3(4.0f, 6.0f, 8.0f));
 
-        TFOps::ChangeWorldScale(ecs, child, glm::vec3(2.0f, 0.0f, 0.0f));
+        TFOps::ChangeWorldScale(entities, child, glm::vec3(2.0f, 0.0f, 0.0f));
         AssertVector(child.GetLocalScale(), glm::vec3(3.0f, 3.0f, 4.0f));
-        TFOps::UpdateWorldMatrices(ecs);
+        TFOps::UpdateWorldMatrices(entities);
         AssertVector(child.GetWorldScale(), glm::vec3(6.0f, 6.0f, 8.0f));
     }
 
     void TestWorldScaleSkipsZeroParentScale() {
-        EcsManager ecs;
-        const WorldScene scene = BuildWorldScene(ecs, 0.0f);
-        Transform& child = *ecs.GetComponent<Transform>(scene.child);
+        EntityManager entities;
+        const WorldScene scene = BuildWorldScene(entities, 0.0f);
+        Transform& child = *entities.GetComponent<Transform>(scene.child);
 
-        TFOps::SetWorldScale(ecs, child, glm::vec3(4.0f));
-        TFOps::ChangeWorldScale(ecs, child, glm::vec3(4.0f));
+        TFOps::SetWorldScale(entities, child, glm::vec3(4.0f));
+        TFOps::ChangeWorldScale(entities, child, glm::vec3(4.0f));
         AssertVector(child.GetLocalScale(), glm::vec3(1.0f));
     }
 }

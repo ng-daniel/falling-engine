@@ -16,11 +16,11 @@ add_library(falling_engine
     src/debug/logger.cpp
     src/debug/profiler.cpp
 
-    src/ecs/components/transform.cpp
-    src/ecs/ecs_component_registry.cpp
-    src/ecs/ecs_warehouse.cpp
-    src/ecs/ecs_manager.cpp
-    src/ecs/tfops.cpp
+    src/entities/components/transform.cpp
+    src/entities/component_registry.cpp
+    src/entities/entity_warehouse.cpp
+    src/entities/entity_manager.cpp
+    src/entities/tfops.cpp
 
     src/input/input_manager.cpp
 
@@ -41,7 +41,7 @@ add_library(falling_engine
     src/serialization/jsonarchive.cpp
     src/serialization/serialization_helpers.cpp
 
-    src/tools/ecs_extras.cpp
+    src/tools/entity_extras.cpp
 
     src/utils/uuid.cpp
     src/utils/random.cpp

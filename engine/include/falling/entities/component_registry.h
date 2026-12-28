@@ -1,6 +1,6 @@
 #pragma once
 
-// Internal: public only because EcsManager is a template. Use ecs_manager.h instead.
+// Internal: public only because EntityManager is a template. Use entity_manager.h instead.
 
 #include <functional>
 #include <stdexcept>
@@ -8,8 +8,8 @@
 #include <type_traits>
 #include <unordered_map>
 #include <utility>
-#include "falling/ecs/components/component.h"
-#include "falling/ecs/ecs_structures.h"
+#include "falling/entities/components/component.h"
+#include "falling/entities/entity.h"
 
 namespace falling {
 
@@ -22,7 +22,7 @@ struct ComponentInfo {
     std::function<void(Entity, Component*)> onDestroyFunc;
 };
 
-class ECSComponentRegistry {
+class ComponentRegistry {
 public:
     template <typename T>
     void RegisterLifecycle(

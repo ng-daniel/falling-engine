@@ -13,10 +13,10 @@
 #include "falling/assets/asset_handle.h"
 #include "falling/assets/asset_manager.h"
 
-#include "falling/ecs/components/component.h"
-#include "falling/ecs/components/transform.h"
-#include "falling/ecs/ecs_manager.h"
-#include "falling/ecs/tfops.h"
+#include "falling/entities/components/component.h"
+#include "falling/entities/components/transform.h"
+#include "falling/entities/entity_manager.h"
+#include "falling/entities/tfops.h"
 
 #include "falling/input/input_manager.h"
 
@@ -33,7 +33,7 @@
 #include "falling/scripting/components/script_data.h"
 #include "falling/scripting/script_manager.h"
 
-#include "falling/tools/ecs_extras.h"
+#include "falling/tools/entity_extras.h"
 
 #include "falling/debug/logger.h"
 #include "falling/debug/profiler.h"

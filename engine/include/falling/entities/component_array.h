@@ -1,9 +1,9 @@
 #pragma once
 
-// Internal: public only because EcsManager is a template. Use ecs_manager.h instead.
+// Internal: public only because EntityManager is a template. Use entity_manager.h instead.
 
-#include "falling/ecs/components/component.h"
-#include "falling/ecs/ecs_structures.h"
+#include "falling/entities/components/component.h"
+#include "falling/entities/entity.h"
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -162,20 +162,20 @@ private:
     std::vector<std::vector<T>> pages;
 };
 
-class IEcsComponentArray {
+class IComponentArray {
 public:
-    virtual ~IEcsComponentArray() = default;
-    virtual Component * GetComponent(ECS_RID entityIndex) = 0;
-    virtual const Component * GetComponentReadOnly(ECS_RID entityIndex) const = 0;
+    virtual ~IComponentArray() = default;
+    virtual Component * GetComponent(EntityIndex entityIndex) = 0;
+    virtual const Component * GetComponentReadOnly(EntityIndex entityIndex) const = 0;
     virtual Component * CreateComponent(Entity entity) = 0;
-    virtual void DeleteComponent(ECS_RID entityIndex) = 0;
+    virtual void DeleteComponent(EntityIndex entityIndex) = 0;
 };
 
 template <typename T>
-class EcsComponentArray : public IEcsComponentArray {
+class ComponentArray : public IComponentArray {
 public:
-    EcsComponentArray() : entityToDenseMap(TOMBSTONE) {}
-    ~EcsComponentArray() = default;
+    ComponentArray() : entityToDenseMap(TOMBSTONE) {}
+    ~ComponentArray() = default;
 
     /**
      * @brief Returns a pointer to the component associated with the given runtimeIdx, or nullptr if it doesn't exist.
@@ -183,7 +183,7 @@ public:
      * @param entityIndex 
      * @return T* 
      */
-    T * GetComponent(ECS_RID entityRuntimeIdx) override {
+    T * GetComponent(EntityIndex entityRuntimeIdx) override {
         const uint32_t * denseIdx = entityToDenseMap.TryGet(entityRuntimeIdx);
         if (!denseIdx) {
             return nullptr;
@@ -195,7 +195,7 @@ public:
 
         return &denseArray[*denseIdx];
     }
-    const T * GetComponentReadOnly(ECS_RID entityRuntimeIdx) const override {
+    const T * GetComponentReadOnly(EntityIndex entityRuntimeIdx) const override {
         const uint32_t * denseIdx = entityToDenseMap.TryGetReadOnly(entityRuntimeIdx);
         if (!denseIdx) {
             return nullptr;
@@ -236,7 +236,7 @@ public:
      * 
      * @param entityRuntimeIdx 
      */
-    void DeleteComponent(ECS_RID entityRuntimeIdx) override {
+    void DeleteComponent(EntityIndex entityRuntimeIdx) override {
         uint32_t * targetIdx = entityToDenseMap.TryGet(entityRuntimeIdx);
         if (!targetIdx) {
             return;
@@ -280,7 +280,7 @@ private:
     static constexpr size_t DENSE_PAGE_SIZE = 256;
 
     // reserve highest value of uint32_t as a tombstone marker
-    static constexpr ECS_RID MAX_ENTITIES = std::numeric_limits<ECS_RID>::max() - 1;
+    static constexpr EntityIndex MAX_ENTITIES = std::numeric_limits<EntityIndex>::max() - 1;
 
     // reserve highest value of uint32_t as a tombstone marker
     static constexpr uint32_t TOMBSTONE = std::numeric_limits<uint32_t>::max();

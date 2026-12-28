@@ -7,7 +7,7 @@
 #include "falling/renderer/renderer.h"
 #include "falling/core/window_manager.h"
 #include "falling/assets/asset_manager.h"
-#include "falling/ecs/ecs_manager.h"
+#include "falling/entities/entity_manager.h"
 #include "falling/scripting/script_manager.h"
 #include "falling/physics/physics_config.h"
 #include "falling/debug/profiler.h"
@@ -38,8 +38,8 @@ public:
     void Run();
 
     AssetManager& GetAssetManager() { return assetManager; }
-    EcsManager& GetECSManager() { return ecsManager; }
-    ScriptManager& GetScriptSystem() { return scriptSystem; }
+    EntityManager& GetEntityManager() { return entityManager; }
+    ScriptManager& GetScriptManager() { return scriptManager; }
     Renderer& GetRenderer() { return renderer; }
     InputManager& GetInputManager() { return inputManager; }
     WindowManager& GetWindow() { return window; }
@@ -49,8 +49,8 @@ private:
     InputManager inputManager;
     WindowManager window;
     AssetManager assetManager;
-    EcsManager ecsManager;
-    ScriptManager scriptSystem;
+    EntityManager entityManager;
+    ScriptManager scriptManager;
     Renderer renderer;
     std::unique_ptr<PhysicsManager> physicsManager;
 

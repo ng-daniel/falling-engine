@@ -1,6 +1,6 @@
-#include "falling/ecs/ecs_manager.h"
+#include "falling/entities/entity_manager.h"
 
-#include "falling/ecs/components/transform.h"
+#include "falling/entities/components/transform.h"
 
 #include <stdexcept>
 
@@ -11,7 +11,7 @@ namespace falling {
  * 
  * @return Entity 
  */
-Entity EcsManager::CreateEntity() {
+Entity EntityManager::CreateEntity() {
 	return warehouse.CreateEntityNew();
 }
 
@@ -21,7 +21,7 @@ Entity EcsManager::CreateEntity() {
  * 
  * @param entity 
  */
-void EcsManager::DestroyEntity(Entity entity) {
+void EntityManager::DestroyEntity(Entity entity) {
 	if (!warehouse.IsAlive(entity)) {
 		return;
 	}
@@ -32,7 +32,7 @@ void EcsManager::DestroyEntity(Entity entity) {
  * @brief Executes the deletion queue at the end of a frame.
  * 
  */
-void EcsManager::FlushRemovals() {
+void EntityManager::FlushRemovals() {
 	if (flushingRemovals) {
 		return;
 	}
@@ -58,7 +58,7 @@ void EcsManager::FlushRemovals() {
  * 
  * @param entity 
  */
-void EcsManager::DestroyEntityNow(Entity entity) {
+void EntityManager::DestroyEntityNow(Entity entity) {
 	std::vector<Component*> components;
 	warehouse.GetAllComponents(entity, components);
 	for (Component* component : components) {
@@ -73,7 +73,7 @@ void EcsManager::DestroyEntityNow(Entity entity) {
 	warehouse.DeleteEntity(entity);
 }
 
-bool EcsManager::IsEntityAlive(Entity entity) const {
+bool EntityManager::IsEntityAlive(Entity entity) const {
 	return warehouse.IsAlive(entity);
 }
 
@@ -82,7 +82,7 @@ bool EcsManager::IsEntityAlive(Entity entity) const {
  * 
  * @param entity 
  */
-void EcsManager::DetachEntity(Entity entity) {
+void EntityManager::DetachEntity(Entity entity) {
 	Transform* transform = warehouse.GetComponent<Transform>(entity);
 	if (!transform || transform->parent == Entity{}) {
 		return;
@@ -109,7 +109,7 @@ void EcsManager::DetachEntity(Entity entity) {
 	transform->SetDirty();
 }
 
-void EcsManager::Parent(Entity parent, Entity child) {
+void EntityManager::Parent(Entity parent, Entity child) {
 	Transform* parentTransform = warehouse.GetComponent<Transform>(parent);
 	Transform* childTransform = warehouse.GetComponent<Transform>(child);
 	if (!parentTransform || !childTransform) {
@@ -149,7 +149,7 @@ void EcsManager::Parent(Entity parent, Entity child) {
 	childTransform->nextSibling = head;
 }
 
-void EcsManager::UnParent(Entity child) {
+void EntityManager::UnParent(Entity child) {
 	DetachEntity(child);
 }
 
@@ -159,7 +159,7 @@ void EcsManager::UnParent(Entity child) {
  * @param index index of a live entity (e.g. from a component view)
  * @return glm::mat4
  */
-glm::mat4 EcsManager::ComputeWorldMatrix(ECS_RID index) {
+glm::mat4 EntityManager::ComputeWorldMatrix(EntityIndex index) {
 	const Transform * transform = warehouse.GetComponentUnchecked<Transform>(index);
 	if (!transform) {
 		throw std::runtime_error("Local transform not found for entity");
@@ -175,12 +175,12 @@ glm::mat4 EcsManager::ComputeWorldMatrix(ECS_RID index) {
 	return worldMatrix;
 }
 
-Entity EcsManager::GetParent(Entity child) {
+Entity EntityManager::GetParent(Entity child) {
 	const Transform* transform = warehouse.GetComponent<Transform>(child);
 	return transform ? transform->parent : Entity{};
 }
 
-std::vector<Entity> EcsManager::GetChildren(Entity parent) {
+std::vector<Entity> EntityManager::GetChildren(Entity parent) {
 	std::vector<Entity> children;
 	const Transform* parentTransform = warehouse.GetComponent<Transform>(parent);
 	if (!parentTransform) {

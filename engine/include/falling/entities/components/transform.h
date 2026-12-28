@@ -1,13 +1,13 @@
 #pragma once
 
-#include "falling/ecs/ecs_structures.h"
+#include "falling/entities/entity.h"
 #include <glm/ext/matrix_float4x4.hpp>
 #include <glm/ext/vector_float3.hpp>
 #include <glm/vec3.hpp>
 #include <glm/mat4x4.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include "falling/utils/transform_utils.h"
-#include "falling/ecs/components/component.h"
+#include "falling/entities/components/component.h"
 
 namespace falling {
 
@@ -43,7 +43,7 @@ public:
     std::string GetType() const override { return "Transform"; }
     
     // hierarchy links, Entity{} when there is none
-    // maintained by ecsmanager hierarchy ops
+    // maintained by EntityManager hierarchy ops
     Entity parent;
     Entity firstChild;
     Entity nextSibling;

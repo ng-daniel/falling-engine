@@ -1,5 +1,5 @@
-#include "falling/ecs/ecs_manager.h"
-#include "falling/ecs/tfops.h"
+#include "falling/entities/entity_manager.h"
+#include "falling/entities/tfops.h"
 #include "falling/renderer/components/camera.h"
 
 #include <cmath>
@@ -31,42 +31,42 @@ namespace {
         }
     }
 
-    glm::mat4 ViewOf(EcsManager& ecs, const Entity& camera) {
-        TFOps::UpdateWorldMatrices(ecs);
-        return Camera::GetView(*ecs.GetComponent<Transform>(camera));
+    glm::mat4 ViewOf(EntityManager& entities, const Entity& camera) {
+        TFOps::UpdateWorldMatrices(entities);
+        return Camera::GetView(*entities.GetComponent<Transform>(camera));
     }
 
     void TestViewFollowsTransform() {
-        EcsManager ecs;
-        const Entity camera = ecs.CreateEntity();
-        CheckMatrix(ViewOf(ecs, camera), glm::mat4(1.0f), "an unmoved camera has an identity view");
+        EntityManager entities;
+        const Entity camera = entities.CreateEntity();
+        CheckMatrix(ViewOf(entities, camera), glm::mat4(1.0f), "an unmoved camera has an identity view");
 
         const glm::vec3 position(1.0f, 2.0f, 4.0f);
         const glm::quat rotation = glm::angleAxis(glm::radians(35.0f), UP)
             * glm::angleAxis(glm::radians(-14.0f), glm::vec3(1.0f, 0.0f, 0.0f));
-        TFOps::SetLocalPosition(*ecs.GetComponent<Transform>(camera), position);
-        TFOps::SetLocalRotation(*ecs.GetComponent<Transform>(camera), rotation);
+        TFOps::SetLocalPosition(*entities.GetComponent<Transform>(camera), position);
+        TFOps::SetLocalRotation(*entities.GetComponent<Transform>(camera), rotation);
 
         const glm::vec3 forward = rotation * glm::vec3(0.0f, 0.0f, -1.0f);
-        CheckMatrix(ViewOf(ecs, camera), glm::lookAt(position, position + forward, UP), "the view matches lookAt");
+        CheckMatrix(ViewOf(entities, camera), glm::lookAt(position, position + forward, UP), "the view matches lookAt");
     }
 
     void TestParentMovesCameraWithoutScalingView() {
-        EcsManager ecs;
-        Entity parent = ecs.CreateEntity();
-        Entity camera = ecs.CreateEntity();
-        ecs.Parent(parent, camera);
-        TFOps::SetLocalPosition(*ecs.GetComponent<Transform>(camera), glm::vec3(0.0f, 1.0f, 0.0f));
+        EntityManager entities;
+        Entity parent = entities.CreateEntity();
+        Entity camera = entities.CreateEntity();
+        entities.Parent(parent, camera);
+        TFOps::SetLocalPosition(*entities.GetComponent<Transform>(camera), glm::vec3(0.0f, 1.0f, 0.0f));
 
         // turned left by 90 degrees, so the camera looks down -X
-        TFOps::SetLocalPosition(*ecs.GetComponent<Transform>(parent), glm::vec3(5.0f, 0.0f, 0.0f));
-        TFOps::SetLocalRotation(*ecs.GetComponent<Transform>(parent), glm::angleAxis(glm::radians(90.0f), UP));
-        TFOps::SetLocalScale(*ecs.GetComponent<Transform>(parent), glm::vec3(2.0f));
+        TFOps::SetLocalPosition(*entities.GetComponent<Transform>(parent), glm::vec3(5.0f, 0.0f, 0.0f));
+        TFOps::SetLocalRotation(*entities.GetComponent<Transform>(parent), glm::angleAxis(glm::radians(90.0f), UP));
+        TFOps::SetLocalScale(*entities.GetComponent<Transform>(parent), glm::vec3(2.0f));
 
         // the parent's scale moves the camera from y=1 to y=2, but must not stretch the view
         const glm::vec3 position(5.0f, 2.0f, 0.0f);
         CheckMatrix(
-            ViewOf(ecs, camera),
+            ViewOf(entities, camera),
             glm::lookAt(position, position + glm::vec3(-1.0f, 0.0f, 0.0f), UP),
             "a child camera follows its parent and ignores scale"
         );
@@ -85,20 +85,20 @@ namespace {
     }
 
     void TestMainCamera() {
-        EcsManager ecs;
-        Check(!ecs.GetComponent<Camera>(ecs.GetMainCamera()), "there is no main camera by default");
+        EntityManager entities;
+        Check(!entities.GetComponent<Camera>(entities.GetMainCamera()), "there is no main camera by default");
 
-        const Entity first = ecs.CreateEntity();
-        const Entity second = ecs.CreateEntity();
-        ecs.AddComponent<Camera>(first);
-        ecs.AddComponent<Camera>(second);
-        ecs.SetMainCamera(first);
-        ecs.SetMainCamera(second);
-        Check(ecs.GetMainCamera() == second, "the last camera set is the main one");
+        const Entity first = entities.CreateEntity();
+        const Entity second = entities.CreateEntity();
+        entities.AddComponent<Camera>(first);
+        entities.AddComponent<Camera>(second);
+        entities.SetMainCamera(first);
+        entities.SetMainCamera(second);
+        Check(entities.GetMainCamera() == second, "the last camera set is the main one");
 
-        ecs.DestroyEntity(second);
-        ecs.FlushRemovals();
-        Check(!ecs.GetComponent<Camera>(ecs.GetMainCamera()), "a destroyed main camera is not found");
+        entities.DestroyEntity(second);
+        entities.FlushRemovals();
+        Check(!entities.GetComponent<Camera>(entities.GetMainCamera()), "a destroyed main camera is not found");
     }
 }
 

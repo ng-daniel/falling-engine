@@ -1,15 +1,15 @@
 #pragma once
 
-// Internal: public only because EcsManager is a template. Use ecs_manager.h instead.
+// Internal: public only because EntityManager is a template. Use entity_manager.h instead.
 
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
 
-#include "falling/ecs/components/component.h"
-#include "falling/ecs/ecs_structures.h"
-#include "falling/ecs/ecs_component_array.h"
+#include "falling/entities/components/component.h"
+#include "falling/entities/entity.h"
+#include "falling/entities/component_array.h"
 
 namespace falling {
 
@@ -17,7 +17,7 @@ namespace falling {
  * @brief Manages create, read, and deletion of entities
  * and their associated components in the ECS.
  */
-class EcsWarehouse {
+class EntityWarehouse {
 public:
     Entity CreateEntityNew();
     void DeleteEntity(Entity entity);
@@ -40,7 +40,7 @@ public:
             return nullptr;
         }
         TryAddComponentArray<T>();
-        EcsComponentArray<T> * array = GetArray<T>();
+        ComponentArray<T> * array = GetArray<T>();
         return array->CreateComponent(entity);
     }
     
@@ -49,7 +49,7 @@ public:
         if (!IsAlive(entity)) {
             return;
         }
-        EcsComponentArray<T> * array = GetArray<T>();
+        ComponentArray<T> * array = GetArray<T>();
         if (array) {
             array->DeleteComponent(entity.index);
         }
@@ -61,7 +61,7 @@ public:
         if (!IsAlive(entity)) {
             return nullptr;
         }
-        EcsComponentArray<T> * array = GetArray<T>();
+        ComponentArray<T> * array = GetArray<T>();
         if (array) {
             return array->GetComponent(entity.index);
         }
@@ -72,7 +72,7 @@ public:
         if (!IsAlive(entity)) {
             return nullptr;
         }
-        const EcsComponentArray<T> * array = GetArrayReadOnly<T>();
+        const ComponentArray<T> * array = GetArrayReadOnly<T>();
         if (array) {
             return array->GetComponentReadOnly(entity.index);
         }
@@ -83,8 +83,8 @@ public:
      * Only use with the index of an entity known to be alive.
      */
     template <typename T>
-    T * GetComponentUnchecked(ECS_RID index) {
-        EcsComponentArray<T> * array = GetArray<T>();
+    T * GetComponentUnchecked(EntityIndex index) {
+        ComponentArray<T> * array = GetArray<T>();
         return array ? array->GetComponent(index) : nullptr;
     }
     void GetAllComponents(Entity entity, std::vector<const Component*>& components) const;
@@ -102,7 +102,7 @@ public:
 
     template <typename T>
     EntityComponentView<T> GetEntityComponentView() {
-        EcsComponentArray<T>* array = GetArray<T>();
+        ComponentArray<T>* array = GetArray<T>();
         if (!array) {
             return {};
         }
@@ -113,9 +113,9 @@ private:
     // both indexed by Entity::index
     std::vector<std::uint32_t> generations; // bumped when the entity at that index is deleted
     std::vector<std::string> names;
-    std::vector<ECS_RID> freeRuntimeIds;
+    std::vector<EntityIndex> freeRuntimeIds;
 
-    std::vector<std::unique_ptr<IEcsComponentArray>> componentArrays;
+    std::vector<std::unique_ptr<IComponentArray>> componentArrays;
     
     static uint32_t NextComponentTypeId() {
         static uint32_t nextTypeId = 0;
@@ -130,20 +130,20 @@ private:
     }
 
     template <typename T>
-    EcsComponentArray<T> * GetArray() {
+    ComponentArray<T> * GetArray() {
         uint32_t typeId = GetComponentTypeId<T>();
         if (typeId >= componentArrays.size()) {
             return nullptr;
         }
-        return static_cast<EcsComponentArray<T> *>(componentArrays[typeId].get());
+        return static_cast<ComponentArray<T> *>(componentArrays[typeId].get());
     }
     template <typename T>
-    const EcsComponentArray<T> * GetArrayReadOnly() const {
+    const ComponentArray<T> * GetArrayReadOnly() const {
         uint32_t typeId = GetComponentTypeId<T>();
         if (typeId >= componentArrays.size()) {
             return nullptr;
         }
-        return static_cast<const EcsComponentArray<T> *>(componentArrays[typeId].get());
+        return static_cast<const ComponentArray<T> *>(componentArrays[typeId].get());
     }
 
     template <typename T>
@@ -153,7 +153,7 @@ private:
             componentArrays.resize(typeId + 1);
         }
         if (!componentArrays[typeId]) {
-            componentArrays[typeId] = std::make_unique<EcsComponentArray<T>>();
+            componentArrays[typeId] = std::make_unique<ComponentArray<T>>();
         }
         // component array already exists
     }

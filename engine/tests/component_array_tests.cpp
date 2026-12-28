@@ -1,5 +1,5 @@
-#include "falling/ecs/ecs_warehouse.h"
-#include "falling/ecs/components/transform.h"
+#include "falling/entities/entity_warehouse.h"
+#include "falling/entities/components/transform.h"
 
 #include <cassert>
 
@@ -17,9 +17,9 @@ struct SecondComponent : Component {
 };
 
 void TestQueriesBeforeCreation() {
-    EcsWarehouse warehouse;
+    EntityWarehouse warehouse;
     Entity entity = warehouse.CreateEntityNew();
-    const EcsWarehouse& readOnly = warehouse;
+    const EntityWarehouse& readOnly = warehouse;
 
     assert(warehouse.GetComponent<FirstComponent>(entity) == nullptr);
     assert(readOnly.GetComponentReadOnly<SecondComponent>(entity) == nullptr);
@@ -39,8 +39,8 @@ void TestQueriesBeforeCreation() {
 }
 
 void TestSeparateWarehouses() {
-    EcsWarehouse first;
-    EcsWarehouse second;
+    EntityWarehouse first;
+    EntityWarehouse second;
     Entity firstEntity = first.CreateEntityNew();
     Entity secondEntity = second.CreateEntityNew();
 
@@ -59,7 +59,7 @@ void TestSeparateWarehouses() {
 }
 
 void TestPagedDenseGrowthAndMappings() {
-    EcsWarehouse warehouse;
+    EntityWarehouse warehouse;
     const Entity first = warehouse.CreateEntityNew();
     const Entity second = warehouse.CreateEntityNew();
     FirstComponent* firstComponent = warehouse.AddComponent<FirstComponent>(first);
@@ -108,7 +108,7 @@ void TestPagedDenseGrowthAndMappings() {
 }
 
 void TestHandlesDoNotOutliveTheirEntity() {
-    EcsWarehouse warehouse;
+    EntityWarehouse warehouse;
     const Entity old = warehouse.CreateEntityNew();
     warehouse.AddComponent<FirstComponent>(old)->value = 1;
     warehouse.SetName(old, "old");

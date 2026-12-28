@@ -1,5 +1,5 @@
-#include "falling/ecs/ecs_runtime_id.h"
-#include "falling/ecs/components/transform.h"
+#include "falling/entities/entity_index.h"
+#include "falling/entities/components/transform.h"
 
 namespace falling {
 

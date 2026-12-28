@@ -1,6 +1,6 @@
-#include "falling/ecs/components/transform.h"
-#include "falling/ecs/ecs_manager.h"
-#include "falling/ecs/tfops.h"
+#include "falling/entities/components/transform.h"
+#include "falling/entities/entity_manager.h"
+#include "falling/entities/tfops.h"
 
 #include <cassert>
 #include <cmath>
@@ -16,7 +16,7 @@ struct DestroyListener : Component {
     std::string GetType() const override { return "DestroyListener"; }
 };
 
-Transform& TransformOf(EcsManager& manager, Entity entity) {
+Transform& TransformOf(EntityManager& manager, Entity entity) {
     Transform* transform = manager.GetComponent<Transform>(entity);
     assert(transform);
     return *transform;
@@ -27,7 +27,7 @@ bool Near(float left, float right) {
 }
 
 void TestSingleChildAndUnparent() {
-    EcsManager manager;
+    EntityManager manager;
     Entity parent = manager.CreateEntity();
     Entity child = manager.CreateEntity();
 
@@ -45,7 +45,7 @@ void TestSingleChildAndUnparent() {
 }
 
 void TestSiblingInsertionAndReparenting() {
-    EcsManager manager;
+    EntityManager manager;
     Entity firstParent = manager.CreateEntity();
     Entity secondParent = manager.CreateEntity();
     Entity first = manager.CreateEntity();
@@ -77,7 +77,7 @@ void TestSiblingInsertionAndReparenting() {
 }
 
 void TestDestroyRemovesTheWholeSubtree() {
-    EcsManager manager;
+    EntityManager manager;
     Entity root = manager.CreateEntity();
     Entity before = manager.CreateEntity();
     Entity target = manager.CreateEntity();
@@ -116,7 +116,7 @@ void TestDestroyRemovesTheWholeSubtree() {
 }
 
 void TestUnparentedChildSurvivesDestroy() {
-    EcsManager manager;
+    EntityManager manager;
     Entity parent = manager.CreateEntity();
     Entity kept = manager.CreateEntity();
     Entity keptChild = manager.CreateEntity();
@@ -138,7 +138,7 @@ void TestUnparentedChildSurvivesDestroy() {
 }
 
 void TestOnDestroyRunsOnceParentFirst() {
-    EcsManager manager;
+    EntityManager manager;
     Entity parent = manager.CreateEntity();
     Entity rescued = manager.CreateEntity();
     Entity child = manager.CreateEntity();
@@ -188,7 +188,7 @@ void TestOnDestroyRunsOnceParentFirst() {
 }
 
 void TestSyncUpdatesEveryChildOfAMovedParent() {
-    EcsManager manager;
+    EntityManager manager;
     Entity scene = manager.CreateEntity();
     Entity parent = manager.CreateEntity();
     manager.Parent(scene, parent);
@@ -213,7 +213,7 @@ void TestSyncUpdatesEveryChildOfAMovedParent() {
 }
 
 void TestInvalidRelationshipsAreIgnored() {
-    EcsManager manager;
+    EntityManager manager;
     Entity parent = manager.CreateEntity();
     Entity child = manager.CreateEntity();
 
@@ -243,20 +243,20 @@ void TestInvalidRelationshipsAreIgnored() {
 }
 
 int main() {
-    Logger::Info("ECSHierarchyTest", "Running ECS Hierarchy Tests");
-    Logger::Info("ECSHierarchyTest", "Running TestSingleChildAndUnparent");
+    Logger::Info("EntityHierarchyTest", "Running Entity Hierarchy Tests");
+    Logger::Info("EntityHierarchyTest", "Running TestSingleChildAndUnparent");
     TestSingleChildAndUnparent();
-    Logger::Info("ECSHierarchyTest", "Running TestSiblingInsertionAndReparenting");
+    Logger::Info("EntityHierarchyTest", "Running TestSiblingInsertionAndReparenting");
     TestSiblingInsertionAndReparenting();
-    Logger::Info("ECSHierarchyTest", "Running TestInvalidRelationshipsAreIgnored");
+    Logger::Info("EntityHierarchyTest", "Running TestInvalidRelationshipsAreIgnored");
     TestInvalidRelationshipsAreIgnored();
-    Logger::Info("ECSHierarchyTest", "Running TestDestroyRemovesTheWholeSubtree");
+    Logger::Info("EntityHierarchyTest", "Running TestDestroyRemovesTheWholeSubtree");
     TestDestroyRemovesTheWholeSubtree();
-    Logger::Info("ECSHierarchyTest", "Running TestUnparentedChildSurvivesDestroy");
+    Logger::Info("EntityHierarchyTest", "Running TestUnparentedChildSurvivesDestroy");
     TestUnparentedChildSurvivesDestroy();
-    Logger::Info("ECSHierarchyTest", "Running TestOnDestroyRunsOnceParentFirst");
+    Logger::Info("EntityHierarchyTest", "Running TestOnDestroyRunsOnceParentFirst");
     TestOnDestroyRunsOnceParentFirst();
-    Logger::Info("ECSHierarchyTest", "Running TestSyncUpdatesEveryChildOfAMovedParent");
+    Logger::Info("EntityHierarchyTest", "Running TestSyncUpdatesEveryChildOfAMovedParent");
     TestSyncUpdatesEveryChildOfAMovedParent();
-    Logger::Info("ECSHierarchyTest", "All ECS Hierarchy Tests Completed");
+    Logger::Info("EntityHierarchyTest", "All Entity Hierarchy Tests Completed");
 }

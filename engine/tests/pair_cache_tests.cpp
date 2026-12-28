@@ -28,7 +28,7 @@ namespace {
     }
 
     // the cached pair (a, b), or nullptr if it is not in the cache
-    ColliderPair* Find(PairCache& cache, ECS_RID a, ECS_RID b) {
+    ColliderPair* Find(PairCache& cache, EntityIndex a, EntityIndex b) {
         for (ColliderPair& pair : cache.PairsMutable()) {
             if (pair.a == a && pair.b == b) {
                 return &pair;
@@ -42,16 +42,16 @@ namespace {
         BVH bvh;
         PairCache cache;
         std::vector<ColliderPair> found;
-        std::vector<ECS_RID> moved;
+        std::vector<EntityIndex> moved;
 
-        void Remove(ECS_RID id) {
+        void Remove(EntityIndex id) {
             bvh.Remove(id);
             cache.Invalidate(id);
         }
 
         void Update() {
             bvh.UpdatePairs(found, moved);
-            for (const ECS_RID id : moved) {
+            for (const EntityIndex id : moved) {
                 cache.Invalidate(id);
             }
             cache.Update(found);
@@ -239,16 +239,16 @@ namespace {
             );
         };
 
-        constexpr ECS_RID count = 300;
+        constexpr EntityIndex count = 300;
         std::vector<AABB> tight(count);
         std::vector<bool> alive(count, true);
-        for (ECS_RID id = 0; id < count; ++id) {
+        for (EntityIndex id = 0; id < count; ++id) {
             tight[id] = randomBox();
             broadphase.bvh.Insert(id, tight[id]);
         }
 
         for (int tick = 0; tick < 40; ++tick) {
-            for (ECS_RID id = 0; id < count; ++id) {
+            for (EntityIndex id = 0; id < count; ++id) {
                 if (churn(rng)) {
                     // remove a live collider, or re-add a removed one (id reuse)
                     if (alive[id]) {
@@ -273,8 +273,8 @@ namespace {
             assert(broadphase.bvh.Validate());
 
             std::vector<ColliderPair> expected;
-            for (ECS_RID a = 0; a < count; ++a) {
-                for (ECS_RID b = a + 1; b < count; ++b) {
+            for (EntityIndex a = 0; a < count; ++a) {
+                for (EntityIndex b = a + 1; b < count; ++b) {
                     if (alive[a] && alive[b] &&
                         Overlap(*broadphase.bvh.GetFatAABB(a), *broadphase.bvh.GetFatAABB(b))) {
                         expected.push_back({ a, b });

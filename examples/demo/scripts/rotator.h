@@ -15,14 +15,14 @@ struct Rotator : falling::ScriptData {
     
     std::string GetType() const override { return "Rotator"; }
 
-    static void RotateAmount(falling::EcsManager& ecs, falling::Transform& transform, float amount, const glm::vec3& axis) {
+    static void RotateAmount(falling::EntityManager& entities, falling::Transform& transform, float amount, const glm::vec3& axis) {
         // use quaternion math to rotate the transform by the given amount around the specified axis
         glm::quat currentRotation = transform.GetLocalRotation();
         glm::quat deltaRotation = glm::angleAxis(glm::radians(amount), axis);
         glm::quat newRotation = deltaRotation * currentRotation;
         
         falling::TFOps::SetWorldRotation(
-            ecs,
+            entities,
             transform,
             newRotation
         );
@@ -34,19 +34,19 @@ struct Rotator : falling::ScriptData {
         rotator.hoverOscillationSpeed = 1.0f; // Default hover oscillation speed
         rotator.hoverOscillationAmplitude = 1.0f; // Default hover oscillation amplitude
         rotator.timer = 0.0f; // Initialize timer
-        rotator.initialPosition = context.ecs.GetComponent<falling::Transform>(entity)->GetLocalPosition();
+        rotator.initialPosition = context.entities.GetComponent<falling::Transform>(entity)->GetLocalPosition();
         rotator.rotationAxis = glm::vec3(0.0f, 1.0f, 0.0f); // Default rotation axis
     }
 
     static void OnUpdate(falling::ScriptContext& context, falling::Entity entity, falling::ScriptData& scriptData) {
         Rotator& rotator = static_cast<Rotator&>(scriptData);
-        falling::Transform * transform = context.ecs.GetComponent<falling::Transform>(entity);
-        Rotator::RotateAmount(context.ecs, *transform, rotator.speed * falling::Time::GetDeltaTime(), rotator.rotationAxis);
+        falling::Transform * transform = context.entities.GetComponent<falling::Transform>(entity);
+        Rotator::RotateAmount(context.entities, *transform, rotator.speed * falling::Time::GetDeltaTime(), rotator.rotationAxis);
         float hoverOffset = std::sin(
             rotator.timer * rotator.hoverOscillationSpeed
         ) * rotator.hoverOscillationAmplitude;
         falling::TFOps::SetWorldPosition(
-            context.ecs,
+            context.entities,
             *transform,
             glm::vec3(
                 rotator.initialPosition.x,

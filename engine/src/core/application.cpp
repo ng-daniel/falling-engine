@@ -2,8 +2,8 @@
 #include "falling/core/window_manager.h"
 #include "falling/debug/logger.h"
 #include "falling/debug/profiler.h"
-#include "falling/ecs/components/transform.h"
-#include "falling/ecs/tfops.h"
+#include "falling/entities/components/transform.h"
+#include "falling/entities/tfops.h"
 #include "falling/renderer/components/camera.h"
 #include "falling/renderer/components/mesh_renderer.h"
 #include "falling/input/input_manager.h"
@@ -16,9 +16,9 @@ namespace falling {
 
 Application::Application(std::filesystem::path assetRoot, const ApplicationConfig& config)
     : assetManager(assetRoot)
-    , scriptSystem(ecsManager, assetManager, inputManager, window)
+    , scriptManager(entityManager, assetManager, inputManager, window)
     , renderer(assetManager, config.renderer)
-    , physicsManager(std::make_unique<PhysicsManager>(ecsManager, config.physics))
+    , physicsManager(std::make_unique<PhysicsManager>(entityManager, config.physics))
     {
     Profiler::SetFpsLogging(config.profiler.logFps);
     Profiler::SetReportLogging(config.profiler.logReport);
@@ -41,12 +41,12 @@ Application::Application(std::filesystem::path assetRoot, const ApplicationConfi
 Application::~Application() = default;
 
 std::optional<FrameCameraData> Application::GetMainCameraFrame() {
-    const Entity cameraEntity = ecsManager.GetMainCamera();
-    const Camera * camera = ecsManager.GetComponent<Camera>(cameraEntity);
+    const Entity cameraEntity = entityManager.GetMainCamera();
+    const Camera * camera = entityManager.GetComponent<Camera>(cameraEntity);
     if (!camera) {
         return std::nullopt;
     }
-    const Transform * transform = ecsManager.GetComponent<Transform>(cameraEntity);
+    const Transform * transform = entityManager.GetComponent<Transform>(cameraEntity);
     return FrameCameraData{
         Camera::GetView(*transform), 
         camera->GetProjection(
@@ -78,12 +78,12 @@ void Application::Run() {
                     
             {
                 ProfileScope scope("Script Update");
-                scriptSystem.UpdateAllScripts();
+                scriptManager.UpdateAllScripts();
             }
 
             {
                 ProfileScope scope("World Transform Sync");
-                TFOps::UpdateWorldMatrices(ecsManager);
+                TFOps::UpdateWorldMatrices(entityManager);
             }
 
             const std::optional<FrameCameraData> cameraFrame = GetMainCameraFrame();
@@ -92,9 +92,9 @@ void Application::Run() {
             {
                 ProfileScope scope("Mesh Submission");            
                 if (cameraFrame) {
-                    EntityComponentView<MeshRenderer> meshRenderers = ecsManager.GetEntityComponentView<MeshRenderer>();
+                    EntityComponentView<MeshRenderer> meshRenderers = entityManager.GetEntityComponentView<MeshRenderer>();
                     for (auto [entity, meshRenderer] : meshRenderers) {
-                        Transform * tf = ecsManager.GetComponent<Transform>(entity); 
+                        Transform * tf = entityManager.GetComponent<Transform>(entity); 
                         renderer.SubmitMesh(
                             meshRenderer.meshId,
                             tf->GetCachedWorldMatrix()
@@ -113,7 +113,7 @@ void Application::Run() {
             }
 
             renderer.EndFrame();
-            ecsManager.FlushRemovals();
+            entityManager.FlushRemovals();
         }
 
         window.EndFrame();
