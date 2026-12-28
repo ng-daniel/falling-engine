@@ -165,7 +165,7 @@ public:
     virtual ~IEcsComponentArray() = default;
     virtual Component * GetComponent(ECS_RID entityIndex) = 0;
     virtual const Component * GetComponentReadOnly(ECS_RID entityIndex) const = 0;
-    virtual Component * CreateComponent(ECS_RID entityIndex) = 0;
+    virtual Component * CreateComponent(Entity entity) = 0;
     virtual void DeleteComponent(ECS_RID entityIndex) = 0;
 };
 
@@ -207,25 +207,25 @@ public:
     }
 
     /**
-     * @brief Creates a new component associated with the given entityRuntimeIdx.
+     * @brief Creates a new component associated with the given entity.
      * 
-     * @param entityRuntimeIdx 
+     * @param entity 
      * @return T* 
      */
-    T * CreateComponent(ECS_RID entityRuntimeIdx) override {
-        if (entityToDenseMap[entityRuntimeIdx] != TOMBSTONE) {
-            return nullptr; // component already exists for this entityRuntimeIdx
+    T * CreateComponent(Entity entity) override {
+        if (entityToDenseMap[entity.index] != TOMBSTONE) {
+            return nullptr; // component already exists for this entity
         }
 
         const uint32_t newIdx = static_cast<uint32_t>(denseArray.Size());
         T& component = denseArray.EmplaceBack();
         try {
-            denseEntityArray.EmplaceBack(entityRuntimeIdx);
+            denseEntityArray.EmplaceBack(entity);
         } catch (...) {
             denseArray.PopBack();
             throw;
         }
-        entityToDenseMap[entityRuntimeIdx] = newIdx;
+        entityToDenseMap[entity.index] = newIdx;
         return &component;
     }
 
@@ -248,9 +248,9 @@ public:
         if (*targetIdx != lastIdx) {
             denseArray[*targetIdx] = denseArray[lastIdx];
 
-            ECS_RID swappedEntityRuntimeIdx = denseEntityArray[lastIdx];
-            denseEntityArray[*targetIdx] = swappedEntityRuntimeIdx;
-            entityToDenseMap[swappedEntityRuntimeIdx] = *targetIdx;
+            const Entity swappedEntity = denseEntityArray[lastIdx];
+            denseEntityArray[*targetIdx] = swappedEntity;
+            entityToDenseMap[swappedEntity.index] = *targetIdx;
         }
 
         denseArray.PopBack(); // delete the last idx, which is now our target
@@ -262,7 +262,7 @@ public:
         return denseArray[index];
     }
 
-    ECS_RID GetEntityRuntimeIdAt(size_t index) const {
+    Entity GetEntityAt(size_t index) const {
         return denseEntityArray[index];
     }
 
@@ -286,8 +286,8 @@ private:
     PagedArray<uint32_t, PAGE_SIZE> entityToDenseMap; // runtimeIdx -> denseIdx
     PagedDenseArray<T, DENSE_PAGE_SIZE> denseArray; // denseIdx -> component
 
-    // parallel arrays to map denseArray to entity runtime indices
-    PagedDenseArray<ECS_RID, DENSE_PAGE_SIZE> denseEntityArray; // denseIdx -> runtimeIdx
+    // parallel arrays to map denseArray to entities
+    PagedDenseArray<Entity, DENSE_PAGE_SIZE> denseEntityArray; // denseIdx -> entity
                                             // need this for the deletion swapping step
 };
 

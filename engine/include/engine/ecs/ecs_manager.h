@@ -18,7 +18,7 @@ public:
     /// ENTITY OPS
     /// ----------------------------------------------
 
-	const Entity * CreateEntity();
+	Entity CreateEntity();
 
 	/** @brief Queues an entity for destruction at the next FlushRemovals call. */
 	void DestroyEntity(Entity entity);
@@ -28,58 +28,19 @@ public:
 	 * Component references may be invalidated by the removals.
 	 */
 	void FlushRemovals();
-	bool IsEntityAlive(const Entity& entity) const;
+	bool IsEntityAlive(Entity entity) const;
 
-	Entity * GetEntity(UUID entityId);
-	Entity * GetEntity(ECS_RID entityRid);
-	const Entity * GetEntity(UUID entityId) const;
+	/** @brief Names are for debugging: empty unless set, and not unique. */
+	void SetName(Entity entity, std::string name) { warehouse.SetName(entity, std::move(name)); }
+	std::string GetName(Entity entity) const { return warehouse.GetName(entity); }
 
     /// COMPONENT OPS
     /// pretty self explanatory these ones
+    /// all of them are safe with Entity{} and destroyed entities
     /// ----------------------------------------------
 
 	template <typename T>
-	T * AddComponent(UUID uuid) {
-		Entity * entity = warehouse.FindEntity(uuid);
-		if (!entity) {
-			return nullptr;
-		}
-		T* component = warehouse.AddComponent<T>(*entity);
-		if (component) {
-			componentRegistry.OnCreate(*entity, *component);
-		}
-		return component;
-	}
-
-	template <typename T>
-	T * AddComponent(ECS_RID rid) {
-		Entity * entity = warehouse.FindEntityByRuntimeId(rid);
-		if (!entity) {
-			return nullptr;
-		}
-		T* component = warehouse.AddComponent<T>(*entity);
-		if (component) {
-			componentRegistry.OnCreate(*entity, *component);
-		}
-		return component;
-	}
-
-	template <typename T>
-	T * AddComponent(const ECS_RID rid, T initialValue) {
-		Entity * entity = warehouse.FindEntityByRuntimeId(rid);
-		if (!entity) {
-			return nullptr;
-		}
-		T* component = warehouse.AddComponent<T>(*entity);
-		if (component) {
-			*component = std::move(initialValue);
-			componentRegistry.OnCreate(*entity, *component);
-		}
-		return component;
-	}
-
-	template <typename T>
-	T * AddComponent(const Entity& entity) {
+	T * AddComponent(Entity entity) {
 		T* component = warehouse.AddComponent<T>(entity);
 		if (component) {
 			componentRegistry.OnCreate(entity, *component);
@@ -88,7 +49,7 @@ public:
 	}
 	
 	template <typename T>
-	T * AddComponent(const Entity& entity, T initialValue) {
+	T * AddComponent(Entity entity, T initialValue) {
 		T* component = warehouse.AddComponent<T>(entity);
 		if (component) {
 			*component = std::move(initialValue);
@@ -98,59 +59,34 @@ public:
 	}
 
 	template <typename T>
-	void RemoveComponent(UUID uuid) {
-		Entity * entity = warehouse.FindEntity(uuid);
-		if (entity && warehouse.GetComponent<T>(*entity)) {
-			pendingRemovals.push_back({entity->entityId, entity->entityRuntimeIdx, &RemoveComponentNow<T>});
-		}
-	}
-	
-	template <typename T>
-	void RemoveComponent(ECS_RID rid) {
-		Entity * entity = warehouse.FindEntityByRuntimeId(rid);
-		if (entity && warehouse.GetComponent<T>(*entity)) {
-			pendingRemovals.push_back({entity->entityId, entity->entityRuntimeIdx, &RemoveComponentNow<T>});
-		}
-	}
-
-	template <typename T>
-	void RemoveComponent(const Entity& entity) {
+	void RemoveComponent(Entity entity) {
 		if (warehouse.GetComponent<T>(entity)) {
-			pendingRemovals.push_back({entity.entityId, entity.entityRuntimeIdx, &RemoveComponentNow<T>});
+			pendingRemovals.push_back({entity, &RemoveComponentNow<T>});
 		}
 	}
 
 	template <typename T>
-	T * GetComponent(UUID id) {
-		Entity * e = warehouse.FindEntity(id);
-		if (e == nullptr) {
-			return nullptr;
-		}
-		return warehouse.GetComponent<T>(*e);
-	}
-
-	template <typename T>
-	T * GetComponent(ECS_RID rid) {
-		return warehouse.GetComponentByRuntimeId<T>(rid);
-	}
-
-	template <typename T>
-	T * GetComponent(const Entity& entity) {
+	T * GetComponent(Entity entity) {
 		return warehouse.GetComponent<T>(entity);
 	}
+
+	/**
+	 * @brief Engine use: skips the liveness check for hot loops. Only pass the
+	 * index of an entity known to be alive, otherwise use GetComponent.
+	 */
+	template <typename T>
+	T * GetComponentUnchecked(ECS_RID index) {
+		return warehouse.GetComponentUnchecked<T>(index);
+	}
 	
 	template <typename T>
-	const T * GetComponentReadOnly(const Entity& entity) const {
+	const T * GetComponentReadOnly(Entity entity) const {
 		return warehouse.GetComponentReadOnly<T>(entity);
 	}
 	
 	template <typename T>
-	bool HasComponent(const Entity& entity) const {
+	bool HasComponent(Entity entity) const {
 		return warehouse.HasComponent<T>(entity);
-	}
-
-	const std::unordered_map<UUID, Entity>& GetEntityDump() const {
-		return warehouse.GetEntityDump();
 	}
 
 	const ComponentInfo * GetComponentInfo(const std::string& type) const {
@@ -160,7 +96,7 @@ public:
 		return componentRegistry;
 	}
 
-	void GetAllComponents(const Entity& entity, std::vector<const Component*>& components) const {
+	void GetAllComponents(Entity entity, std::vector<const Component*>& components) const {
 		warehouse.GetAllComponents(entity, components);
 	}
 
@@ -172,27 +108,22 @@ public:
 	/// HIERARCHY OPS
 	/// ----------------------------------------------
 
-	// Adds child to the end of parent's circular sibling list. Invalid entities,
-	// self-parenting, and descendant-parenting requests are ignored.
-	void Parent(Entity& parent, Entity& child);
-	// Removes child from its current parent. The child becomes root-level.
-	void UnParent(Entity& child);
-	// Computes the world matrix of a live entity by walking up its parent chain.
-	// Entities without a parent are treated as root-level.
-	glm::mat4 ComputeWorldMatrix(ECS_RID entityRuntimeIdx);
-	Entity* GetParent(Entity& child);
-	std::vector<Entity*> GetChildren(Entity& parent);
+	void Parent(Entity parent, Entity child);
+	void UnParent(Entity child);
+	
+	glm::mat4 ComputeWorldMatrix(ECS_RID index);
+	Entity GetParent(Entity child);
+	std::vector<Entity> GetChildren(Entity parent);
 
 	/// CAMERA OPS
 	/// ----------------------------------------------
 
-	void SetMainCamera(const Entity& entity) { mainCameraId = entity.entityId; }
-	UUID GetMainCamera() const { return mainCameraId; }
+	void SetMainCamera(Entity entity) { mainCamera = entity; }
+	Entity GetMainCamera() const { return mainCamera; }
 
 private:
 	struct PendingRemoval {
-		UUID entityId;
-		ECS_RID entityRuntimeIdx;
+		Entity entity;
 		void (*removeComponent)(EcsManager&, Entity); // nullptr means destroy the entity
 	};
 
@@ -200,7 +131,7 @@ private:
 	ECSComponentRegistry componentRegistry;
 	std::vector<PendingRemoval> pendingRemovals;
 	bool flushingRemovals = false;
-	UUID mainCameraId = INVALID_UUID;
+	Entity mainCamera;
 
 	template <typename T>
 	static void RemoveComponentNow(EcsManager& ecs, Entity entity) {
@@ -211,7 +142,7 @@ private:
 	}
 
 	void DestroyEntityNow(Entity entity);
-	void DetachEntity(Entity& entity);
+	void DetachEntity(Entity entity);
 };
 
 } // namespace falling

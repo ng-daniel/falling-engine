@@ -1,26 +1,18 @@
 #pragma once
 
 #include "engine/ecs/ecs_runtime_id.h"
-#include "engine/utils/uuid.h"
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
-#include <string>
 #include <tuple>
 
 namespace falling {
 
-/**
- * @brief Represents an entity in a scene
- */
 struct Entity {
-    UUID entityId;
-    ECS_RID entityRuntimeIdx; // used for runtime indexing into ECS component arrays
-    std::string name;
+    ECS_RID index = INVALID_ECS_RID; // slot in the ECS component arrays
+    std::uint32_t generation = 0;    // how many earlier entities used the slot
 
-    void SetName(const std::string& newName) {
-        name = newName;
-    }
+    bool operator==(const Entity&) const = default;
 };
 
 template <typename T>
@@ -36,13 +28,13 @@ struct EntityComponentView {
     struct Iterator {
         using iterator_category = std::forward_iterator_tag;
         using difference_type = std::ptrdiff_t;
-        using value_type = std::tuple<ECS_RID, T&>;
+        using value_type = std::tuple<Entity, T&>;
 
         const EntityComponentView* view;
         size_t index;
 
         value_type operator*() const {
-            return {view->array->GetEntityRuntimeIdAt(index), view->array->GetComponentAt(index)};
+            return {view->array->GetEntityAt(index), view->array->GetComponentAt(index)};
         }
 
         Iterator& operator++() {

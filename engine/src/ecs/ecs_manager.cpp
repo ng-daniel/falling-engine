@@ -1,10 +1,8 @@
 #include "engine/ecs/ecs_manager.h"
 
 #include "engine/ecs/components/transform.h"
-#include "engine/debug/logger.h"
-#include "engine/utils/uuid.h"
 
-#include <unordered_set>
+#include <stdexcept>
 
 namespace falling {
 
@@ -13,7 +11,7 @@ namespace falling {
  * 
  * @return Entity 
  */
-const Entity * EcsManager::CreateEntity() {
+Entity EcsManager::CreateEntity() {
 	return warehouse.CreateEntityNew();
 }
 
@@ -26,7 +24,7 @@ void EcsManager::DestroyEntity(Entity entity) {
 	if (!warehouse.IsAlive(entity)) {
 		return;
 	}
-	pendingRemovals.push_back({entity.entityId, entity.entityRuntimeIdx, nullptr});
+	pendingRemovals.push_back({entity, nullptr});
 }
 
 void EcsManager::FlushRemovals() {
@@ -36,15 +34,13 @@ void EcsManager::FlushRemovals() {
 	flushingRemovals = true;
 	for (size_t i = 0; i < pendingRemovals.size(); ++i) {
 		const PendingRemoval removal = pendingRemovals[i];
-		Entity* current = warehouse.FindEntity(removal.entityId);
-		if (!current || current->entityRuntimeIdx != removal.entityRuntimeIdx) {
+		if (!warehouse.IsAlive(removal.entity)) {
 			continue;
 		}
-		const Entity entity = *current;
 		if (removal.removeComponent) {
-			removal.removeComponent(*this, entity);
+			removal.removeComponent(*this, removal.entity);
 		} else {
-			DestroyEntityNow(entity);
+			DestroyEntityNow(removal.entity);
 		}
 	}
 	pendingRemovals.clear();
@@ -63,14 +59,8 @@ void EcsManager::DestroyEntityNow(Entity entity) {
 	Transform* transform = warehouse.GetComponent<Transform>(entity);
 	if (transform) {
 		DetachEntity(entity);
-		while (transform->firstChildEntityId != INVALID_UUID) {
-			Entity* child = warehouse.FindEntity(transform->firstChildEntityId);
-			if (!child) {
-				transform->firstChildEntityId = INVALID_UUID;
-				transform->firstChildRid = INVALID_ECS_RID;
-				break;
-			}
-			DetachEntity(*child);
+		while (warehouse.HasComponent<Transform>(transform->firstChild)) {
+			DetachEntity(transform->firstChild);
 		}
 	}
 	warehouse.DeleteEntity(entity);
@@ -83,24 +73,8 @@ void EcsManager::DestroyEntityNow(Entity entity) {
  * @return true 
  * @return false 
  */
-bool EcsManager::IsEntityAlive(const Entity& entity) const {
+bool EcsManager::IsEntityAlive(Entity entity) const {
 	return warehouse.IsAlive(entity);
-}
-
-/**
- * @brief Returns ptr to requested entity via UUID
- * 
- * @param entityId 
- * @return Entity* 
- */
-Entity * EcsManager::GetEntity(UUID entityId) {
-	return warehouse.FindEntity(entityId);
-}
-Entity * EcsManager::GetEntity(ECS_RID entityRid) {
-	return warehouse.FindEntityByRuntimeId(entityRid);
-}
-const Entity * EcsManager::GetEntity(UUID entityId) const {
-	return warehouse.FindEntityReadOnly(entityId);
 }
 
 /**
@@ -108,144 +82,91 @@ const Entity * EcsManager::GetEntity(UUID entityId) const {
  * 
  * @param entity 
  */
-void EcsManager::DetachEntity(Entity& entity) {
+void EcsManager::DetachEntity(Entity entity) {
 	Transform* transform = warehouse.GetComponent<Transform>(entity);
-	if (!transform || transform->parentEntityId == INVALID_UUID) {
+	if (!transform || transform->parent == Entity{}) {
 		return;
 	}
 
-	Entity* parent = warehouse.FindEntity(transform->parentEntityId);
-	Transform* parentTransform = parent ? warehouse.GetComponent<Transform>(*parent) : nullptr;
-	Entity* nextSibling = warehouse.FindEntity(transform->nextSiblingEntityId);
-	Transform* nextSiblingTransform = nextSibling
-		? warehouse.GetComponent<Transform>(*nextSibling)
-		: nullptr;
-	Entity* prevSibling = warehouse.FindEntity(transform->prevSiblingEntityId);
-	Transform* prevSiblingTransform = prevSibling
-		? warehouse.GetComponent<Transform>(*prevSibling)
-		: nullptr;
-
-	const bool isOnlyChild = transform->nextSiblingEntityId == entity.entityId &&
-		transform->prevSiblingEntityId == entity.entityId;
-	if (parentTransform && parentTransform->firstChildEntityId == entity.entityId) {
-		parentTransform->firstChildEntityId = isOnlyChild ? INVALID_UUID : transform->nextSiblingEntityId;
-		parentTransform->firstChildRid = isOnlyChild ? INVALID_ECS_RID : transform->nextSiblingRid;
+	const bool isOnlyChild = transform->nextSibling == entity;
+	Transform* parentTransform = warehouse.GetComponent<Transform>(transform->parent);
+	if (parentTransform && parentTransform->firstChild == entity) {
+		parentTransform->firstChild = isOnlyChild ? Entity{} : transform->nextSibling;
 	}
 
 	if (!isOnlyChild) {
-		if (nextSiblingTransform) {
-			nextSiblingTransform->prevSiblingEntityId = transform->prevSiblingEntityId;
+		if (Transform* next = warehouse.GetComponent<Transform>(transform->nextSibling)) {
+			next->prevSibling = transform->prevSibling;
 		}
-		if (prevSiblingTransform) {
-			prevSiblingTransform->nextSiblingEntityId = transform->nextSiblingEntityId;
-			prevSiblingTransform->nextSiblingRid = transform->nextSiblingRid;
+		if (Transform* prev = warehouse.GetComponent<Transform>(transform->prevSibling)) {
+			prev->nextSibling = transform->nextSibling;
 		}
 	}
 
-	transform->parentEntityId = INVALID_UUID;
-	transform->parentRid = INVALID_ECS_RID;
-	transform->nextSiblingEntityId = INVALID_UUID;
-	transform->nextSiblingRid = INVALID_ECS_RID;
-	transform->prevSiblingEntityId = INVALID_UUID;
+	transform->parent = Entity{};
+	transform->nextSibling = Entity{};
+	transform->prevSibling = Entity{};
 	transform->SetDirty();
 }
 
-void EcsManager::Parent(Entity& parent, Entity& child) {
+void EcsManager::Parent(Entity parent, Entity child) {
 	Transform* parentTransform = warehouse.GetComponent<Transform>(parent);
 	Transform* childTransform = warehouse.GetComponent<Transform>(child);
-	if (!parentTransform || !childTransform || parent.entityId == child.entityId) {
+	if (!parentTransform || !childTransform) {
 		// no op bad input case
 		return;
 	}
 
-	// Walking upward from the prospective parent detects both a descendant
-	// relationship and pre-existing corruption that would otherwise loop.
-	std::unordered_set<UUID> visited;
-	for (Entity* ancestor = &parent; ancestor && visited.insert(ancestor->entityId).second;) {
-		if (ancestor->entityId == child.entityId) {
+	// the child can't be the parent itself or one of its ancestors
+	for (const Transform* ancestor = parentTransform; ancestor;
+		ancestor = warehouse.GetComponent<Transform>(ancestor->parent)) {
+		if (ancestor == childTransform) {
 			return;
 		}
-		Transform* ancestorTransform = warehouse.GetComponent<Transform>(*ancestor);
-		ancestor = ancestorTransform && ancestorTransform->parentEntityId != INVALID_UUID
-			? warehouse.FindEntity(ancestorTransform->parentEntityId)
-			: nullptr;
 	}
 
 	DetachEntity(child);
-	childTransform->parentEntityId = parent.entityId;
-	childTransform->parentRid = parent.entityRuntimeIdx;
+	childTransform->parent = parent;
 	childTransform->SetDirty();
 
 	// resolve sibling relationships and first child reference for the parent
 
-	if (parentTransform->firstChildEntityId == INVALID_UUID) {
-		parentTransform->firstChildEntityId = child.entityId;
-		parentTransform->firstChildRid = child.entityRuntimeIdx;
-		childTransform->nextSiblingEntityId = child.entityId;
-		childTransform->nextSiblingRid = child.entityRuntimeIdx;
-		childTransform->prevSiblingEntityId = child.entityId;
-	} else {
-
-		// insert sibling at tail of circular linked list of siblings
-		
-		UUID siblingHeadId = parentTransform->firstChildEntityId;
-		Entity* siblingHead = warehouse.FindEntity(siblingHeadId);
-		Transform* siblingHeadTransform = siblingHead
-			? warehouse.GetComponent<Transform>(*siblingHead)
-			: nullptr;
-		if (!siblingHeadTransform) {
-			parentTransform->firstChildEntityId = child.entityId;
-			parentTransform->firstChildRid = child.entityRuntimeIdx;
-			childTransform->nextSiblingEntityId = child.entityId;
-			childTransform->nextSiblingRid = child.entityRuntimeIdx;
-			childTransform->prevSiblingEntityId = child.entityId;
-			return;
-		}
-		UUID siblingTailId = siblingHeadTransform->prevSiblingEntityId;
-		Entity* siblingTail = warehouse.FindEntity(siblingTailId);
-		Transform* siblingTailTransform = siblingTail
-			? warehouse.GetComponent<Transform>(*siblingTail)
-			: nullptr;
-		if (!siblingTailTransform) {
-			parentTransform->firstChildEntityId = child.entityId;
-			parentTransform->firstChildRid = child.entityRuntimeIdx;
-			childTransform->nextSiblingEntityId = child.entityId;
-			childTransform->nextSiblingRid = child.entityRuntimeIdx;
-			childTransform->prevSiblingEntityId = child.entityId;
-			return;
-		}
-		siblingTailTransform->nextSiblingEntityId = child.entityId;
-		siblingTailTransform->nextSiblingRid = child.entityRuntimeIdx;
-		childTransform->prevSiblingEntityId = siblingTailId;
-		siblingHeadTransform->prevSiblingEntityId = child.entityId;
-		childTransform->nextSiblingEntityId = siblingHeadId;
-		childTransform->nextSiblingRid = siblingHead->entityRuntimeIdx;
+	const Entity head = parentTransform->firstChild;
+	Transform* headTransform = warehouse.GetComponent<Transform>(head);
+	const Entity tail = headTransform ? headTransform->prevSibling : Entity{};
+	Transform* tailTransform = warehouse.GetComponent<Transform>(tail);
+	if (!tailTransform) {
+		parentTransform->firstChild = child;
+		childTransform->nextSibling = child;
+		childTransform->prevSibling = child;
+		return;
 	}
+
+	// insert sibling at tail of circular linked list of siblings
+	tailTransform->nextSibling = child;
+	childTransform->prevSibling = tail;
+	headTransform->prevSibling = child;
+	childTransform->nextSibling = head;
 }
 
-void EcsManager::UnParent(Entity& child) {
+void EcsManager::UnParent(Entity child) {
 	DetachEntity(child);
 }
 
 /**
  * @brief Computes the world matrix of a live entity
  *
- * @param entityRuntimeIdx runtime id from live storage (e.g. a component view)
+ * @param index index of a live entity (e.g. from a component view)
  * @return glm::mat4
  */
-glm::mat4 EcsManager::ComputeWorldMatrix(ECS_RID entityRuntimeIdx) {
-	const Transform * transform = warehouse.GetComponentByRuntimeId<Transform>(entityRuntimeIdx);
+glm::mat4 EcsManager::ComputeWorldMatrix(ECS_RID index) {
+	const Transform * transform = warehouse.GetComponentUnchecked<Transform>(index);
 	if (!transform) {
 		throw std::runtime_error("Local transform not found for entity");
 	}
 	glm::mat4 worldMatrix = transform->GetMatrix();
-	while (transform->parentEntityId != INVALID_UUID) {
-		// FindEntity succeeding means the parent is alive, so skip the second liveness check
-		const Entity * parentEntity = warehouse.FindEntity(transform->parentEntityId);
-		if (!parentEntity) {
-			throw std::runtime_error("Parent entity not found for entity");
-		}
-		transform = warehouse.GetComponentByRuntimeId<Transform>(parentEntity->entityRuntimeIdx);
+	while (transform->parent != Entity{}) {
+		transform = warehouse.GetComponentUnchecked<Transform>(transform->parent.index);
 		if (!transform) {
 			throw std::runtime_error("Parent transform not found for entity");
 		}
@@ -254,40 +175,25 @@ glm::mat4 EcsManager::ComputeWorldMatrix(ECS_RID entityRuntimeIdx) {
 	return worldMatrix;
 }
 
-Entity* EcsManager::GetParent(Entity& child) {
-	Transform* childTransform = warehouse.GetComponent<Transform>(child);
-	if (!childTransform) {
-		return nullptr;
-	}
-	UUID parentId = childTransform->parentEntityId;
-	if (parentId == 0) {
-		return nullptr;
-	}
-	return warehouse.FindEntity(parentId);
+Entity EcsManager::GetParent(Entity child) {
+	const Transform* transform = warehouse.GetComponent<Transform>(child);
+	return transform ? transform->parent : Entity{};
 }
 
-std::vector<Entity*> EcsManager::GetChildren(Entity& parent) {
-	std::vector<Entity*> children;
-	Transform* parentTransform = warehouse.GetComponent<Transform>(parent);
+std::vector<Entity> EcsManager::GetChildren(Entity parent) {
+	std::vector<Entity> children;
+	const Transform* parentTransform = warehouse.GetComponent<Transform>(parent);
 	if (!parentTransform) {
 		return children;
 	}
-	UUID childId = parentTransform->firstChildEntityId;
-	if (childId == 0) {
-		return children;
-	}
-	do {
-		Entity* child = warehouse.FindEntity(childId);
-		if (!child) {
-			break;
-		}
+	Entity child = parentTransform->firstChild;
+	while (const Transform* transform = warehouse.GetComponent<Transform>(child)) {
 		children.push_back(child);
-		Transform* childTransform = warehouse.GetComponent<Transform>(*child);
-		if (!childTransform) {
+		child = transform->nextSibling;
+		if (child == parentTransform->firstChild) {
 			break;
 		}
-		childId = childTransform->nextSiblingEntityId;
-	} while (childId != parentTransform->firstChildEntityId);
+	}
 	return children;
 }
 

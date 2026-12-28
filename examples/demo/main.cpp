@@ -113,15 +113,15 @@ int main() {
     AssetManager& assetManager = app.GetAssetManager();
     ScriptManager& scriptManager = app.GetScriptSystem();
 
-    Entity camera = *ecsManager.CreateEntity();
+    const Entity camera = ecsManager.CreateEntity();
     ecsManager.AddComponent<Camera>(camera);
     TFOps::SetLocalPosition(*ecsManager.GetComponent<Transform>(camera), glm::vec3(0.0f, 2.0f, 4.0f));
     scriptManager.AddScript<FlyCamera>(camera)->pitchDegrees = -14.0f;
     ecsManager.SetMainCamera(camera);
 
-    const Entity * newEntity = ecsManager.CreateEntity();
+    const Entity spawner = ecsManager.CreateEntity();
     Initializer::Initialize(
-        *scriptManager.AddScript<Initializer>(*newEntity),
+        *scriptManager.AddScript<Initializer>(spawner),
         testConfig.x, testConfig.y, testConfig.z, testConfig.spacing,
         testConfig.model,
         GameAssets::CUBE_MODEL.GetUUID(),

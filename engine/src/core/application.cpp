@@ -40,12 +40,12 @@ Application::Application(std::filesystem::path assetRoot, const ApplicationConfi
 Application::~Application() = default;
 
 std::optional<FrameCameraData> Application::GetMainCameraFrame() {
-    const UUID cameraId = ecsManager.GetMainCamera();
-    const Camera * camera = ecsManager.GetComponent<Camera>(cameraId);
+    const Entity cameraEntity = ecsManager.GetMainCamera();
+    const Camera * camera = ecsManager.GetComponent<Camera>(cameraEntity);
     if (!camera) {
         return std::nullopt;
     }
-    const Transform * transform = ecsManager.GetComponent<Transform>(cameraId);
+    const Transform * transform = ecsManager.GetComponent<Transform>(cameraEntity);
     return FrameCameraData{
         Camera::GetView(*transform), 
         camera->GetProjection(
@@ -92,8 +92,8 @@ void Application::Run() {
                 ProfileScope scope("Mesh Submission");            
                 if (cameraFrame) {
                     EntityComponentView<MeshRenderer> meshRenderers = ecsManager.GetEntityComponentView<MeshRenderer>();
-                    for (auto [entityRuntimeId, meshRenderer] : meshRenderers) {
-                        Transform * tf = ecsManager.GetComponent<Transform>(entityRuntimeId); 
+                    for (auto [entity, meshRenderer] : meshRenderers) {
+                        Transform * tf = ecsManager.GetComponent<Transform>(entity); 
                         renderer.SubmitMesh(
                             meshRenderer.meshId,
                             tf->GetCachedWorldMatrix()

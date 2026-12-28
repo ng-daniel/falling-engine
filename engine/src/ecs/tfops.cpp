@@ -1,6 +1,5 @@
 #include "engine/ecs/tfops.h"
 #include "engine/ecs/components/transform.h"
-#include "engine/utils/uuid.h"
 #include <glm/matrix.hpp>
 #include <utility>
 #include <vector>
@@ -8,12 +7,9 @@
 namespace falling {
 
 namespace {
-    // parent's Transform via the runtime link, or nullptr for root-level transforms
+    // parent's Transform or nullptr for root-level transforms
     const Transform* GetParentTransform(EcsManager& ecs, const Transform& transform) {
-        if (transform.parentRid == INVALID_ECS_RID) {
-            return nullptr;
-        }
-        return ecs.GetComponent<Transform>(transform.parentRid);
+        return ecs.GetComponent<Transform>(transform.parent);
     }
 
     // value / divisor per component, using fallback where the divisor is zero
@@ -134,30 +130,25 @@ void TFOps::UpdateWorldMatrices(EcsManager &ecs) {
     // for every transform, only push onto stack if
     // 1. it is dirty
     // 2. none of it's ancestors are dirty
-    for (auto [rid, root] : ecs.GetEntityComponentView<Transform>()) {
+    for (auto [entity, root] : ecs.GetEntityComponentView<Transform>()) {
         if (!root.dirty) {
             continue;
         }
 
-        ECS_RID parentRid = root.parentRid;
         bool hasDirtyAncestor = false;
-        while (parentRid != INVALID_ECS_RID) {
-            Transform * parent = ecs.GetComponent<Transform>(parentRid);
-            if (parent && parent->dirty) {
+        const Transform * parent = ecs.GetComponentUnchecked<Transform>(root.parent.index);
+        while (parent) {
+            if (parent->dirty) {
                 hasDirtyAncestor = true;
                 break;
             }
-            if (parent) {
-                parentRid = parent->parentRid;
-            } else {
-                break;
-            }
+            parent = ecs.GetComponentUnchecked<Transform>(parent->parent.index);
         }
         if (hasDirtyAncestor) {
             continue;
         }
 
-        root.UpdateWorldMatrix(ecs.ComputeWorldMatrix(rid));
+        root.UpdateWorldMatrix(ecs.ComputeWorldMatrix(entity.index));
         stack.push_back({&root,true });
     }
 
@@ -169,17 +160,8 @@ void TFOps::UpdateWorldMatrices(EcsManager &ecs) {
         if (!tf) {
             continue;
         }
-        // Transform * parent = ecs.GetComponent<Transform>(tf->parentEntityId);
-        // if (parent) {
-        //     tf->worldmatrix = tf->GetMatrix() * parent->worldmatrix;
-        // }
-        
-        // follow runtime-id links: each lookup is a paged-array index, not a hash
-        const ECS_RID firstChild = tf->firstChildRid;
-        ECS_RID curChild = firstChild;
-        Transform * child = firstChild != INVALID_ECS_RID
-            ? ecs.GetComponent<Transform>(firstChild)
-            : nullptr;
+        const Entity firstChild = tf->firstChild;
+        Transform * child = ecs.GetComponentUnchecked<Transform>(firstChild.index);
 
         while (child != nullptr) {
             bool dirty = cur.second || child->dirty;
@@ -194,12 +176,11 @@ void TFOps::UpdateWorldMatrices(EcsManager &ecs) {
                 );
             }
 
-            curChild = child->nextSiblingRid;
-            if (curChild == firstChild || curChild == INVALID_ECS_RID) {
+            if (child->nextSibling == firstChild) {
                 break;
             }
 
-            child = ecs.GetComponent<Transform>(curChild);
+            child = ecs.GetComponentUnchecked<Transform>(child->nextSibling.index);
         }
     }
 }

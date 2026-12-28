@@ -39,13 +39,13 @@ struct Rotator : falling::ScriptData {
         rotator.hoverOscillationSpeed = 1.0f; // Default hover oscillation speed
         rotator.hoverOscillationAmplitude = 1.0f; // Default hover oscillation amplitude
         rotator.timer = 0.0f; // Initialize timer
-        rotator.initialPosition = context.ecs.GetComponent<falling::Transform>(entity.entityRuntimeIdx)->GetLocalPosition();
+        rotator.initialPosition = context.ecs.GetComponent<falling::Transform>(entity)->GetLocalPosition();
         rotator.rotationAxis = glm::vec3(0.0f, 1.0f, 0.0f); // Default rotation axis
     }
 
     static void OnUpdate(falling::ScriptContext& context, falling::Entity entity, falling::ScriptData& scriptData) {
         Rotator& rotator = static_cast<Rotator&>(scriptData);
-        falling::Transform * transform = context.ecs.GetComponent<falling::Transform>(entity.entityRuntimeIdx);
+        falling::Transform * transform = context.ecs.GetComponent<falling::Transform>(entity);
         Rotator::RotateAmount(context.ecs, *transform, rotator.speed * falling::Time::GetDeltaTime(), rotator.rotationAxis);
         float hoverOffset = std::sin(
             rotator.timer * rotator.hoverOscillationSpeed

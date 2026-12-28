@@ -1,50 +1,32 @@
 #include "engine/ecs/ecs_structures.h"
 #include "engine/ecs/ecs_warehouse.h"
 #include <string>
-#include "engine/utils/uuid.h"
+#include <utility>
 #include "engine/ecs/components/transform.h"
 
 namespace falling {
-
-namespace {
-    std::string GenerateUniqueEntityName() {
-        static int entityCounter = 0;
-        return "Entity_" + std::to_string(entityCounter++);
-    }
-}
 
 /**
  * @brief Initializes brand new entity
  * 
  * @return Entity 
  */
-const Entity * EcsWarehouse::CreateEntityNew() {
-    return CreateEntity(
-        UUIDGenerator::GenerateUUID(),
-        GenerateUniqueEntityName()
-    );
-}
-
-Entity * EcsWarehouse::CreateEntity(UUID uuid, std::string name) {
+Entity EcsWarehouse::CreateEntityNew() {
     Entity entity;
-    entity.entityId = uuid;
-    entity.name = name;
-
-    // assign runtime index
     if (!freeRuntimeIds.empty()) {
-        entity.entityRuntimeIdx = freeRuntimeIds.back();
+        entity.index = freeRuntimeIds.back();
         freeRuntimeIds.pop_back();
     } else {
-        entity.entityRuntimeIdx = nextRuntimeId++;
+        entity.index = static_cast<ECS_RID>(generations.size());
+        generations.push_back(0);
+        names.emplace_back();
     }
+    entity.generation = generations[entity.index];
 
-    uuidToEntityMap[entity.entityId] = entity;
-    runtimeIdToEntityMap[entity.entityRuntimeIdx] = entity;
-    
     // add transform by default
     AddComponent<Transform>(entity);
 
-    return &uuidToEntityMap[entity.entityId];
+    return entity;
 }
 
 /**
@@ -55,60 +37,21 @@ Entity * EcsWarehouse::CreateEntity(UUID uuid, std::string name) {
 void EcsWarehouse::DeleteEntity(Entity entity) {
     if (!IsAlive(entity)) {
         return;
-    }
-    
-    // delete all components associated with this entity
+    }    
     RemoveAllComponents(entity);
-
-    // add runtime index back to free list
-    freeRuntimeIds.push_back(entity.entityRuntimeIdx);
-    // remove entity from entities map
-    uuidToEntityMap.erase(entity.entityId);
-    runtimeIdToEntityMap.erase(entity.entityRuntimeIdx);
+    generations[entity.index]++;
+    names[entity.index].clear();
+    freeRuntimeIds.push_back(entity.index);
 }
 
-/**
- * @brief Determines if an entity is alive by 
- * 1. checking if it exists in the entities map and
- * 2. if its runtime index matches
- * mostly for like a sanity/safety check kinda thing
- * 
- * @param entity 
- * @return true 
- * @return false 
- */
-bool EcsWarehouse::IsAlive(const Entity& entity) const {
-    auto found = uuidToEntityMap.find(entity.entityId);
-    return found != uuidToEntityMap.end();
-}
-
-/**
- * @brief Returns entity given UUID
- * 
- * @param entityId 
- * @return Entity* 
- */
-Entity * EcsWarehouse::FindEntity(UUID entityId) {
-    auto found = uuidToEntityMap.find(entityId);
-    if (found == uuidToEntityMap.end()) {
-        return nullptr;
+void EcsWarehouse::SetName(Entity entity, std::string name) {
+    if (IsAlive(entity)) {
+        names[entity.index] = std::move(name);
     }
-    return &found->second;
-}
-const Entity * EcsWarehouse::FindEntityReadOnly(UUID entityId) const {
-    auto found = uuidToEntityMap.find(entityId);
-    if (found == uuidToEntityMap.end()) {
-        return nullptr;
-    }
-    return &found->second;
 }
 
-Entity * EcsWarehouse::FindEntityByRuntimeId(ECS_RID runtimeId) {
-    auto found = runtimeIdToEntityMap.find(runtimeId);
-    if (found == runtimeIdToEntityMap.end()) {
-        return nullptr;
-    }
-    return &found->second;
+std::string EcsWarehouse::GetName(Entity entity) const {
+    return IsAlive(entity) ? names[entity.index] : std::string();
 }
 
 /**
@@ -120,7 +63,7 @@ Entity * EcsWarehouse::FindEntityByRuntimeId(ECS_RID runtimeId) {
 void EcsWarehouse::RemoveAllComponents(Entity entity) {
     for (auto& array : componentArrays) {
         if (array) {
-            array->DeleteComponent(entity.entityRuntimeIdx);
+            array->DeleteComponent(entity.index);
         }
     }
 }
@@ -134,12 +77,15 @@ void EcsWarehouse::RemoveAllComponents(Entity entity) {
  * @details Iterate over each component array, if entity has component there, add it to the components vector
  * component vector is readonly, getallcomponents should not be used for modifying stuff
  */
-void EcsWarehouse::GetAllComponents(const Entity& entity, std::vector<const Component*>& components) const {
+void EcsWarehouse::GetAllComponents(Entity entity, std::vector<const Component*>& components) const {
+    if (!IsAlive(entity)) {
+        return;
+    }
     int numComponentTypes = componentArrays.size();
     for (int i = 0; i < numComponentTypes; i++) {
         auto& array = componentArrays[i];
         if (array) {
-            const Component* component = array->GetComponent(entity.entityRuntimeIdx);
+            const Component* component = array->GetComponent(entity.index);
             if (component) {
                 components.push_back(component);
             }
@@ -147,10 +93,13 @@ void EcsWarehouse::GetAllComponents(const Entity& entity, std::vector<const Comp
     }
 }
 
-void EcsWarehouse::GetAllComponents(const Entity& entity, std::vector<Component*>& components) {
+void EcsWarehouse::GetAllComponents(Entity entity, std::vector<Component*>& components) {
+    if (!IsAlive(entity)) {
+        return;
+    }
     for (auto& array : componentArrays) {
         if (array) {
-            if (Component* component = array->GetComponent(entity.entityRuntimeIdx)) {
+            if (Component* component = array->GetComponent(entity.index)) {
                 components.push_back(component);
             }
         }

@@ -38,7 +38,7 @@ namespace {
 
     void TestViewFollowsTransform() {
         EcsManager ecs;
-        const Entity camera = *ecs.CreateEntity();
+        const Entity camera = ecs.CreateEntity();
         CheckMatrix(ViewOf(ecs, camera), glm::mat4(1.0f), "an unmoved camera has an identity view");
 
         const glm::vec3 position(1.0f, 2.0f, 4.0f);
@@ -53,8 +53,8 @@ namespace {
 
     void TestParentMovesCameraWithoutScalingView() {
         EcsManager ecs;
-        Entity parent = *ecs.CreateEntity();
-        Entity camera = *ecs.CreateEntity();
+        Entity parent = ecs.CreateEntity();
+        Entity camera = ecs.CreateEntity();
         ecs.Parent(parent, camera);
         TFOps::SetLocalPosition(*ecs.GetComponent<Transform>(camera), glm::vec3(0.0f, 1.0f, 0.0f));
 
@@ -88,13 +88,13 @@ namespace {
         EcsManager ecs;
         Check(!ecs.GetComponent<Camera>(ecs.GetMainCamera()), "there is no main camera by default");
 
-        const Entity first = *ecs.CreateEntity();
-        const Entity second = *ecs.CreateEntity();
+        const Entity first = ecs.CreateEntity();
+        const Entity second = ecs.CreateEntity();
         ecs.AddComponent<Camera>(first);
         ecs.AddComponent<Camera>(second);
         ecs.SetMainCamera(first);
         ecs.SetMainCamera(second);
-        Check(ecs.GetMainCamera() == second.entityId, "the last camera set is the main one");
+        Check(ecs.GetMainCamera() == second, "the last camera set is the main one");
 
         ecs.DestroyEntity(second);
         ecs.FlushRemovals();

@@ -1,7 +1,6 @@
 #pragma once
 
-#include "engine/ecs/ecs_runtime_id.h"
-#include "engine/utils/uuid.h"
+#include "engine/ecs/ecs_structures.h"
 #include <glm/ext/matrix_float4x4.hpp>
 #include <glm/ext/vector_float3.hpp>
 #include <glm/vec3.hpp>
@@ -43,17 +42,12 @@ public:
 
     std::string GetType() const override { return "Transform"; }
     
-    // hierarchy references
-    UUID parentEntityId = INVALID_UUID;
-    UUID firstChildEntityId = INVALID_UUID;
-    UUID nextSiblingEntityId = INVALID_UUID;
-    UUID prevSiblingEntityId = INVALID_UUID;
-
-    // runtime-only copies of hierarchy links for traversal without hash lookups
+    // hierarchy links, Entity{} when there is none
     // maintained by ecsmanager hierarchy ops
-    ECS_RID parentRid = INVALID_ECS_RID;
-    ECS_RID firstChildRid = INVALID_ECS_RID;
-    ECS_RID nextSiblingRid = INVALID_ECS_RID;
+    Entity parent;
+    Entity firstChild;
+    Entity nextSibling;
+    Entity prevSibling;
 
     // the static set/change functions live in TFOps
     friend class TFOps;
