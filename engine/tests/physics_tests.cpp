@@ -1,4 +1,4 @@
-#include "physics/physics_manager.h"
+#include "physics/physics_system.h"
 #include "physics/physics_structures.h"
 #include "falling/physics/components/box_collider.h"
 #include "falling/physics/components/rigidbody.h"
@@ -62,7 +62,7 @@ namespace {
 
     void TestPoseSeededFromHierarchy() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         const glm::quat quarterTurnY = glm::angleAxis(glm::half_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
         Scene scene = BuildScene(entities, glm::vec3(10.0f, 0.0f, 0.0f), quarterTurnY);
@@ -77,7 +77,7 @@ namespace {
 
     void TestGravityIntegration() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
         Entity body = entities.CreateEntity();
         entities.AddComponent<Rigidbody>(body);
 
@@ -95,7 +95,7 @@ namespace {
 
     void TestNoSyncWithoutTick() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
         Entity body = entities.CreateEntity();
         Rigidbody* rb = entities.AddComponent<Rigidbody>(body);
         rb->position = glm::vec3(4.0f, 0.0f, 0.0f);
@@ -106,7 +106,7 @@ namespace {
 
     void TestSyncUnderOffsetParent() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         const glm::quat quarterTurnY = glm::angleAxis(glm::half_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
         Scene scene = BuildScene(entities, glm::vec3(5.0f, 0.0f, 0.0f), quarterTurnY);
@@ -128,7 +128,7 @@ namespace {
 
     void TestSyncUnderSceneRoot() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
         Entity root = entities.CreateEntity();
         Entity body = entities.CreateEntity();
         entities.Parent(root, body);
@@ -145,7 +145,7 @@ namespace {
 
     void TestPhysicsPoseWriteSurvivesSync() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
         Entity root = entities.CreateEntity();
         Entity body = entities.CreateEntity();
         entities.Parent(root, body);
@@ -168,7 +168,7 @@ namespace {
 
     void TestTransformEditAdopted() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         const glm::quat quarterTurnY = glm::angleAxis(glm::half_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
         Scene scene = BuildScene(entities, glm::vec3(5.0f, 0.0f, 0.0f), quarterTurnY);
@@ -190,7 +190,7 @@ namespace {
 
     void TestNoDriftOverManyFrames() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         const glm::quat parentRotation = glm::angleAxis(0.7f, glm::normalize(glm::vec3(1.0f, 2.0f, 3.0f)));
         Scene scene = BuildScene(entities, glm::vec3(5.0f, -2.0f, 1.0f), parentRotation);
@@ -221,7 +221,7 @@ namespace {
      */
     void TestSphereRestsOnBox(bool sphereFirst) {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity sphereEntity;
         Entity floorEntity;
@@ -262,7 +262,7 @@ namespace {
      */
     void TestBoxRestsOnBox(bool fallingFirst) {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity fallingEntity;
         Entity floorEntity;
@@ -318,7 +318,7 @@ namespace {
     Rigidbody DropBoxOnFloor(glm::vec3 position, glm::quat rotation, float seconds,
                              glm::vec3 velocity = glm::vec3(0.0f), glm::vec3 angularVelocity = glm::vec3(0.0f)) {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity floorEntity = CreatePlacedEntity(entities, glm::vec3(0.0f));
         BoxCollider floor;
@@ -367,7 +367,7 @@ namespace {
     // each box rests on the one below through a 4 point manifold
     void TestBoxStackSettles() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity floorEntity = CreatePlacedEntity(entities, glm::vec3(0.0f));
         BoxCollider floor;
@@ -421,7 +421,7 @@ namespace {
         config.solver.restitution = 0.0f;
 
         EntityManager entities;
-        PhysicsManager physics(entities, config);
+        PhysicsSystem physics(entities, config);
 
         const Entity faller = CreatePlacedEntity(entities, glm::vec3(0.0f, 50.0f, 0.0f));
         entities.AddComponent<Rigidbody>(faller);
@@ -461,7 +461,7 @@ namespace {
     // a sphere launched along the floor skids, then rolls without slipping at 5/7 of its speed
     void TestSlidingSphereRolls() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity floorEntity = CreatePlacedEntity(entities, glm::vec3(0.0f));
         BoxCollider floor;

@@ -1,3 +1,4 @@
+#include "falling/physics/physics_manager.h"
 #include "falling/scripting/script_manager.h"
 #include "falling/utils/time.h"
 
@@ -155,7 +156,8 @@ void TestLifecycleAndDenseUpdates() {
         AssetManager assets(EmptyAssetRoot());
         InputManager input;
         WindowManager window;
-        ScriptManager scripts(entities, assets, input, window);
+        PhysicsManager physics(entities);
+        ScriptManager scripts(entities, assets, input, window, physics);
         const bool counterRegistered = scripts.RegisterScript<CounterScript>();
         const bool otherRegistered = scripts.RegisterScript<OtherScript>();
         assert(counterRegistered);
@@ -209,7 +211,8 @@ void TestScriptManagerProxies() {
     AssetManager assets(EmptyAssetRoot());
     InputManager input;
     WindowManager window;
-    ScriptManager scripts(entities, assets, input, window);
+    PhysicsManager physics(entities);
+    ScriptManager scripts(entities, assets, input, window, physics);
 
     CounterScript initial;
     initial.value = 4;
@@ -238,7 +241,8 @@ void TestInheritedNoOpCallbacks() {
     AssetManager assets(EmptyAssetRoot());
     InputManager input;
     WindowManager window;
-    ScriptManager scripts(entities, assets, input, window);
+    PhysicsManager physics(entities);
+    ScriptManager scripts(entities, assets, input, window, physics);
 
     NoOpScript* data = scripts.AddScript<NoOpScript>(entity);
     assert(data);
@@ -258,7 +262,8 @@ void TestComponentAccessFromScript() {
     AssetManager assets(EmptyAssetRoot());
     InputManager input;
     WindowManager window;
-    ScriptManager scripts(entities, assets, input, window);
+    PhysicsManager physics(entities);
+    ScriptManager scripts(entities, assets, input, window, physics);
     ReferenceScript initial;
     initial.target = target;
     ReferenceScript* script = scripts.AddScript<ReferenceScript>(owner, initial);
@@ -288,7 +293,8 @@ void TestRegistrationAfterExistingComponent() {
         AssetManager assets(EmptyAssetRoot());
         InputManager input;
         WindowManager window;
-        ScriptManager scripts(entities, assets, input, window);
+        PhysicsManager physics(entities);
+        ScriptManager scripts(entities, assets, input, window, physics);
         scripts.RegisterScript<CounterScript>();
         assert(CounterScript::creates == 0);
         scripts.UpdateAllScripts();
@@ -310,7 +316,8 @@ void TestDeferredRemovalDuringUpdate() {
     AssetManager assets(EmptyAssetRoot());
     InputManager input;
     WindowManager window;
-    ScriptManager scripts(entities, assets, input, window);
+    PhysicsManager physics(entities);
+    ScriptManager scripts(entities, assets, input, window, physics);
     const Entity first = entities.CreateEntity();
     const Entity second = entities.CreateEntity();
     const Entity cleanup = entities.CreateEntity();
@@ -352,7 +359,8 @@ void TestRegistrationDuringUpdate() {
     AssetManager assets(EmptyAssetRoot());
     InputManager input;
     WindowManager window;
-    ScriptManager scripts(entities, assets, input, window);
+    PhysicsManager physics(entities);
+    ScriptManager scripts(entities, assets, input, window, physics);
     const Entity entity = entities.CreateEntity();
     AddsScriptOnUpdate* source = scripts.AddScript<AddsScriptOnUpdate>(entity);
     TrailingScript* trailing = scripts.AddScript<TrailingScript>(entity);
@@ -376,7 +384,8 @@ void TestInputFromScript() {
     AssetManager assets(EmptyAssetRoot());
     InputManager input;
     WindowManager window;
-    ScriptManager scripts(entities, assets, input, window);
+    PhysicsManager physics(entities);
+    ScriptManager scripts(entities, assets, input, window, physics);
     const InputScript* script = scripts.AddScript<InputScript>(entities.CreateEntity());
 
     scripts.UpdateAllScripts();
