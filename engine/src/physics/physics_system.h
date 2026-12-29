@@ -32,10 +32,10 @@ namespace falling {
  * Broadphase pairs persist across ticks in pairCache; each tick only the colliders whose
  * fat AABB changed (the BVH move buffer) are queried
  */
-class PhysicsManager {
+class PhysicsSystem {
 public:
-    explicit PhysicsManager(EntityManager& entityManager, const PhysicsConfig& config = {});
-    ~PhysicsManager();
+    explicit PhysicsSystem(EntityManager& entityManager, const PhysicsConfig& config = {});
+    ~PhysicsSystem();
 
     void Update(float dt);
 

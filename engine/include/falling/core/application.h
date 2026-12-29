@@ -1,7 +1,6 @@
 #pragma once
 
 #include <filesystem>
-#include <memory>
 #include <optional>
 #include "falling/input/input_manager.h"
 #include "falling/renderer/renderer.h"
@@ -9,12 +8,10 @@
 #include "falling/assets/asset_manager.h"
 #include "falling/entities/entity_manager.h"
 #include "falling/scripting/script_manager.h"
-#include "falling/physics/physics_config.h"
+#include "falling/physics/physics_manager.h"
 #include "falling/debug/profiler.h"
 
 namespace falling {
-
-class PhysicsManager;
 
 /**
  * @brief Initialization settings, used in initializatio only
@@ -40,6 +37,7 @@ public:
     AssetManager& GetAssetManager() { return assetManager; }
     EntityManager& GetEntityManager() { return entityManager; }
     ScriptManager& GetScriptManager() { return scriptManager; }
+    PhysicsManager& GetPhysicsManager() { return physicsManager; }
     Renderer& GetRenderer() { return renderer; }
     InputManager& GetInputManager() { return inputManager; }
     WindowManager& GetWindow() { return window; }
@@ -50,9 +48,9 @@ private:
     WindowManager window;
     AssetManager assetManager;
     EntityManager entityManager;
+    PhysicsManager physicsManager;
     ScriptManager scriptManager;
     Renderer renderer;
-    std::unique_ptr<PhysicsManager> physicsManager;
 
     bool warnedNoCamera = false;
 };

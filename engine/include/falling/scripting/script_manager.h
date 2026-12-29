@@ -11,6 +11,7 @@
 #include "falling/core/window_manager.h"
 #include "falling/entities/entity_manager.h"
 #include "falling/input/input_manager.h"
+#include "falling/physics/physics_manager.h"
 #include "falling/scripting/components/script_data.h"
 
 namespace falling {
@@ -27,6 +28,7 @@ struct ScriptContext {
     AssetManager& assets;
     InputManager& input;
     WindowManager& window;
+    PhysicsManager& physics;
 };
 
 /**
@@ -44,8 +46,8 @@ struct ScriptRegistryInfo {
  */
 class ScriptManager {
 public:
-    ScriptManager(EntityManager& entities, AssetManager& assets, InputManager& input, WindowManager& window)
-        : context{*this, entities, assets, input, window} {}
+    ScriptManager(EntityManager& entities, AssetManager& assets, InputManager& input, WindowManager& window, PhysicsManager& physics)
+        : context{*this, entities, assets, input, window, physics} {}
     ~ScriptManager() {}
     ScriptManager(const ScriptManager&) = delete;
     ScriptManager& operator=(const ScriptManager&) = delete;
