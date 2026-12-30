@@ -32,13 +32,14 @@ public:
 	void FlushRemovals();
 	bool IsEntityAlive(Entity entity) const;
 
+	Entity GetEntity(EntityIndex index) const { return warehouse.GetEntity(index); }
+
 	/** @brief Names are for debugging: empty unless set, and not unique. */
 	void SetName(Entity entity, std::string name) { warehouse.SetName(entity, std::move(name)); }
 	std::string GetName(Entity entity) const { return warehouse.GetName(entity); }
 
     /// COMPONENT OPS
     /// pretty self explanatory these ones
-    /// all of them are safe with Entity{} and destroyed entities
     /// ----------------------------------------------
 
 	template <typename T>

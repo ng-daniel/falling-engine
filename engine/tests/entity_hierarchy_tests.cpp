@@ -240,6 +240,23 @@ void TestInvalidRelationshipsAreIgnored() {
     assert(manager.GetParent(child) == parent);
     assert(manager.GetChildren(parent) == std::vector<Entity>{child});
 }
+
+void TestGetEntityFromIndex() {
+    EntityManager manager;
+    const Entity first = manager.CreateEntity();
+    assert(manager.GetEntity(first.index) == first);
+
+    manager.DestroyEntity(first);
+    manager.FlushRemovals();
+
+    // a reused index returns the new handle, not the destroyed one
+    const Entity second = manager.CreateEntity();
+    assert(manager.GetEntity(second.index) == second);
+    assert(manager.GetEntity(first.index) != first);
+
+    // an index that was never used
+    assert(manager.GetEntity(second.index + 100) == Entity{});
+}
 }
 
 int main() {
@@ -258,5 +275,7 @@ int main() {
     TestOnDestroyRunsOnceParentFirst();
     Logger::Info("EntityHierarchyTest", "Running TestSyncUpdatesEveryChildOfAMovedParent");
     TestSyncUpdatesEveryChildOfAMovedParent();
+    Logger::Info("EntityHierarchyTest", "Running TestGetEntityFromIndex");
+    TestGetEntityFromIndex();
     Logger::Info("EntityHierarchyTest", "All Entity Hierarchy Tests Completed");
 }
