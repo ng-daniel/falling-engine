@@ -60,6 +60,74 @@ namespace {
         return scene;
     }
 
+    /// RAYCASTS
+    /// ----------------------------------------
+
+    // a rigidbody sphere at (5, 0, 0) and a static box at (10, 0, 0) on the +X axis
+    struct RayScene {
+        Entity sphere;
+        Entity box;
+    };
+
+    RayScene BuildRayScene(EntityManager& entities) {
+        RayScene scene{
+            CreatePlacedEntity(entities, glm::vec3(5.0f, 0.0f, 0.0f)),
+            CreatePlacedEntity(entities, glm::vec3(10.0f, 0.0f, 0.0f))
+        };
+        entities.AddComponent<Rigidbody>(scene.sphere);
+        entities.AddComponent<SphereCollider>(scene.sphere)->radius = 1.0f;
+        entities.AddComponent<BoxCollider>(scene.box)->halfExtents = glm::vec3(1.0f);
+        return scene;
+    }
+
+    void TestRaycastReturnsNearest() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        const RayScene scene = BuildRayScene(entities);
+
+        // direction need not be unit
+        const std::optional<RaycastHit> hit = physics.Raycast(glm::vec3(0.0f), glm::vec3(2.0f, 0.0f, 0.0f), 100.0f);
+        assert(hit.has_value());
+        assert(hit->entity == scene.sphere);
+        assert(Near(hit->distance, 4.0f));
+        AssertVector(hit->point, glm::vec3(4.0f, 0.0f, 0.0f));
+        AssertVector(hit->normal, glm::vec3(-1.0f, 0.0f, 0.0f));
+    }
+
+    void TestRaycastHitsStaticBox() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        const RayScene scene = BuildRayScene(entities);
+
+        const std::optional<RaycastHit> hit = physics.Raycast(glm::vec3(10.0f, 5.0f, 0.0f), glm::vec3(0.0f, -1.0f, 0.0f), 100.0f);
+        assert(hit.has_value());
+        assert(hit->entity == scene.box);
+        assert(Near(hit->distance, 4.0f));
+        AssertVector(hit->normal, glm::vec3(0.0f, 1.0f, 0.0f));
+    }
+
+    void TestRaycastMisses() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        BuildRayScene(entities);
+
+        // stops short of the sphere
+        assert(!physics.Raycast(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f), 3.9f));
+        // zero direction, zero distance
+        assert(!physics.Raycast(glm::vec3(0.0f), glm::vec3(0.0f), 100.0f));
+        assert(!physics.Raycast(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f), 0.0f));
+    }
+
+    void TestRaycastRejectsCandidateOffTheRay() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        // inside the bounds of the diagonal segment below, but 3.5 away from the line x = z
+        const Entity sphere = CreatePlacedEntity(entities, glm::vec3(6.0f, 0.0f, 1.0f));
+        entities.AddComponent<SphereCollider>(sphere)->radius = 0.5f;
+
+        assert(!physics.Raycast(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 1.0f), 10.0f));
+    }
+
     void TestPoseSeededFromHierarchy() {
         EntityManager entities;
         PhysicsSystem physics(entities);
@@ -508,6 +576,10 @@ int main() {
     TestPhysicsConfigIsUsed();
     TestSpinningBoxStops();
     TestSlidingSphereRolls();
+    TestRaycastReturnsNearest();
+    TestRaycastHitsStaticBox();
+    TestRaycastMisses();
+    TestRaycastRejectsCandidateOffTheRay();
     std::printf("physics_tests: all passed\n");
     return 0;
 }

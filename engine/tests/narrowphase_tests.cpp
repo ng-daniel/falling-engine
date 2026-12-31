@@ -52,6 +52,68 @@ namespace {
         return Box(glm::vec3(0.0f), glm::vec3(1.0f));
     }
 
+    /// RAYCASTS
+    /// ----------------------------------------
+
+    void TestRayHitsSphere() {
+        const std::optional<Narrowphase::RayHit> hit = Narrowphase::RayCast(
+            Sphere(glm::vec3(5.0f, 0.0f, 0.0f), 1.0f), glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f), 100.0f
+        );
+        assert(hit.has_value());
+        assert(Near(hit->t, 4.0f));
+        AssertVector(hit->normal, glm::vec3(-1.0f, 0.0f, 0.0f));
+    }
+
+    void TestRayMissesSphere() {
+        const ColliderShape sphere = Sphere(glm::vec3(5.0f, 0.0f, 0.0f), 1.0f);
+        // beside it
+        assert(!Narrowphase::RayCast(sphere, glm::vec3(0.0f, 2.0f, 0.0f), glm::vec3(1.0f, 0.0f, 0.0f), 100.0f));
+        // pointing away
+        assert(!Narrowphase::RayCast(sphere, glm::vec3(0.0f), glm::vec3(-1.0f, 0.0f, 0.0f), 100.0f));
+        // stops short
+        assert(!Narrowphase::RayCast(sphere, glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f), 3.9f));
+        // starts inside
+        assert(!Narrowphase::RayCast(sphere, glm::vec3(5.0f, 0.0f, 0.0f), glm::vec3(1.0f, 0.0f, 0.0f), 100.0f));
+    }
+
+    void TestRayHitsBoxFace() {
+        const std::optional<Narrowphase::RayHit> hit = Narrowphase::RayCast(
+            Box(glm::vec3(0.0f, 5.0f, 0.0f), glm::vec3(1.0f, 2.0f, 1.0f)),
+            glm::vec3(0.5f, 0.0f, 0.0f), glm::vec3(0.0f, 1.0f, 0.0f), 100.0f
+        );
+        assert(hit.has_value());
+        assert(Near(hit->t, 3.0f));
+        AssertVector(hit->normal, glm::vec3(0.0f, -1.0f, 0.0f));
+    }
+
+    void TestRayHitsRotatedBox() {
+        // turned 45 degrees about Y, the edge between two faces points at the ray along X
+        const glm::quat turn = glm::angleAxis(glm::quarter_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
+        const ColliderShape box = Box(glm::vec3(5.0f, 0.0f, 0.0f), glm::vec3(1.0f), turn);
+
+        // just off the edge, so the ray enters through one face
+        const std::optional<Narrowphase::RayHit> hit = Narrowphase::RayCast(
+            box, glm::vec3(0.0f, 0.0f, 0.1f), glm::vec3(1.0f, 0.0f, 0.0f), 100.0f
+        );
+        assert(hit.has_value());
+        // on the +z side of the edge the face is the line x - z = 5 - sqrt(2), with normal (-1, 0, 1) / sqrt(2)
+        assert(Near(hit->t, 5.0f - std::sqrt(2.0f) + 0.1f));
+        const float s = std::sqrt(0.5f);
+        AssertVector(hit->normal, glm::vec3(-s, 0.0f, s));
+    }
+
+    void TestRayMissesBox() {
+        const ColliderShape box = UnitBox();
+        // parallel to the X slab, outside it
+        assert(!Narrowphase::RayCast(box, glm::vec3(-5.0f, 2.0f, 0.0f), glm::vec3(1.0f, 0.0f, 0.0f), 100.0f));
+        // pointing away
+        assert(!Narrowphase::RayCast(box, glm::vec3(-5.0f, 0.0f, 0.0f), glm::vec3(-1.0f, 0.0f, 0.0f), 100.0f));
+        // stops short
+        assert(!Narrowphase::RayCast(box, glm::vec3(-5.0f, 0.0f, 0.0f), glm::vec3(1.0f, 0.0f, 0.0f), 3.9f));
+        // starts inside
+        assert(!Narrowphase::RayCast(box, glm::vec3(0.5f, 0.0f, 0.0f), glm::vec3(1.0f, 0.0f, 0.0f), 100.0f));
+    }
+
     void TestSpheresOverlapping() {
         const std::optional<ContactManifold> contact = Narrowphase::Collide(
             Sphere(glm::vec3(0.0f), 1.0f),
@@ -408,6 +470,11 @@ int main() {
     TestIncidentFaceBiggerThanReference();
     TestTurnedBoxKeepsAllEightPoints();
     TestTiltedBoxOnBFace();
+    TestRayHitsSphere();
+    TestRayMissesSphere();
+    TestRayHitsBoxFace();
+    TestRayHitsRotatedBox();
+    TestRayMissesBox();
     std::printf("narrowphase_tests: all passed\n");
     return 0;
 }
