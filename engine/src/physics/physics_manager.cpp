@@ -12,4 +12,8 @@ void PhysicsManager::Update(float dt) {
     system->Update(dt);
 }
 
+std::optional<RaycastHit> PhysicsManager::Raycast(const glm::vec3& origin, const glm::vec3& direction, float maxDistance) {
+    return system->Raycast(origin, direction, maxDistance);
+}
+
 } // namespace falling

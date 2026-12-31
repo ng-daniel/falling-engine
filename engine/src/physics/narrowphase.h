@@ -55,6 +55,20 @@ namespace Narrowphase {
      * Shapes that only touch do not overlap.
      */
     std::optional<ContactManifold> Collide(const ColliderShape& a, const ColliderShape& b);
+
+    struct RayHit {
+        float t = 0.0f;                     // distance along the ray to the hit
+        glm::vec3 normal = glm::vec3(0.0f); // unit, points out of the shape
+    };
+
+    /**
+     * @brief The first hit of the ray origin + t * direction, t in [0, maxT], on the shape.
+     * @param shape the collider shape to test against
+     * @param origin the start of the ray
+     * @param direction the ray direction, does not need to be unit
+     * @param maxT the maximum distance along the ray to consider
+     */
+    std::optional<RayHit> RayCast(const ColliderShape& shape, const glm::vec3& origin, const glm::vec3& direction, float maxT);
 }
 
 } // namespace falling

@@ -361,6 +361,46 @@ void PhysicsSystem::Tick() {
     }
 }
 
+/**
+ * @brief The BVH finds every collider whose fat AABB overlaps the AABB of the ray segment,
+ * then each is tested exactly. Each test only looks for a hit closer than the best so far.
+ */
+std::optional<RaycastHit> PhysicsSystem::Raycast(const glm::vec3& origin, const glm::vec3& direction, float maxDistance) {
+    const float length = glm::length(direction);
+    if (maxDistance <= 0.0f || length < 1e-6f) {
+        return std::nullopt;
+    }
+    const glm::vec3 dir = direction / length;
+
+    const glm::vec3 end = origin + dir * maxDistance;
+    rayCandidates.clear();
+    bvh.Query(AABB{ glm::min(origin, end), glm::max(origin, end) }, rayCandidates);
+
+    float best = maxDistance;
+    std::optional<Narrowphase::RayHit> bestHit;
+    EntityIndex bestIndex = INVALID_ENTITY_INDEX;
+    for (const EntityIndex index : rayCandidates) {
+        const std::optional<ColliderShape> shape = BuildShape(index, entityManager.GetComponentUnchecked<Rigidbody>(index));
+        if (!shape) {
+            continue;
+        }
+        if (const std::optional<Narrowphase::RayHit> hit = Narrowphase::RayCast(*shape, origin, dir, best)) {
+            best = hit->t;
+            bestHit = hit;
+            bestIndex = index;
+        }
+    }
+    if (!bestHit) {
+        return std::nullopt;
+    }
+    return RaycastHit{
+        entityManager.GetEntity(bestIndex),
+        origin + dir * bestHit->t,
+        bestHit->normal,
+        bestHit->t
+    };
+}
+
 void PhysicsSystem::Broadphase() {
     bvh.UpdatePairs(foundPairs, movedIds);
     for (const EntityIndex id : movedIds) {

@@ -4,6 +4,7 @@
 #include "falling/physics/components/sphere_collider.h"
 #include "falling/physics/components/box_collider.h"
 #include "falling/physics/physics_config.h"
+#include "falling/physics/physics_manager.h"
 #include "physics/bvh.h"
 #include "physics/pair_cache.h"
 #include "physics/contact_solver.h"
@@ -38,6 +39,7 @@ public:
     ~PhysicsSystem();
 
     void Update(float dt);
+    std::optional<RaycastHit> Raycast(const glm::vec3& origin, const glm::vec3& direction, float maxDistance);
 
     // read-only diagnostics
     const BVH& GetBVH() const { return bvh; }
@@ -58,6 +60,8 @@ private:
     std::vector<ColliderPair> foundPairs;
     std::vector<EntityIndex> movedIds;
     std::vector<ContactConstraint> contactConstraints; // rebuilt by the narrowphase every tick
+
+    std::vector<EntityIndex> rayCandidates; // Raycast scratch: colliders whose fat AABB overlaps the ray's bounds
 
     // indexed by EntityIndex, grown on demand: which collider component owns the entity's BVH leaf
     std::vector<ColliderType> colliderTypes;

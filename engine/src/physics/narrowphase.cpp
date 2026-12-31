@@ -5,6 +5,7 @@
 #include <glm/geometric.hpp>
 #include <glm/mat3x3.hpp>
 #include <glm/gtc/quaternion.hpp>
+#include <utility>
 
 namespace falling {
 
@@ -404,6 +405,85 @@ namespace {
         }
         return SinglePointManifold(normal, support + normal * (bestOverlap * 0.5f), bestOverlap);
     }
+
+    /**
+     * @brief Solves |origin + t * direction - center| = radius for the smaller t.
+     * With m = origin - center, b = m.d and c = m.m - r^2: t = -b - sqrt(b^2 - c).
+     */
+    std::optional<Narrowphase::RayHit> RayCastShape(const SphereShape& sphere, const glm::vec3& origin, const glm::vec3& direction, float maxT) {
+        const glm::vec3 m = origin - sphere.center;
+        const float c = glm::dot(m, m) - sphere.radius * sphere.radius;
+        if (c <= 0.0f) {
+            return std::nullopt; // starts inside
+        }
+        const float b = glm::dot(m, direction);
+        if (b > 0.0f) {
+            return std::nullopt; // starts outside, pointing away
+        }
+        const float discriminant = b * b - c;
+        if (discriminant < 0.0f) {
+            return std::nullopt; // passes beside the sphere
+        }
+        const float t = -b - glm::sqrt(discriminant);
+        if (t > maxT) {
+            return std::nullopt;
+        }
+        const glm::vec3 normal = (origin + direction * t - sphere.center) / sphere.radius;
+        return Narrowphase::RayHit{ t, normal };
+    }
+
+    /**
+     * @brief Slab method in the box's local space: the box is the overlap of three slabs
+     * [-h, h], the ray is inside the box between the latest slab entry and the earliest exit.
+     */
+    std::optional<Narrowphase::RayHit> RayCastShape(const BoxShape& box, const glm::vec3& origin, const glm::vec3& direction, float maxT) {
+        constexpr float PARALLEL_EPSILON = 1e-8f;
+        const glm::quat toLocal = glm::conjugate(box.rotation);
+        const glm::vec3 o = toLocal * (origin - box.center);
+        const glm::vec3 d = toLocal * direction;
+
+        float tEnter = 0.0f;
+        float tExit = maxT;
+        int enterAxis = -1; // stays -1 if the ray starts inside every slab
+        for (int i = 0; i < 3; ++i) {
+            const float h = box.halfExtents[i];
+            if (glm::abs(d[i]) < PARALLEL_EPSILON) {
+                if (o[i] < -h || o[i] > h) {
+                    return std::nullopt; // parallel to the slab and outside it
+                }
+                continue;
+            }
+            float t1 = (-h - o[i]) / d[i];
+            float t2 = (h - o[i]) / d[i];
+            if (t1 > t2) {
+                std::swap(t1, t2);
+            }
+            if (t1 > tEnter) {
+                tEnter = t1;
+                enterAxis = i;
+            }
+            tExit = glm::min(tExit, t2);
+            if (tEnter > tExit) {
+                return std::nullopt;
+            }
+        }
+        if (enterAxis < 0) {
+            return std::nullopt; // starts inside
+        }
+
+        glm::vec3 localNormal(0.0f);
+        localNormal[enterAxis] = d[enterAxis] > 0.0f ? -1.0f : 1.0f;
+        return Narrowphase::RayHit{ tEnter, box.rotation * localNormal };
+    }
+}
+
+std::optional<Narrowphase::RayHit> Narrowphase::RayCast(const ColliderShape& shape, const glm::vec3& origin, const glm::vec3& direction, float maxT) {
+    return std::visit(
+        [&](const auto& s) {
+            return RayCastShape(s, origin, direction, maxT);
+        },
+        shape
+    );
 }
 
 std::optional<ContactManifold> Narrowphase::Collide(const ColliderShape& a, const ColliderShape& b) {
