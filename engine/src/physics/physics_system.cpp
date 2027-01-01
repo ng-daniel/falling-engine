@@ -206,19 +206,25 @@ AABB PhysicsSystem::ComputeSphereAABB(const Pose& pose, const SphereCollider& sp
     };
 }
 
-/**
- * @brief World AABB of an oriented box: each world axis gets the box's half extents
- * projected onto it, sum over j of |R[j][i]| * h[j], where column R[j] is local axis j in world space.
- */
 AABB PhysicsSystem::ComputeBoxAABB(const Pose& pose, const BoxCollider& box) {
-    const glm::vec3 center = ColliderCenter(pose, box.relativeOrigin);
-    const glm::vec3 halfExtents = ScaledHalfExtents(pose, box);
-    const glm::mat3 rotation = glm::mat3_cast(pose.rotation);
+    return ComputeBoxShapeAABB(BoxShape{
+        ColliderCenter(pose, box.relativeOrigin),
+        pose.rotation,
+        ScaledHalfExtents(pose, box)
+    });
+}
+
+/**
+ * @brief On each world axis i, the half size of the AABB is the sum over j of |R[j][i]| * h[j].
+ * Column R[j] is the local axis j of the box in world space.
+ */
+AABB PhysicsSystem::ComputeBoxShapeAABB(const BoxShape& box) {
+    const glm::mat3 rotation = glm::mat3_cast(box.rotation);
     glm::vec3 extent(0.0f);
     for (int j = 0; j < 3; ++j) {
-        extent += glm::abs(rotation[j]) * halfExtents[j];
+        extent += glm::abs(rotation[j]) * box.halfExtents[j];
     }
-    return { center - extent, center + extent };
+    return { box.center - extent, box.center + extent };
 }
 
 void PhysicsSystem::Update(float dt) {
@@ -441,19 +447,31 @@ void PhysicsSystem::RaycastAll(const glm::vec3& origin, const glm::vec3& directi
     });
 }
 
-/**
- * @brief The BVH finds the colliders with a fat AABB that touches the AABB of the sphere.
- * Then Narrowphase::Collide removes the colliders that do not overlap the sphere.
- */
 void PhysicsSystem::OverlapSphere(const glm::vec3& center, float radius, std::vector<Entity>& out) {
     out.clear();
     if (radius <= 0.0f) {
         return;
     }
-    const ColliderShape query = SphereShape{ center, radius };
+    OverlapShape(SphereShape{ center, radius }, AABB{ center - glm::vec3(radius), center + glm::vec3(radius) }, out);
+}
 
+void PhysicsSystem::OverlapBox(const glm::vec3& center, const glm::vec3& halfExtents, const glm::quat& rotation, std::vector<Entity>& out) {
+    out.clear();
+    if (halfExtents.x <= 0.0f || halfExtents.y <= 0.0f || halfExtents.z <= 0.0f) {
+        return;
+    }
+    const BoxShape query{ center, rotation, halfExtents };
+    OverlapShape(query, ComputeBoxShapeAABB(query), out);
+}
+
+/**
+ * @brief The BVH finds the colliders with a fat AABB that touches bounds.
+ * Then Narrowphase::Collide removes the colliders that do not overlap the query shape.
+ */
+void PhysicsSystem::OverlapShape(const ColliderShape& query, const AABB& bounds, std::vector<Entity>& out) {
+    out.clear();
     queryCandidates.clear();
-    bvh.Query(AABB{ center - glm::vec3(radius), center + glm::vec3(radius) }, queryCandidates);
+    bvh.Query(bounds, queryCandidates);
     for (const EntityIndex index : queryCandidates) {
         const std::optional<ColliderShape> shape = BuildShape(index, entityManager.GetComponentUnchecked<Rigidbody>(index));
         if (shape && Narrowphase::Collide(query, *shape)) {

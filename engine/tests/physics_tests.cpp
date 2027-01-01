@@ -328,6 +328,83 @@ namespace {
         assert(found.empty());
     }
 
+    void TestOverlapBoxFindsOverlaps() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        // The query box has half extents (2, 1, 1) at the origin.
+        const Entity sphere = CreateSphereCollider(entities, glm::vec3(2.5f, 0.0f, 0.0f), 1.0f);
+        const Entity box = CreateBoxCollider(entities, glm::vec3(0.0f, 1.5f, 0.0f), glm::vec3(1.0f));
+        const Entity far = CreateSphereCollider(entities, glm::vec3(10.0f, 0.0f, 0.0f), 1.0f);
+
+        std::vector<Entity> found;
+        physics.OverlapBox(glm::vec3(0.0f), glm::vec3(2.0f, 1.0f, 1.0f), glm::quat(1.0f, 0.0f, 0.0f, 0.0f), found);
+        assert(found.size() == 2);
+        assert(Contains(found, sphere));
+        assert(Contains(found, box));
+        assert(!Contains(found, far));
+    }
+
+    void TestOverlapBoxTouchIsNotOverlap() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        // The face at x = 2 touches the face of the query box at x = 2.
+        CreateBoxCollider(entities, glm::vec3(3.0f, 0.0f, 0.0f), glm::vec3(1.0f));
+
+        std::vector<Entity> found;
+        physics.OverlapBox(glm::vec3(0.0f), glm::vec3(2.0f, 1.0f, 1.0f), glm::quat(1.0f, 0.0f, 0.0f, 0.0f), found);
+        assert(found.empty());
+    }
+
+    void TestOverlapBoxContainment() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        const Entity small = CreateSphereCollider(entities, glm::vec3(20.2f, 0.0f, 0.0f), 0.2f);
+        const Entity large = CreateBoxCollider(entities, glm::vec3(0.0f), glm::vec3(5.0f));
+        const glm::quat identity(1.0f, 0.0f, 0.0f, 0.0f);
+
+        std::vector<Entity> found;
+        // The small sphere is fully inside the query box.
+        physics.OverlapBox(glm::vec3(20.0f, 0.0f, 0.0f), glm::vec3(1.0f), identity, found);
+        assert(found.size() == 1 && found[0] == small);
+
+        // The query box is fully inside the large box.
+        physics.OverlapBox(glm::vec3(0.0f), glm::vec3(0.5f), identity, found);
+        assert(found.size() == 1 && found[0] == large);
+    }
+
+    void TestOverlapBoxRotatedQuery() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        // Inside the AABB of the rotated query box, but 0.414 from its nearest face.
+        const Entity outside = CreateSphereCollider(entities, glm::vec3(1.0f, 0.0f, 1.0f), 0.2f);
+        // Near the query box corner at (sqrt(2), 0, 0).
+        const Entity corner = CreateSphereCollider(entities, glm::vec3(1.5f, 0.0f, 0.0f), 0.2f);
+
+        // Turned 45 degrees about Y, thus its corners are on the X and Z axes, at a distance of sqrt(2).
+        const glm::quat turn = glm::angleAxis(glm::quarter_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
+        std::vector<Entity> found;
+        physics.OverlapBox(glm::vec3(0.0f), glm::vec3(1.0f), turn, found);
+        assert(found.size() == 1 && found[0] == corner);
+        assert(!Contains(found, outside));
+    }
+
+    void TestOverlapBoxClearsOut() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        CreateSphereCollider(entities, glm::vec3(0.0f), 1.0f);
+        const glm::quat identity(1.0f, 0.0f, 0.0f, 0.0f);
+
+        // The query finds nothing.
+        std::vector<Entity> found(1);
+        physics.OverlapBox(glm::vec3(50.0f), glm::vec3(1.0f), identity, found);
+        assert(found.empty());
+
+        // An incorrect half extent also clears out.
+        found.resize(1);
+        physics.OverlapBox(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 1.0f), identity, found);
+        assert(found.empty());
+    }
+
     void TestPoseSeededFromHierarchy() {
         EntityManager entities;
         PhysicsSystem physics(entities);
@@ -789,6 +866,11 @@ int main() {
     TestOverlapSphereContainment();
     TestOverlapSphereRotatedBox();
     TestOverlapSphereClearsOut();
+    TestOverlapBoxFindsOverlaps();
+    TestOverlapBoxTouchIsNotOverlap();
+    TestOverlapBoxContainment();
+    TestOverlapBoxRotatedQuery();
+    TestOverlapBoxClearsOut();
     std::printf("physics_tests: all passed\n");
     return 0;
 }

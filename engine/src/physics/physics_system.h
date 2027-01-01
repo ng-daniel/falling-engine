@@ -42,6 +42,7 @@ public:
     std::optional<RaycastHit> Raycast(const glm::vec3& origin, const glm::vec3& direction, float maxDistance);
     void RaycastAll(const glm::vec3& origin, const glm::vec3& direction, float maxDistance, std::vector<RaycastHit>& out);
     void OverlapSphere(const glm::vec3& center, float radius, std::vector<Entity>& out);
+    void OverlapBox(const glm::vec3& center, const glm::vec3& halfExtents, const glm::quat& rotation, std::vector<Entity>& out);
 
     // read-only diagnostics
     const BVH& GetBVH() const { return bvh; }
@@ -146,6 +147,18 @@ private:
     std::optional<Narrowphase::RayHit> RayCastCollider(EntityIndex index, const glm::vec3& origin, const glm::vec3& dir, float maxT);
     static AABB ComputeSphereAABB(const Pose& pose, const SphereCollider& sphere);
     static AABB ComputeBoxAABB(const Pose& pose, const BoxCollider& box);
+
+    /**
+     * @brief The world AABB of a rotated box.
+     */
+    static AABB ComputeBoxShapeAABB(const BoxShape& box);
+
+    /**
+     * @brief Clears out, then gets candidates from the BVH with bounds.
+     * Writes the entity of each candidate that overlaps query.
+     * @param bounds The AABB of query.
+     */
+    void OverlapShape(const ColliderShape& query, const AABB& bounds, std::vector<Entity>& out);
 
     // collider sizes and offsets under the pose's scale, shared by the AABB, the shape and the inertia
 

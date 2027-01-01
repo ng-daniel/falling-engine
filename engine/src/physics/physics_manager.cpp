@@ -24,4 +24,8 @@ void PhysicsManager::OverlapSphere(const glm::vec3& center, float radius, std::v
     system->OverlapSphere(center, radius, out);
 }
 
+void PhysicsManager::OverlapBox(const glm::vec3& center, const glm::vec3& halfExtents, const glm::quat& rotation, std::vector<Entity>& out) {
+    system->OverlapBox(center, halfExtents, rotation, out);
+}
+
 } // namespace falling
