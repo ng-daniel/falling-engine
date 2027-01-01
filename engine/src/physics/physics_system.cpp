@@ -362,8 +362,26 @@ void PhysicsSystem::Tick() {
 }
 
 /**
- * @brief The BVH finds every collider whose fat AABB overlaps the AABB of the ray segment,
- * then each is tested exactly. Each test only looks for a hit closer than the best so far.
+ * @brief The candidates are the colliders with a fat AABB that touches the AABB of the ray segment.
+ * A candidate can be off the ray. The exact ray test removes these candidates.
+ */
+bool PhysicsSystem::GatherRayCandidates(const glm::vec3& origin, const glm::vec3& dir, float maxDistance, std::vector<EntityIndex>& candidates) {
+    const glm::vec3 end = origin + dir * maxDistance;
+    candidates.clear();
+    bvh.Query(AABB{ glm::min(origin, end), glm::max(origin, end) }, candidates);
+    return !candidates.empty();
+}
+
+std::optional<Narrowphase::RayHit> PhysicsSystem::RayCastCollider(EntityIndex index, const glm::vec3& origin, const glm::vec3& dir, float maxT) {
+    const std::optional<ColliderShape> shape = BuildShape(index, entityManager.GetComponentUnchecked<Rigidbody>(index));
+    if (!shape) {
+        return std::nullopt;
+    }
+    return Narrowphase::RayCast(*shape, origin, dir, maxT);
+}
+
+/**
+ * @brief Each ray test finds only a hit that is nearer than the nearest hit before it.
  */
 std::optional<RaycastHit> PhysicsSystem::Raycast(const glm::vec3& origin, const glm::vec3& direction, float maxDistance) {
     const float length = glm::length(direction);
@@ -371,20 +389,15 @@ std::optional<RaycastHit> PhysicsSystem::Raycast(const glm::vec3& origin, const 
         return std::nullopt;
     }
     const glm::vec3 dir = direction / length;
-
-    const glm::vec3 end = origin + dir * maxDistance;
-    rayCandidates.clear();
-    bvh.Query(AABB{ glm::min(origin, end), glm::max(origin, end) }, rayCandidates);
+    if (!GatherRayCandidates(origin, dir, maxDistance, rayCandidates)) {
+        return std::nullopt;
+    }
 
     float best = maxDistance;
     std::optional<Narrowphase::RayHit> bestHit;
     EntityIndex bestIndex = INVALID_ENTITY_INDEX;
     for (const EntityIndex index : rayCandidates) {
-        const std::optional<ColliderShape> shape = BuildShape(index, entityManager.GetComponentUnchecked<Rigidbody>(index));
-        if (!shape) {
-            continue;
-        }
-        if (const std::optional<Narrowphase::RayHit> hit = Narrowphase::RayCast(*shape, origin, dir, best)) {
+        if (const std::optional<Narrowphase::RayHit> hit = RayCastCollider(index, origin, dir, best)) {
             best = hit->t;
             bestHit = hit;
             bestIndex = index;
@@ -399,6 +412,33 @@ std::optional<RaycastHit> PhysicsSystem::Raycast(const glm::vec3& origin, const 
         bestHit->normal,
         bestHit->t
     };
+}
+
+void PhysicsSystem::RaycastAll(const glm::vec3& origin, const glm::vec3& direction, float maxDistance, std::vector<RaycastHit>& out) {
+    out.clear();
+    const float length = glm::length(direction);
+    if (maxDistance <= 0.0f || length < 1e-6f) {
+        return;
+    }
+    const glm::vec3 dir = direction / length;
+    if (!GatherRayCandidates(origin, dir, maxDistance, rayCandidates)) {
+        return;
+    }
+
+    // Each hit counts, thus the ray test always uses the full maxDistance.
+    for (const EntityIndex index : rayCandidates) {
+        if (const std::optional<Narrowphase::RayHit> hit = RayCastCollider(index, origin, dir, maxDistance)) {
+            out.push_back(RaycastHit{
+                entityManager.GetEntity(index),
+                origin + dir * hit->t,
+                hit->normal,
+                hit->t
+            });
+        }
+    }
+    std::sort(out.begin(), out.end(), [](const RaycastHit& a, const RaycastHit& b) {
+        return a.distance < b.distance;
+    });
 }
 
 void PhysicsSystem::Broadphase() {

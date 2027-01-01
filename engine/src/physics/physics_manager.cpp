@@ -16,4 +16,8 @@ std::optional<RaycastHit> PhysicsManager::Raycast(const glm::vec3& origin, const
     return system->Raycast(origin, direction, maxDistance);
 }
 
+void PhysicsManager::RaycastAll(const glm::vec3& origin, const glm::vec3& direction, float maxDistance, std::vector<RaycastHit>& out) {
+    system->RaycastAll(origin, direction, maxDistance, out);
+}
+
 } // namespace falling

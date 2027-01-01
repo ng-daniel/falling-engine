@@ -11,6 +11,7 @@
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <vector>
 
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -126,6 +127,91 @@ namespace {
         entities.AddComponent<SphereCollider>(sphere)->radius = 0.5f;
 
         assert(!physics.Raycast(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 1.0f), 10.0f));
+    }
+
+    // Three static spheres with radius 0.5 on the +X axis, at x = 9, 6 and 3.
+    // The test makes them in order from far to near, thus the order of creation is not the order of distance.
+    struct RayLine {
+        Entity far;
+        Entity middle;
+        Entity near;
+    };
+
+    RayLine BuildRayLine(EntityManager& entities) {
+        RayLine line{
+            CreatePlacedEntity(entities, glm::vec3(9.0f, 0.0f, 0.0f)),
+            CreatePlacedEntity(entities, glm::vec3(6.0f, 0.0f, 0.0f)),
+            CreatePlacedEntity(entities, glm::vec3(3.0f, 0.0f, 0.0f))
+        };
+        entities.AddComponent<SphereCollider>(line.far)->radius = 0.5f;
+        entities.AddComponent<SphereCollider>(line.middle)->radius = 0.5f;
+        entities.AddComponent<SphereCollider>(line.near)->radius = 0.5f;
+        return line;
+    }
+
+    void TestRaycastAllSortsByDistance() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        const RayLine line = BuildRayLine(entities);
+
+        std::vector<RaycastHit> hits;
+        physics.RaycastAll(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f), 100.0f, hits);
+        assert(hits.size() == 3);
+        assert(hits[0].entity == line.near);
+        assert(hits[1].entity == line.middle);
+        assert(hits[2].entity == line.far);
+        assert(Near(hits[0].distance, 2.5f));
+        assert(Near(hits[1].distance, 5.5f));
+        assert(Near(hits[2].distance, 8.5f));
+        AssertVector(hits[1].point, glm::vec3(5.5f, 0.0f, 0.0f));
+        AssertVector(hits[1].normal, glm::vec3(-1.0f, 0.0f, 0.0f));
+    }
+
+    void TestRaycastAllStopsAtMaxDistance() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        BuildRayLine(entities);
+
+        // The far sphere starts at x = 8.5, thus it is out of range.
+        std::vector<RaycastHit> hits;
+        physics.RaycastAll(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f), 8.0f, hits);
+        assert(hits.size() == 2);
+    }
+
+    void TestRaycastAllClearsOut() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        BuildRayLine(entities);
+
+        // The ray goes along +Y, thus it hits no sphere.
+        std::vector<RaycastHit> hits(1);
+        physics.RaycastAll(glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f), 100.0f, hits);
+        assert(hits.empty());
+
+        // Incorrect input also clears out.
+        hits.resize(1);
+        physics.RaycastAll(glm::vec3(0.0f), glm::vec3(0.0f), 100.0f, hits);
+        assert(hits.empty());
+        hits.resize(1);
+        physics.RaycastAll(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f), 0.0f, hits);
+        assert(hits.empty());
+    }
+
+    void TestRaycastAllAgreesWithRaycast() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        BuildRayLine(entities);
+
+        const glm::vec3 origin(0.0f, 0.2f, 0.0f);
+        const glm::vec3 direction(1.0f, 0.0f, 0.0f);
+        std::vector<RaycastHit> hits;
+        physics.RaycastAll(origin, direction, 100.0f, hits);
+        const std::optional<RaycastHit> nearest = physics.Raycast(origin, direction, 100.0f);
+        assert(!hits.empty() && nearest.has_value());
+        assert(hits[0].entity == nearest->entity);
+        assert(Near(hits[0].distance, nearest->distance));
+        AssertVector(hits[0].point, nearest->point);
+        AssertVector(hits[0].normal, nearest->normal);
     }
 
     void TestPoseSeededFromHierarchy() {
@@ -580,6 +666,10 @@ int main() {
     TestRaycastHitsStaticBox();
     TestRaycastMisses();
     TestRaycastRejectsCandidateOffTheRay();
+    TestRaycastAllSortsByDistance();
+    TestRaycastAllStopsAtMaxDistance();
+    TestRaycastAllClearsOut();
+    TestRaycastAllAgreesWithRaycast();
     std::printf("physics_tests: all passed\n");
     return 0;
 }

@@ -40,6 +40,7 @@ public:
 
     void Update(float dt);
     std::optional<RaycastHit> Raycast(const glm::vec3& origin, const glm::vec3& direction, float maxDistance);
+    void RaycastAll(const glm::vec3& origin, const glm::vec3& direction, float maxDistance, std::vector<RaycastHit>& out);
 
     // read-only diagnostics
     const BVH& GetBVH() const { return bvh; }
@@ -129,6 +130,19 @@ private:
      * @param rb the entity's rigidbody, nullptr if it has none
      */
     std::optional<ColliderShape> BuildShape(EntityIndex rid, const Rigidbody* rb);
+
+    /**
+     * @brief Clears candidates, then fills it with the colliders that the BVH finds near the ray.
+     * @param dir The unit direction of the ray.
+     * @return true if the BVH finds one or more candidates.
+     */
+    bool GatherRayCandidates(const glm::vec3& origin, const glm::vec3& dir, float maxDistance, std::vector<EntityIndex>& candidates);
+
+    /**
+     * @brief Builds the shape of one collider, then does the ray test on that shape.
+     * @param dir The unit direction of the ray.
+     */
+    std::optional<Narrowphase::RayHit> RayCastCollider(EntityIndex index, const glm::vec3& origin, const glm::vec3& dir, float maxT);
     static AABB ComputeSphereAABB(const Pose& pose, const SphereCollider& sphere);
     static AABB ComputeBoxAABB(const Pose& pose, const BoxCollider& box);
 
