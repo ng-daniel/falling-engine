@@ -56,6 +56,16 @@ public:
      */
     void RaycastAll(const glm::vec3& origin, const glm::vec3& direction, float maxDistance, std::vector<RaycastHit>& out);
 
+    /**
+     * @brief Finds all colliders that overlap the sphere.
+     *
+     * Clears out, then writes one entity for each collider that overlaps the sphere.
+     * The order of the entities is not specified.
+     * A collider that only touches the surface of the sphere does not overlap it.
+     * out stays empty if radius <= 0.
+     */
+    void OverlapSphere(const glm::vec3& center, float radius, std::vector<Entity>& out);
+
 private:
     std::unique_ptr<PhysicsSystem> system;
 };

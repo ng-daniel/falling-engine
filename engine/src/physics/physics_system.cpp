@@ -389,14 +389,14 @@ std::optional<RaycastHit> PhysicsSystem::Raycast(const glm::vec3& origin, const 
         return std::nullopt;
     }
     const glm::vec3 dir = direction / length;
-    if (!GatherRayCandidates(origin, dir, maxDistance, rayCandidates)) {
+    if (!GatherRayCandidates(origin, dir, maxDistance, queryCandidates)) {
         return std::nullopt;
     }
 
     float best = maxDistance;
     std::optional<Narrowphase::RayHit> bestHit;
     EntityIndex bestIndex = INVALID_ENTITY_INDEX;
-    for (const EntityIndex index : rayCandidates) {
+    for (const EntityIndex index : queryCandidates) {
         if (const std::optional<Narrowphase::RayHit> hit = RayCastCollider(index, origin, dir, best)) {
             best = hit->t;
             bestHit = hit;
@@ -421,12 +421,12 @@ void PhysicsSystem::RaycastAll(const glm::vec3& origin, const glm::vec3& directi
         return;
     }
     const glm::vec3 dir = direction / length;
-    if (!GatherRayCandidates(origin, dir, maxDistance, rayCandidates)) {
+    if (!GatherRayCandidates(origin, dir, maxDistance, queryCandidates)) {
         return;
     }
 
     // Each hit counts, thus the ray test always uses the full maxDistance.
-    for (const EntityIndex index : rayCandidates) {
+    for (const EntityIndex index : queryCandidates) {
         if (const std::optional<Narrowphase::RayHit> hit = RayCastCollider(index, origin, dir, maxDistance)) {
             out.push_back(RaycastHit{
                 entityManager.GetEntity(index),
@@ -439,6 +439,27 @@ void PhysicsSystem::RaycastAll(const glm::vec3& origin, const glm::vec3& directi
     std::sort(out.begin(), out.end(), [](const RaycastHit& a, const RaycastHit& b) {
         return a.distance < b.distance;
     });
+}
+
+/**
+ * @brief The BVH finds the colliders with a fat AABB that touches the AABB of the sphere.
+ * Then Narrowphase::Collide removes the colliders that do not overlap the sphere.
+ */
+void PhysicsSystem::OverlapSphere(const glm::vec3& center, float radius, std::vector<Entity>& out) {
+    out.clear();
+    if (radius <= 0.0f) {
+        return;
+    }
+    const ColliderShape query = SphereShape{ center, radius };
+
+    queryCandidates.clear();
+    bvh.Query(AABB{ center - glm::vec3(radius), center + glm::vec3(radius) }, queryCandidates);
+    for (const EntityIndex index : queryCandidates) {
+        const std::optional<ColliderShape> shape = BuildShape(index, entityManager.GetComponentUnchecked<Rigidbody>(index));
+        if (shape && Narrowphase::Collide(query, *shape)) {
+            out.push_back(entityManager.GetEntity(index));
+        }
+    }
 }
 
 void PhysicsSystem::Broadphase() {

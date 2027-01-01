@@ -20,4 +20,8 @@ void PhysicsManager::RaycastAll(const glm::vec3& origin, const glm::vec3& direct
     system->RaycastAll(origin, direction, maxDistance, out);
 }
 
+void PhysicsManager::OverlapSphere(const glm::vec3& center, float radius, std::vector<Entity>& out) {
+    system->OverlapSphere(center, radius, out);
+}
+
 } // namespace falling
