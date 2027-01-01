@@ -4,6 +4,7 @@
 #include "falling/physics/physics_config.h"
 #include <memory>
 #include <optional>
+#include <vector>
 #include <glm/vec3.hpp>
 
 namespace falling {
@@ -42,6 +43,18 @@ public:
      * Rigidbody colliders are where the last physics tick left them.
      */
     std::optional<RaycastHit> Raycast(const glm::vec3& origin, const glm::vec3& direction, float maxDistance);
+
+    /**
+     * @brief Finds all colliders that the ray origin + t * direction hits, for t in [0, maxDistance].
+     *
+     * Clears out, then writes one hit for each collider, at the point where the ray enters it.
+     * Sorts the hits by distance, the nearest hit first.
+     * The rules of Raycast also apply here:
+     * - direction can have a length that is not 1.
+     * - The ray does not hit a collider that contains the origin.
+     * - out stays empty if direction is zero or maxDistance <= 0.
+     */
+    void RaycastAll(const glm::vec3& origin, const glm::vec3& direction, float maxDistance, std::vector<RaycastHit>& out);
 
 private:
     std::unique_ptr<PhysicsSystem> system;
