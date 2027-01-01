@@ -41,6 +41,7 @@ public:
     void Update(float dt);
     std::optional<RaycastHit> Raycast(const glm::vec3& origin, const glm::vec3& direction, float maxDistance);
     void RaycastAll(const glm::vec3& origin, const glm::vec3& direction, float maxDistance, std::vector<RaycastHit>& out);
+    void OverlapSphere(const glm::vec3& center, float radius, std::vector<Entity>& out);
 
     // read-only diagnostics
     const BVH& GetBVH() const { return bvh; }
@@ -62,7 +63,7 @@ private:
     std::vector<EntityIndex> movedIds;
     std::vector<ContactConstraint> contactConstraints; // rebuilt by the narrowphase every tick
 
-    std::vector<EntityIndex> rayCandidates; // Raycast scratch: colliders whose fat AABB overlaps the ray's bounds
+    std::vector<EntityIndex> queryCandidates; // Temporary list for all queries: the colliders that the BVH finds near the query shape
 
     // indexed by EntityIndex, grown on demand: which collider component owns the entity's BVH leaf
     std::vector<ColliderType> colliderTypes;
