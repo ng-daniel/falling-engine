@@ -6,6 +6,7 @@
 #include <optional>
 #include <vector>
 #include <glm/vec3.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 namespace falling {
 
@@ -65,6 +66,17 @@ public:
      * out stays empty if radius <= 0.
      */
     void OverlapSphere(const glm::vec3& center, float radius, std::vector<Entity>& out);
+
+    /**
+     * @brief Finds all colliders that overlap the box.
+     *
+     * Clears out, then writes one entity for each collider that overlaps the box.
+     * The order of the entities is not specified.
+     * A collider that only touches the surface of the box does not overlap it.
+     * rotation must be a unit quaternion.
+     * out stays empty if a half extent is <= 0.
+     */
+    void OverlapBox(const glm::vec3& center, const glm::vec3& halfExtents, const glm::quat& rotation, std::vector<Entity>& out);
 
 private:
     std::unique_ptr<PhysicsSystem> system;
