@@ -34,7 +34,7 @@ struct CollisionEvent {
 struct Collision {
     Entity other;
     glm::vec3 point = glm::vec3(0.0f);
-    glm::vec3 normal = glm::vec3(0.0f);
+    glm::vec3 normal = glm::vec3(0.0f); // current -> other
     float penetration = 0.0f;
 };
 
