@@ -62,54 +62,32 @@ public:
     void SyncTransforms();
 
     /**
-     * @brief The closest collider hit by the ray origin + t * direction, t in [0, maxDistance].
-     *
-     * direction need not be unit. nullopt if nothing is hit, or if direction is zero or
-     * maxDistance <= 0. A ray ignores any collider it starts inside.
+     * @brief The closest collider that the ray hits within maxDistance. direction need not be unit.
+     * A ray ignores any collider it starts inside. Rigidbodies are at their pose from the last tick.
      * It does not see entities that moved after the last Update, see SyncTransforms.
      */
     std::optional<RaycastHit> Raycast(const glm::vec3& origin, const glm::vec3& direction, float maxDistance);
 
     /**
-     * @brief Finds all colliders that the ray origin + t * direction hits, for t in [0, maxDistance].
-     *
-     * Clears out, then writes one hit for each collider, at the point where the ray enters it.
-     * Sorts the hits by distance, the nearest hit first.
-     * The rules of Raycast also apply here:
-     * - direction can have a length that is not 1.
-     * - The ray does not hit a collider that contains the origin.
-     * - out stays empty if direction is zero or maxDistance <= 0.
+     * @brief Like Raycast, but writes all hits into out, the nearest first.
+     * One hit for each collider, where the ray enters it. Clears out first.
      */
     void RaycastAll(const glm::vec3& origin, const glm::vec3& direction, float maxDistance, std::vector<RaycastHit>& out);
 
     /**
-     * @brief Finds all colliders that overlap the sphere.
-     *
-     * Clears out, then writes one entity for each collider that overlaps the sphere.
-     * The order of the entities is not specified.
-     * A collider that only touches the surface of the sphere does not overlap it.
-     * out stays empty if radius <= 0.
+     * @brief Writes each collider that overlaps the sphere into out, in no specific order.
+     * A touch is not an overlap. Clears out first.
      */
     void OverlapSphere(const glm::vec3& center, float radius, std::vector<Entity>& out);
 
     /**
-     * @brief Finds all colliders that overlap the box.
-     *
-     * Clears out, then writes one entity for each collider that overlaps the box.
-     * The order of the entities is not specified.
-     * A collider that only touches the surface of the box does not overlap it.
-     * rotation must be a unit quaternion.
-     * out stays empty if a half extent is <= 0.
+     * @brief Like OverlapSphere, for a box. rotation must be a unit quaternion.
      */
     void OverlapBox(const glm::vec3& center, const glm::vec3& halfExtents, const glm::quat& rotation, std::vector<Entity>& out);
 
     /**
-     * @brief The contacts from all the physics ticks of the last Update, in tick order.
-     *
-     * Each tick gives one event for each pair of colliders in contact.
-     * Thus a pair that stays in contact for 2 ticks gives 2 events.
-     * The list is empty if no tick ran. Pairs of two static colliders give no events.
-     * The span stays valid until the next Update.
+     * @brief The contacts of the last Update: one event for each colliding pair in each tick.
+     * Empty if no tick ran. Valid until the next Update.
      */
     std::span<const CollisionEvent> GetCollisionEvents() const;
 

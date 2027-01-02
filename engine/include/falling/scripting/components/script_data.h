@@ -13,10 +13,7 @@ struct ScriptContext;
  * Derived types store per-entity state and may hide these no-op callbacks
  * with static functions taking (ScriptContext&, Entity, Derived&).
  *
- * A derived type can also declare
- * static void OnCollisionDetected(ScriptContext&, Entity, Derived&, const Collision&).
- * Then it gets a call for each contact of its entity in each physics tick.
- * This class has no default for this callback, so types without it get no calls.
+ * Optional callback: OnCollisionDetected
  */
 struct ScriptData : Component {
     static void OnCreate(ScriptContext&, Entity, ScriptData&) {}

@@ -71,7 +71,7 @@ private:
 
     std::vector<CollisionEvent> collisionEvents; // cleared by Update, filled by the narrowphase of each tick
 
-    std::vector<EntityIndex> queryCandidates; // Temporary list for all queries: the colliders that the BVH finds near the query shape
+    std::vector<EntityIndex> queryCandidates; // BVH candidates, scratch list shared by all queries
 
     // indexed by EntityIndex, grown on demand: which collider component owns the entity's BVH leaf
     std::vector<ColliderType> colliderTypes;
@@ -147,15 +147,13 @@ private:
     std::optional<ColliderShape> BuildShape(EntityIndex rid, const Rigidbody* rb);
 
     /**
-     * @brief Clears candidates, then fills it with the colliders that the BVH finds near the ray.
-     * @param dir The unit direction of the ray.
-     * @return true if the BVH finds one or more candidates.
+     * @brief Fills candidates with the colliders whose fat AABB touches the ray segment.
+     * dir must be unit. Returns false if there are none.
      */
     bool GatherRayCandidates(const glm::vec3& origin, const glm::vec3& dir, float maxDistance, std::vector<EntityIndex>& candidates);
 
     /**
-     * @brief Builds the shape of one collider, then does the ray test on that shape.
-     * @param dir The unit direction of the ray.
+     * @brief Ray test against the shape of one collider. dir must be unit.
      */
     std::optional<Narrowphase::RayHit> RayCastCollider(EntityIndex index, const glm::vec3& origin, const glm::vec3& dir, float maxT);
     static AABB ComputeSphereAABB(const Pose& pose, const SphereCollider& sphere);
@@ -167,9 +165,7 @@ private:
     static AABB ComputeBoxShapeAABB(const BoxShape& box);
 
     /**
-     * @brief Clears out, then gets candidates from the BVH with bounds.
-     * Writes the entity of each candidate that overlaps query.
-     * @param bounds The AABB of query.
+     * @brief BVH query with bounds (the AABB of query), then an exact overlap test. Clears out first.
      */
     void OverlapShape(const ColliderShape& query, const AABB& bounds, std::vector<Entity>& out);
 

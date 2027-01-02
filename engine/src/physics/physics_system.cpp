@@ -303,7 +303,7 @@ void PhysicsSystem::Tick() {
                 continue; // no collision detected
             }
 
-            // Record the contact for the scripts. Use the point with the largest penetration.
+            // report the deepest point to the scripts
             const ContactPoint* deepest = &manifold->points[0];
             for (uint8_t p = 1; p < manifold->count; ++p) {
                 if (manifold->points[p].penetration > deepest->penetration) {
@@ -395,10 +395,6 @@ void PhysicsSystem::SyncTransforms() {
     RefreshBVH();
 }
 
-/**
- * @brief The candidates are the colliders with a fat AABB that touches the AABB of the ray segment.
- * A candidate can be off the ray. The exact ray test removes these candidates.
- */
 bool PhysicsSystem::GatherRayCandidates(const glm::vec3& origin, const glm::vec3& dir, float maxDistance, std::vector<EntityIndex>& candidates) {
     const glm::vec3 end = origin + dir * maxDistance;
     candidates.clear();
@@ -414,9 +410,7 @@ std::optional<Narrowphase::RayHit> PhysicsSystem::RayCastCollider(EntityIndex in
     return Narrowphase::RayCast(*shape, origin, dir, maxT);
 }
 
-/**
- * @brief Each ray test finds only a hit that is nearer than the nearest hit before it.
- */
+// best is the maxT of each test, thus each test finds only nearer hits
 std::optional<RaycastHit> PhysicsSystem::Raycast(const glm::vec3& origin, const glm::vec3& direction, float maxDistance) {
     const float length = glm::length(direction);
     if (maxDistance <= 0.0f || length < 1e-6f) {
@@ -492,10 +486,6 @@ void PhysicsSystem::OverlapBox(const glm::vec3& center, const glm::vec3& halfExt
     OverlapShape(query, ComputeBoxShapeAABB(query), out);
 }
 
-/**
- * @brief The BVH finds the colliders with a fat AABB that touches bounds.
- * Then Narrowphase::Collide removes the colliders that do not overlap the query shape.
- */
 void PhysicsSystem::OverlapShape(const ColliderShape& query, const AABB& bounds, std::vector<Entity>& out) {
     out.clear();
     queryCandidates.clear();
