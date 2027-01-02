@@ -228,6 +228,7 @@ AABB PhysicsSystem::ComputeBoxShapeAABB(const BoxShape& box) {
 }
 
 void PhysicsSystem::Update(float dt) {
+    collisionEvents.clear();
     SyncFromTransforms();
     bool ticked = false;
     // while loop to account for frames exceeding 2 * PHYS_DT
@@ -300,6 +301,21 @@ void PhysicsSystem::Tick() {
             if (!manifold) {
                 continue; // no collision detected
             }
+
+            // Record the contact for the scripts. Use the point with the largest penetration.
+            const ContactPoint* deepest = &manifold->points[0];
+            for (uint8_t p = 1; p < manifold->count; ++p) {
+                if (manifold->points[p].penetration > deepest->penetration) {
+                    deepest = &manifold->points[p];
+                }
+            }
+            collisionEvents.push_back({
+                entityManager.GetEntity(pair.a),
+                entityManager.GetEntity(pair.b),
+                deepest->point,
+                manifold->normal,
+                deepest->penetration,
+            });
 
             const std::array<float, MAX_MANIFOLD_POINTS> warmImpulses = previous.MatchImpulses(*manifold);
             pair.cache.count = manifold->count;

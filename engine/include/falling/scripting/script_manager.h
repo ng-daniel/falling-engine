@@ -1,7 +1,9 @@
 #pragma once
 
 #include <algorithm>
+#include <concepts>
 #include <cstddef>
+#include <span>
 #include <typeindex>
 #include <type_traits>
 #include <utility>
@@ -38,6 +40,15 @@ struct ScriptContext {
 struct ScriptRegistryInfo {
     std::type_index type;
     void (*updateCallback)(ScriptContext&);
+    void (*collisionCallback)(ScriptContext&, const CollisionEvent&); // nullptr if the type has no OnCollisionDetected
+};
+
+/**
+ * @brief True if T declares static void OnCollisionDetected(ScriptContext&, Entity, T&, const Collision&).
+ */
+template <typename T>
+concept HasCollisionCallback = requires(ScriptContext& context, Entity entity, T& data, const Collision& collision) {
+    { T::OnCollisionDetected(context, entity, data, collision) } -> std::same_as<void>;
 };
 
 /**
@@ -107,7 +118,12 @@ public:
             }
         );
 
-        registrations.push_back({typeid(T), &UpdateScriptType<T>});
+        void (*collisionCallback)(ScriptContext&, const CollisionEvent&) = nullptr;
+        if constexpr (HasCollisionCallback<T>) {
+            collisionCallback = &CollisionScriptType<T>;
+        }
+
+        registrations.push_back({typeid(T), &UpdateScriptType<T>, collisionCallback});
         return true;
     }
 
@@ -123,7 +139,34 @@ public:
         }
     }
 
+    /**
+     * @brief Sends each collision event to the scripts of the two entities.
+     * Only types that declare OnCollisionDetected get a call.
+     */
+    void DispatchCollisions(std::span<const CollisionEvent> events) {
+        const size_t registrationCount = registrations.size();
+        for (const CollisionEvent& event : events) {
+            for (size_t i = 0; i < registrationCount; ++i) {
+                const auto collisionCallback = registrations[i].collisionCallback;
+                if (collisionCallback) {
+                    collisionCallback(context, event);
+                }
+            }
+        }
+    }
+
 private:
+
+    template <typename T>
+    static void CollisionScriptType(ScriptContext& context, const CollisionEvent& event) {
+        if (T* data = context.entities.GetComponent<T>(event.a)) {
+            T::OnCollisionDetected(context, event.a, *data, Collision{event.b, event.point, event.normal, event.penetration});
+        }
+        if (T* data = context.entities.GetComponent<T>(event.b)) {
+            T::OnCollisionDetected(context, event.b, *data, Collision{event.a, event.point, -event.normal, event.penetration});
+        }
+    }
+
     template <typename T>
     static void UpdateScriptType(ScriptContext& context) {
         for (auto [entity, data] : context.entities.GetEntityComponentView<T>()) {

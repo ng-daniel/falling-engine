@@ -74,6 +74,11 @@ void Application::Run() {
                 ProfileScope scope("Physics Update");
                 physicsManager.Update(Time::GetDeltaTime());
             }
+
+            {
+                ProfileScope scope("Collision Dispatch");
+                scriptManager.DispatchCollisions(physicsManager.GetCollisionEvents());
+            }
                     
             {
                 ProfileScope scope("Script Update");

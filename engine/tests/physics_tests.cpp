@@ -12,6 +12,7 @@
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <span>
 #include <vector>
 
 #include <glm/gtc/constants.hpp>
@@ -403,6 +404,84 @@ namespace {
         found.resize(1);
         physics.OverlapBox(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 1.0f), identity, found);
         assert(found.empty());
+    }
+
+    /// COLLISION EVENTS
+    /// ----------------------------------------
+
+    // A sphere with a rigidbody and no gravity, thus it stays in place until a contact pushes it.
+    Entity CreateFloatingSphere(EntityManager& entities, glm::vec3 position, float radius) {
+        const Entity entity = CreateSphereCollider(entities, position, radius);
+        Rigidbody body;
+        body.hasGravity = false;
+        entities.AddComponent<Rigidbody>(entity, body);
+        return entity;
+    }
+
+    // Checks that the event is for the two entities, in any order, and that the normal points from a to b.
+    void AssertSpherePairEvent(const CollisionEvent& event, Entity first, glm::vec3 firstCenter,
+                               Entity second, glm::vec3 secondCenter) {
+        const bool inOrder = event.a == first && event.b == second;
+        const bool swapped = event.a == second && event.b == first;
+        assert(inOrder || swapped);
+        const glm::vec3 fromAToB = inOrder ? secondCenter - firstCenter : firstCenter - secondCenter;
+        AssertVector(event.normal, glm::normalize(fromAToB));
+        assert(event.penetration > 0.0f);
+    }
+
+    void TestCollisionEventForContact() {
+        EntityManager entities;
+        PhysicsSystem physics(entities);
+        const glm::vec3 floorCenter(0.0f);
+        const glm::vec3 bodyCenter(1.0f, 0.0f, 0.0f);
+        const Entity floor = CreateSphereCollider(entities, floorCenter, 1.0f);
+        const Entity body = CreateFloatingSphere(entities, bodyCenter, 1.0f);
+        CreateSphereCollider(entities, glm::vec3(10.0f, 0.0f, 0.0f), 1.0f); // no contact
+
+        physics.Update(PHYS_DT);
+        const std::span<const CollisionEvent> events = physics.GetCollisionEvents();
+        assert(events.size() == 1);
+        AssertSpherePairEvent(events[0], floor, floorCenter, body, bodyCenter);
+        assert(Near(events[0].penetration, 1.0f));
+    }
+
+    void TestNoCollisionEventsWithoutTick() {
+        EntityManager entities;
+        PhysicsSystem physics(entities);
+        CreateSphereCollider(entities, glm::vec3(0.0f), 1.0f);
+        CreateFloatingSphere(entities, glm::vec3(1.0f, 0.0f, 0.0f), 1.0f);
+
+        physics.Update(PHYS_DT);
+        assert(physics.GetCollisionEvents().size() == 1);
+
+        // Update clears the events from the last frame, also if no tick runs.
+        physics.Update(PHYS_DT * 0.5f);
+        assert(physics.GetCollisionEvents().empty());
+    }
+
+    void TestNoCollisionEventsForStaticPair() {
+        EntityManager entities;
+        PhysicsSystem physics(entities);
+        CreateSphereCollider(entities, glm::vec3(0.0f), 1.0f);
+        CreateBoxCollider(entities, glm::vec3(1.0f, 0.0f, 0.0f), glm::vec3(1.0f));
+
+        physics.Update(PHYS_DT);
+        assert(physics.GetCollisionEvents().empty());
+    }
+
+    void TestCollisionEventForEachTick() {
+        EntityManager entities;
+        PhysicsSystem physics(entities);
+        const Entity floor = CreateSphereCollider(entities, glm::vec3(0.0f), 1.0f);
+        const Entity body = CreateFloatingSphere(entities, glm::vec3(1.0f, 0.0f, 0.0f), 1.0f);
+
+        // 2 ticks in one frame: the pair stays in contact, thus it gives one event in each tick.
+        physics.Update(PHYS_DT * 2.0f);
+        const std::span<const CollisionEvent> events = physics.GetCollisionEvents();
+        assert(events.size() == 2);
+        for (const CollisionEvent& event : events) {
+            assert((event.a == floor && event.b == body) || (event.a == body && event.b == floor));
+        }
     }
 
     void TestPoseSeededFromHierarchy() {
@@ -871,6 +950,10 @@ int main() {
     TestOverlapBoxContainment();
     TestOverlapBoxRotatedQuery();
     TestOverlapBoxClearsOut();
+    TestCollisionEventForContact();
+    TestNoCollisionEventsWithoutTick();
+    TestNoCollisionEventsForStaticPair();
+    TestCollisionEventForEachTick();
     std::printf("physics_tests: all passed\n");
     return 0;
 }

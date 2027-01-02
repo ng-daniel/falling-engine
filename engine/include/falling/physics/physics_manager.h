@@ -4,6 +4,7 @@
 #include "falling/physics/physics_config.h"
 #include <memory>
 #include <optional>
+#include <span>
 #include <vector>
 #include <glm/vec3.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -14,10 +15,27 @@ class EntityManager;
 class PhysicsSystem;
 
 struct RaycastHit {
-    Entity entity;                      // owner of the hit collider
-    glm::vec3 point = glm::vec3(0.0f);  // world space
-    glm::vec3 normal = glm::vec3(0.0f); // unit, points out of the hit collider
-    float distance = 0.0f;              // from the ray origin to point
+    Entity entity;                               // owner of the hit collider
+    glm::vec3 point = glm::vec3(0.0f);   // world space
+    glm::vec3 normal = glm::vec3(0.0f);  // unit, points out of the hit collider
+    float distance = 0.0f;                      // from the ray origin to point
+};
+
+// used in physics system
+struct CollisionEvent {
+    Entity a;
+    Entity b;
+    glm::vec3 point = glm::vec3(0.0f);
+    glm::vec3 normal = glm::vec3(0.0f);
+    float penetration = 0.0f;
+};
+
+// used in collision detection callbacks
+struct Collision {
+    Entity other;
+    glm::vec3 point = glm::vec3(0.0f);
+    glm::vec3 normal = glm::vec3(0.0f);
+    float penetration = 0.0f;
 };
 
 /**
@@ -77,6 +95,16 @@ public:
      * out stays empty if a half extent is <= 0.
      */
     void OverlapBox(const glm::vec3& center, const glm::vec3& halfExtents, const glm::quat& rotation, std::vector<Entity>& out);
+
+    /**
+     * @brief The contacts from all the physics ticks of the last Update, in tick order.
+     *
+     * Each tick gives one event for each pair of colliders in contact.
+     * Thus a pair that stays in contact for 2 ticks gives 2 events.
+     * The list is empty if no tick ran. Pairs of two static colliders give no events.
+     * The span stays valid until the next Update.
+     */
+    std::span<const CollisionEvent> GetCollisionEvents() const;
 
 private:
     std::unique_ptr<PhysicsSystem> system;

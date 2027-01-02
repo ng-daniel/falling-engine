@@ -28,4 +28,8 @@ void PhysicsManager::OverlapBox(const glm::vec3& center, const glm::vec3& halfEx
     system->OverlapBox(center, halfExtents, rotation, out);
 }
 
+std::span<const CollisionEvent> PhysicsManager::GetCollisionEvents() const {
+    return system->GetCollisionEvents();
+}
+
 } // namespace falling
