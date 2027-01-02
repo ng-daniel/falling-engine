@@ -10,6 +10,8 @@
 #include "physics/contact_solver.h"
 #include "physics/narrowphase.h"
 #include <optional>
+#include <span>
+#include <vector>
 #include <glm/vec3.hpp>
 #include <glm/gtc/quaternion.hpp>
 
@@ -44,6 +46,8 @@ public:
     void OverlapSphere(const glm::vec3& center, float radius, std::vector<Entity>& out);
     void OverlapBox(const glm::vec3& center, const glm::vec3& halfExtents, const glm::quat& rotation, std::vector<Entity>& out);
 
+    std::span<const CollisionEvent> GetCollisionEvents() const { return collisionEvents; }
+
     // read-only diagnostics
     const BVH& GetBVH() const { return bvh; }
 
@@ -63,6 +67,8 @@ private:
     std::vector<ColliderPair> foundPairs;
     std::vector<EntityIndex> movedIds;
     std::vector<ContactConstraint> contactConstraints; // rebuilt by the narrowphase every tick
+
+    std::vector<CollisionEvent> collisionEvents; // cleared by Update, filled by the narrowphase of each tick
 
     std::vector<EntityIndex> queryCandidates; // Temporary list for all queries: the colliders that the BVH finds near the query shape
 

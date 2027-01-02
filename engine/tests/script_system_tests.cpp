@@ -55,6 +55,21 @@ struct NoOpScript : ScriptData {
     std::string GetType() const override { return "NoOpScript"; }
 };
 
+struct CollisionScript : ScriptData {
+    int calls = 0;
+    Collision last;
+    std::string GetType() const override { return "CollisionScript"; }
+
+    static void OnCollisionDetected(ScriptContext&, Entity, CollisionScript& data, const Collision& collision) {
+        ++data.calls;
+        data.last = collision;
+    }
+};
+
+static_assert(HasCollisionCallback<CollisionScript>);
+static_assert(!HasCollisionCallback<OtherScript>);
+static_assert(!HasCollisionCallback<NoOpScript>);
+
 struct ValueComponent : Component {
     int value = 0;
     std::string GetType() const override { return "ValueComponent"; }
@@ -252,6 +267,73 @@ void TestInheritedNoOpCallbacks() {
     assert(!scripts.GetScript<NoOpScript>(entity));
 }
 
+void TestCollisionDispatch() {
+    EntityManager entities;
+    const Entity a = entities.CreateEntity();
+    const Entity b = entities.CreateEntity();
+    const Entity c = entities.CreateEntity();
+    AssetManager assets(EmptyAssetRoot());
+    InputManager input;
+    WindowManager window;
+    PhysicsManager physics(entities);
+    ScriptManager scripts(entities, assets, input, window, physics);
+
+    scripts.AddScript<CollisionScript>(a);
+    scripts.AddScript<CollisionScript>(b);
+    scripts.AddScript<OtherScript>(c); // no collision callback, thus no call
+
+    const glm::vec3 point(1.0f, 2.0f, 3.0f);
+    const glm::vec3 normal(0.0f, 1.0f, 0.0f);
+    const CollisionEvent events[] = {
+        {a, b, point, normal, 0.25f},
+        {c, a, point, normal, 0.5f},
+    };
+    scripts.DispatchCollisions(events);
+
+    // a is in the two events. As b in the second event, a gets the opposite normal.
+    const CollisionScript* scriptA = scripts.GetScript<CollisionScript>(a);
+    assert(scriptA->calls == 2);
+    assert(scriptA->last.other == c);
+    assert(scriptA->last.point == point);
+    assert(scriptA->last.normal == -normal);
+    assert(scriptA->last.penetration == 0.5f);
+
+    // b is b in the first event, thus its normal points from b to a.
+    const CollisionScript* scriptB = scripts.GetScript<CollisionScript>(b);
+    assert(scriptB->calls == 1);
+    assert(scriptB->last.other == a);
+    assert(scriptB->last.normal == -normal);
+    assert(scriptB->last.penetration == 0.25f);
+
+    // An empty list gives no calls.
+    scripts.DispatchCollisions({});
+    assert(scriptA->calls == 2);
+    assert(scriptB->calls == 1);
+}
+
+void TestCollisionDispatchAsA() {
+    EntityManager entities;
+    const Entity a = entities.CreateEntity();
+    const Entity b = entities.CreateEntity();
+    AssetManager assets(EmptyAssetRoot());
+    InputManager input;
+    WindowManager window;
+    PhysicsManager physics(entities);
+    ScriptManager scripts(entities, assets, input, window, physics);
+
+    scripts.AddScript<CollisionScript>(a);
+
+    const glm::vec3 normal(1.0f, 0.0f, 0.0f);
+    const CollisionEvent events[] = {{a, b, glm::vec3(0.0f), normal, 0.1f}};
+    scripts.DispatchCollisions(events);
+
+    // As a, the script gets other = b and the normal as it is.
+    const CollisionScript* script = scripts.GetScript<CollisionScript>(a);
+    assert(script->calls == 1);
+    assert(script->last.other == b);
+    assert(script->last.normal == normal);
+}
+
 void TestComponentAccessFromScript() {
     EntityManager entities;
     const Entity owner = entities.CreateEntity();
@@ -402,6 +484,8 @@ int main() {
     TestLifecycleAndDenseUpdates();
     TestScriptManagerProxies();
     TestInheritedNoOpCallbacks();
+    TestCollisionDispatch();
+    TestCollisionDispatchAsA();
     TestComponentAccessFromScript();
     TestRegistrationAfterExistingComponent();
     TestDeferredRemovalDuringUpdate();
