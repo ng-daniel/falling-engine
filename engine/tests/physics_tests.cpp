@@ -484,6 +484,72 @@ namespace {
         }
     }
 
+    /// MOVED COLLIDERS
+    /// ----------------------------------------
+
+    bool RayHitsBelow(PhysicsManager& physics, float x, Entity expected) {
+        const std::optional<RaycastHit> hit = physics.Raycast(glm::vec3(x, 5.0f, 0.0f), glm::vec3(0.0f, -1.0f, 0.0f), 20.0f);
+        return hit && hit->entity == expected;
+    }
+
+    void TestQuerySeesMoveWithoutTick() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        const Entity box = entities.CreateEntity();
+        entities.AddComponent<BoxCollider>(box);
+        const Entity body = entities.CreateEntity();
+        entities.AddComponent<Rigidbody>(body);
+        entities.AddComponent<BoxCollider>(body);
+
+        TFOps::SetLocalPosition(*entities.GetComponent<Transform>(box), glm::vec3(10.0f, 0.0f, 0.0f));
+        TFOps::SetLocalPosition(*entities.GetComponent<Transform>(body), glm::vec3(20.0f, 0.0f, 0.0f));
+        TFOps::UpdateWorldMatrices(entities);
+        physics.Update(0.0f);
+        assert(RayHitsBelow(physics, 10.0f, box));
+        assert(RayHitsBelow(physics, 20.0f, body));
+    }
+
+    void TestSyncTransforms() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        const Entity parent = entities.CreateEntity();
+        const Entity child = entities.CreateEntity();
+        entities.Parent(parent, child);
+        entities.AddComponent<BoxCollider>(child);
+        const Entity body = entities.CreateEntity();
+        entities.AddComponent<Rigidbody>(body)->hasGravity = false;
+        entities.AddComponent<BoxCollider>(body);
+
+        // a move of the parent also moves the collider of the child
+        TFOps::SetLocalPosition(*entities.GetComponent<Transform>(parent), glm::vec3(10.0f, 0.0f, 0.0f));
+        TFOps::SetLocalPosition(*entities.GetComponent<Transform>(body), glm::vec3(20.0f, 0.0f, 0.0f));
+        physics.SyncTransforms();
+        assert(RayHitsBelow(physics, 10.0f, child));
+        assert(RayHitsBelow(physics, 20.0f, body));
+        assert(!physics.Raycast(glm::vec3(0.0f, 5.0f, 0.0f), glm::vec3(0.0f, -1.0f, 0.0f), 20.0f));
+
+        // the next tick keeps the new position
+        physics.Update(PHYS_DT);
+        AssertVector(entities.GetComponent<Transform>(body)->GetLocalPosition(), glm::vec3(20.0f, 0.0f, 0.0f));
+    }
+
+    void TestMovedBodyCollidesInFirstTick() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        entities.AddComponent<BoxCollider>(entities.CreateEntity());
+        const Entity body = CreatePlacedEntity(entities, glm::vec3(10.0f, 0.0f, 0.0f));
+        entities.AddComponent<Rigidbody>(body)->hasGravity = false;
+        entities.AddComponent<BoxCollider>(body);
+        TFOps::UpdateWorldMatrices(entities);
+        physics.Update(PHYS_DT);
+        assert(physics.GetCollisionEvents().empty());
+
+        TFOps::SetLocalPosition(*entities.GetComponent<Transform>(body), glm::vec3(0.5f, 0.0f, 0.0f));
+        TFOps::UpdateWorldMatrices(entities);
+        physics.Update(PHYS_DT);
+        assert(physics.GetCollisionEvents().size() == 1);
+    }
+
     void TestPoseSeededFromHierarchy() {
         EntityManager entities;
         PhysicsSystem physics(entities);
@@ -954,6 +1020,9 @@ int main() {
     TestNoCollisionEventsWithoutTick();
     TestNoCollisionEventsForStaticPair();
     TestCollisionEventForEachTick();
+    TestQuerySeesMoveWithoutTick();
+    TestSyncTransforms();
+    TestMovedBodyCollidesInFirstTick();
     std::printf("physics_tests: all passed\n");
     return 0;
 }

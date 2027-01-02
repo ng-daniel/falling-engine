@@ -41,6 +41,7 @@ public:
     ~PhysicsSystem();
 
     void Update(float dt);
+    void SyncTransforms();
     std::optional<RaycastHit> Raycast(const glm::vec3& origin, const glm::vec3& direction, float maxDistance);
     void RaycastAll(const glm::vec3& origin, const glm::vec3& direction, float maxDistance, std::vector<RaycastHit>& out);
     void OverlapSphere(const glm::vec3& center, float radius, std::vector<Entity>& out);
@@ -97,6 +98,12 @@ private:
      * modified scene transforms between physics ticks.
      */
     void SyncFromTransforms();
+
+    /**
+     * @brief Moves each collider to its current pose in the BVH.
+     * Colliders that stay in their fat AABB do not change the tree.
+     */
+    void RefreshBVH();
 
     /**
      * @brief Queries the colliders whose fat AABB changed since the last tick against the

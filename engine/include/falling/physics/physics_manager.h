@@ -55,11 +55,18 @@ public:
     void Update(float dt);
 
     /**
+     * @brief Syncs all physics state with the scene hierarchy transforms.
+     * Includes rigidbodies, and BVH tree nodes.  
+     * 
+     */
+    void SyncTransforms();
+
+    /**
      * @brief The closest collider hit by the ray origin + t * direction, t in [0, maxDistance].
      *
      * direction need not be unit. nullopt if nothing is hit, or if direction is zero or
      * maxDistance <= 0. A ray ignores any collider it starts inside.
-     * Rigidbody colliders are where the last physics tick left them.
+     * It does not see entities that moved after the last Update, see SyncTransforms.
      */
     std::optional<RaycastHit> Raycast(const glm::vec3& origin, const glm::vec3& direction, float maxDistance);
 

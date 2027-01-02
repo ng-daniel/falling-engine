@@ -230,6 +230,7 @@ AABB PhysicsSystem::ComputeBoxShapeAABB(const BoxShape& box) {
 void PhysicsSystem::Update(float dt) {
     collisionEvents.clear();
     SyncFromTransforms();
+    RefreshBVH();
     bool ticked = false;
     // while loop to account for frames exceeding 2 * PHYS_DT
     accumulatedTime = std::min(accumulatedTime + dt, PHYS_MAX_STEPS * PHYS_DT);
@@ -360,27 +361,38 @@ void PhysicsSystem::Tick() {
         }
     }
     
-    {
-        ProfileScope scope("Secondary Physics Delta");    
-        for (auto [entity, sphere] : entityManager.GetEntityComponentView<SphereCollider>()) {
-            if (GetColliderType(entity.index) != ColliderType::Sphere) {
-                continue; // rejected duplicate collider
-            }
-            const Rigidbody* rb = entityManager.GetComponentUnchecked<Rigidbody>(entity.index);
-            const glm::vec3 displacement = rb ? rb->velocity * PHYS_DT : glm::vec3(0.0f);
-            AABB aabb = ComputeSphereAABB(GetColliderPose(entity.index), sphere);
-            bvh.Move(entity.index, aabb, displacement);
+    RefreshBVH();
+}
+
+/**
+ * @brief Static colliders use the current pose of their entity. The others use the pose of their rigidbody.
+ */
+void PhysicsSystem::RefreshBVH() {
+    ProfileScope scope("BVH Refresh");
+    for (auto [entity, sphere] : entityManager.GetEntityComponentView<SphereCollider>()) {
+        if (GetColliderType(entity.index) != ColliderType::Sphere) {
+            continue; // rejected duplicate collider
         }
-        for (auto [entity, box] : entityManager.GetEntityComponentView<BoxCollider>()) {
-            if (GetColliderType(entity.index) != ColliderType::Box) {
-                continue; // rejected duplicate collider
-            }
-            const Rigidbody* rb = entityManager.GetComponentUnchecked<Rigidbody>(entity.index);
-            const glm::vec3 displacement = rb ? rb->velocity * PHYS_DT : glm::vec3(0.0f);
-            AABB aabb = ComputeBoxAABB(GetColliderPose(entity.index), box);
-            bvh.Move(entity.index, aabb, displacement);
-        }
+        const Rigidbody* rb = entityManager.GetComponentUnchecked<Rigidbody>(entity.index);
+        const glm::vec3 displacement = rb ? rb->velocity * PHYS_DT : glm::vec3(0.0f);
+        AABB aabb = ComputeSphereAABB(GetColliderPose(entity.index), sphere);
+        bvh.Move(entity.index, aabb, displacement);
     }
+    for (auto [entity, box] : entityManager.GetEntityComponentView<BoxCollider>()) {
+        if (GetColliderType(entity.index) != ColliderType::Box) {
+            continue; // rejected duplicate collider
+        }
+        const Rigidbody* rb = entityManager.GetComponentUnchecked<Rigidbody>(entity.index);
+        const glm::vec3 displacement = rb ? rb->velocity * PHYS_DT : glm::vec3(0.0f);
+        AABB aabb = ComputeBoxAABB(GetColliderPose(entity.index), box);
+        bvh.Move(entity.index, aabb, displacement);
+    }
+}
+
+void PhysicsSystem::SyncTransforms() {
+    TFOps::UpdateWorldMatrices(entityManager);
+    SyncFromTransforms();
+    RefreshBVH();
 }
 
 /**
