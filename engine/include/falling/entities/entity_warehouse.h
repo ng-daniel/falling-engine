@@ -30,6 +30,13 @@ public:
         return entity.index < generations.size() && generations[entity.index] == entity.generation;
     }
 
+    Entity GetEntity(EntityIndex index) const {
+        if (index >= generations.size()) {
+            return Entity{};
+        }
+        return Entity{ index, generations[index] };
+    }
+
     // names are for debugging, empty unless set and not unique
     void SetName(Entity entity, std::string name);
     std::string GetName(Entity entity) const;

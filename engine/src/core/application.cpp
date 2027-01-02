@@ -7,7 +7,6 @@
 #include "falling/renderer/components/camera.h"
 #include "falling/renderer/components/mesh_renderer.h"
 #include "falling/input/input_manager.h"
-#include "physics/physics_manager.h"
 #include "falling/utils/time.h"
 
 #include <stdexcept>
@@ -16,9 +15,9 @@ namespace falling {
 
 Application::Application(std::filesystem::path assetRoot, const ApplicationConfig& config)
     : assetManager(assetRoot)
-    , scriptManager(entityManager, assetManager, inputManager, window)
+    , physicsManager(entityManager, config.physics)
+    , scriptManager(entityManager, assetManager, inputManager, window, physicsManager)
     , renderer(assetManager, config.renderer)
-    , physicsManager(std::make_unique<PhysicsManager>(entityManager, config.physics))
     {
     Profiler::SetFpsLogging(config.profiler.logFps);
     Profiler::SetReportLogging(config.profiler.logReport);
@@ -73,7 +72,12 @@ void Application::Run() {
 
             {
                 ProfileScope scope("Physics Update");
-                physicsManager->Update(Time::GetDeltaTime());
+                physicsManager.Update(Time::GetDeltaTime());
+            }
+
+            {
+                ProfileScope scope("Collision Dispatch");
+                scriptManager.DispatchCollisions(physicsManager.GetCollisionEvents());
             }
                     
             {

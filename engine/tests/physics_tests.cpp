@@ -1,4 +1,4 @@
-#include "physics/physics_manager.h"
+#include "physics/physics_system.h"
 #include "physics/physics_structures.h"
 #include "falling/physics/components/box_collider.h"
 #include "falling/physics/components/rigidbody.h"
@@ -7,10 +7,13 @@
 #include "falling/entities/entity_manager.h"
 #include "falling/entities/tfops.h"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <span>
+#include <vector>
 
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -60,9 +63,430 @@ namespace {
         return scene;
     }
 
-    void TestPoseSeededFromHierarchy() {
+    /// RAYCASTS
+    /// ----------------------------------------
+
+    // a rigidbody sphere at (5, 0, 0) and a static box at (10, 0, 0) on the +X axis
+    struct RayScene {
+        Entity sphere;
+        Entity box;
+    };
+
+    RayScene BuildRayScene(EntityManager& entities) {
+        RayScene scene{
+            CreatePlacedEntity(entities, glm::vec3(5.0f, 0.0f, 0.0f)),
+            CreatePlacedEntity(entities, glm::vec3(10.0f, 0.0f, 0.0f))
+        };
+        // Give the size as the initial value. The collider hook puts the collider into the BVH
+        // during AddComponent. A change of the size after that is not in the BVH until the next tick.
+        entities.AddComponent<Rigidbody>(scene.sphere);
+        SphereCollider sphere;
+        sphere.radius = 1.0f;
+        entities.AddComponent<SphereCollider>(scene.sphere, sphere);
+        BoxCollider box;
+        box.halfExtents = glm::vec3(1.0f);
+        entities.AddComponent<BoxCollider>(scene.box, box);
+        return scene;
+    }
+
+    void TestRaycastReturnsNearest() {
         EntityManager entities;
         PhysicsManager physics(entities);
+        const RayScene scene = BuildRayScene(entities);
+
+        // direction need not be unit
+        const std::optional<RaycastHit> hit = physics.Raycast(glm::vec3(0.0f), glm::vec3(2.0f, 0.0f, 0.0f), 100.0f);
+        assert(hit.has_value());
+        assert(hit->entity == scene.sphere);
+        assert(Near(hit->distance, 4.0f));
+        AssertVector(hit->point, glm::vec3(4.0f, 0.0f, 0.0f));
+        AssertVector(hit->normal, glm::vec3(-1.0f, 0.0f, 0.0f));
+    }
+
+    void TestRaycastHitsStaticBox() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        const RayScene scene = BuildRayScene(entities);
+
+        const std::optional<RaycastHit> hit = physics.Raycast(glm::vec3(10.0f, 5.0f, 0.0f), glm::vec3(0.0f, -1.0f, 0.0f), 100.0f);
+        assert(hit.has_value());
+        assert(hit->entity == scene.box);
+        assert(Near(hit->distance, 4.0f));
+        AssertVector(hit->normal, glm::vec3(0.0f, 1.0f, 0.0f));
+    }
+
+    void TestRaycastMisses() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        BuildRayScene(entities);
+
+        // stops short of the sphere
+        assert(!physics.Raycast(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f), 3.9f));
+        // zero direction, zero distance
+        assert(!physics.Raycast(glm::vec3(0.0f), glm::vec3(0.0f), 100.0f));
+        assert(!physics.Raycast(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f), 0.0f));
+    }
+
+    void TestRaycastRejectsCandidateOffTheRay() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        // inside the bounds of the diagonal segment below, but 3.5 away from the line x = z
+        const Entity sphere = CreatePlacedEntity(entities, glm::vec3(6.0f, 0.0f, 1.0f));
+        entities.AddComponent<SphereCollider>(sphere)->radius = 0.5f;
+
+        assert(!physics.Raycast(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 1.0f), 10.0f));
+    }
+
+    // Three static spheres with radius 0.5 on the +X axis, at x = 9, 6 and 3.
+    // The test makes them in order from far to near, thus the order of creation is not the order of distance.
+    struct RayLine {
+        Entity far;
+        Entity middle;
+        Entity near;
+    };
+
+    RayLine BuildRayLine(EntityManager& entities) {
+        RayLine line{
+            CreatePlacedEntity(entities, glm::vec3(9.0f, 0.0f, 0.0f)),
+            CreatePlacedEntity(entities, glm::vec3(6.0f, 0.0f, 0.0f)),
+            CreatePlacedEntity(entities, glm::vec3(3.0f, 0.0f, 0.0f))
+        };
+        SphereCollider sphere;
+        sphere.radius = 0.5f;
+        entities.AddComponent<SphereCollider>(line.far, sphere);
+        entities.AddComponent<SphereCollider>(line.middle, sphere);
+        entities.AddComponent<SphereCollider>(line.near, sphere);
+        return line;
+    }
+
+    void TestRaycastAllSortsByDistance() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        const RayLine line = BuildRayLine(entities);
+
+        std::vector<RaycastHit> hits;
+        physics.RaycastAll(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f), 100.0f, hits);
+        assert(hits.size() == 3);
+        assert(hits[0].entity == line.near);
+        assert(hits[1].entity == line.middle);
+        assert(hits[2].entity == line.far);
+        assert(Near(hits[0].distance, 2.5f));
+        assert(Near(hits[1].distance, 5.5f));
+        assert(Near(hits[2].distance, 8.5f));
+        AssertVector(hits[1].point, glm::vec3(5.5f, 0.0f, 0.0f));
+        AssertVector(hits[1].normal, glm::vec3(-1.0f, 0.0f, 0.0f));
+    }
+
+    void TestRaycastAllStopsAtMaxDistance() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        BuildRayLine(entities);
+
+        // The far sphere starts at x = 8.5, thus it is out of range.
+        std::vector<RaycastHit> hits;
+        physics.RaycastAll(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f), 8.0f, hits);
+        assert(hits.size() == 2);
+    }
+
+    void TestRaycastAllClearsOut() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        BuildRayLine(entities);
+
+        // The ray goes along +Y, thus it hits no sphere.
+        std::vector<RaycastHit> hits(1);
+        physics.RaycastAll(glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f), 100.0f, hits);
+        assert(hits.empty());
+
+        // Incorrect input also clears out.
+        hits.resize(1);
+        physics.RaycastAll(glm::vec3(0.0f), glm::vec3(0.0f), 100.0f, hits);
+        assert(hits.empty());
+        hits.resize(1);
+        physics.RaycastAll(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f), 0.0f, hits);
+        assert(hits.empty());
+    }
+
+    void TestRaycastAllAgreesWithRaycast() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        BuildRayLine(entities);
+
+        const glm::vec3 origin(0.0f, 0.2f, 0.0f);
+        const glm::vec3 direction(1.0f, 0.0f, 0.0f);
+        std::vector<RaycastHit> hits;
+        physics.RaycastAll(origin, direction, 100.0f, hits);
+        const std::optional<RaycastHit> nearest = physics.Raycast(origin, direction, 100.0f);
+        assert(!hits.empty() && nearest.has_value());
+        assert(hits[0].entity == nearest->entity);
+        assert(Near(hits[0].distance, nearest->distance));
+        AssertVector(hits[0].point, nearest->point);
+        AssertVector(hits[0].normal, nearest->normal);
+    }
+
+    /// OVERLAP QUERIES
+    /// ----------------------------------------
+
+    bool Contains(const std::vector<Entity>& entities, Entity entity) {
+        return std::find(entities.begin(), entities.end(), entity) != entities.end();
+    }
+
+    // These helpers give the size as the initial value, thus the BVH gets the correct AABB.
+    Entity CreateSphereCollider(EntityManager& entities, glm::vec3 position, float radius) {
+        const Entity entity = CreatePlacedEntity(entities, position);
+        SphereCollider sphere;
+        sphere.radius = radius;
+        entities.AddComponent<SphereCollider>(entity, sphere);
+        return entity;
+    }
+
+    Entity CreateBoxCollider(EntityManager& entities, glm::vec3 position, glm::vec3 halfExtents,
+                             glm::quat rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f)) {
+        const Entity entity = CreatePlacedEntity(entities, position, rotation);
+        BoxCollider box;
+        box.halfExtents = halfExtents;
+        entities.AddComponent<BoxCollider>(entity, box);
+        return entity;
+    }
+
+    void TestOverlapSphereFindsOverlaps() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        const Entity sphere = CreateSphereCollider(entities, glm::vec3(2.5f, 0.0f, 0.0f), 1.0f);
+        const Entity far = CreateSphereCollider(entities, glm::vec3(10.0f, 0.0f, 0.0f), 1.0f);
+        // A box with a rigidbody. Its bottom face is at y = 1.5.
+        const Entity box = CreatePlacedEntity(entities, glm::vec3(0.0f, 2.5f, 0.0f));
+        entities.AddComponent<Rigidbody>(box);
+        BoxCollider boxCollider;
+        boxCollider.halfExtents = glm::vec3(1.0f);
+        entities.AddComponent<BoxCollider>(box, boxCollider);
+
+        std::vector<Entity> found;
+        physics.OverlapSphere(glm::vec3(0.0f), 2.0f, found);
+        assert(found.size() == 2);
+        assert(Contains(found, sphere));
+        assert(Contains(found, box));
+        assert(!Contains(found, far));
+    }
+
+    void TestOverlapSphereTouchIsNotOverlap() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        // The distance between the centers is equal to the sum of the radii.
+        CreateSphereCollider(entities, glm::vec3(3.0f, 0.0f, 0.0f), 1.0f);
+
+        std::vector<Entity> found;
+        physics.OverlapSphere(glm::vec3(0.0f), 2.0f, found);
+        assert(found.empty());
+    }
+
+    void TestOverlapSphereContainment() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        const Entity small = CreateSphereCollider(entities, glm::vec3(20.5f, 0.0f, 0.0f), 0.2f);
+        const Entity large = CreateBoxCollider(entities, glm::vec3(0.0f), glm::vec3(5.0f));
+
+        std::vector<Entity> found;
+        // The small sphere is fully inside the query sphere.
+        physics.OverlapSphere(glm::vec3(20.0f, 0.0f, 0.0f), 2.0f, found);
+        assert(found.size() == 1 && found[0] == small);
+
+        // The query sphere is fully inside the large box.
+        physics.OverlapSphere(glm::vec3(0.0f), 0.5f, found);
+        assert(found.size() == 1 && found[0] == large);
+    }
+
+    void TestOverlapSphereRotatedBox() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        // Turned 45 degrees about Y, thus its corners are on the X and Z axes, at a distance of sqrt(2).
+        const glm::quat turn = glm::angleAxis(glm::quarter_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
+        const Entity box = CreateBoxCollider(entities, glm::vec3(0.0f), glm::vec3(1.0f), turn);
+
+        std::vector<Entity> found;
+        // Inside the AABB of the box, but 0.414 from the nearest face.
+        physics.OverlapSphere(glm::vec3(1.0f, 0.0f, 1.0f), 0.2f, found);
+        assert(found.empty());
+
+        // Near the corner at (sqrt(2), 0, 0).
+        physics.OverlapSphere(glm::vec3(1.5f, 0.0f, 0.0f), 0.2f, found);
+        assert(found.size() == 1 && found[0] == box);
+    }
+
+    void TestOverlapSphereClearsOut() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        CreateSphereCollider(entities, glm::vec3(0.0f), 1.0f);
+
+        // The query finds nothing.
+        std::vector<Entity> found(1);
+        physics.OverlapSphere(glm::vec3(50.0f), 1.0f, found);
+        assert(found.empty());
+
+        // An incorrect radius also clears out.
+        found.resize(1);
+        physics.OverlapSphere(glm::vec3(0.0f), 0.0f, found);
+        assert(found.empty());
+    }
+
+    void TestOverlapBoxFindsOverlaps() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        // The query box has half extents (2, 1, 1) at the origin.
+        const Entity sphere = CreateSphereCollider(entities, glm::vec3(2.5f, 0.0f, 0.0f), 1.0f);
+        const Entity box = CreateBoxCollider(entities, glm::vec3(0.0f, 1.5f, 0.0f), glm::vec3(1.0f));
+        const Entity far = CreateSphereCollider(entities, glm::vec3(10.0f, 0.0f, 0.0f), 1.0f);
+
+        std::vector<Entity> found;
+        physics.OverlapBox(glm::vec3(0.0f), glm::vec3(2.0f, 1.0f, 1.0f), glm::quat(1.0f, 0.0f, 0.0f, 0.0f), found);
+        assert(found.size() == 2);
+        assert(Contains(found, sphere));
+        assert(Contains(found, box));
+        assert(!Contains(found, far));
+    }
+
+    void TestOverlapBoxTouchIsNotOverlap() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        // The face at x = 2 touches the face of the query box at x = 2.
+        CreateBoxCollider(entities, glm::vec3(3.0f, 0.0f, 0.0f), glm::vec3(1.0f));
+
+        std::vector<Entity> found;
+        physics.OverlapBox(glm::vec3(0.0f), glm::vec3(2.0f, 1.0f, 1.0f), glm::quat(1.0f, 0.0f, 0.0f, 0.0f), found);
+        assert(found.empty());
+    }
+
+    void TestOverlapBoxContainment() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        const Entity small = CreateSphereCollider(entities, glm::vec3(20.2f, 0.0f, 0.0f), 0.2f);
+        const Entity large = CreateBoxCollider(entities, glm::vec3(0.0f), glm::vec3(5.0f));
+        const glm::quat identity(1.0f, 0.0f, 0.0f, 0.0f);
+
+        std::vector<Entity> found;
+        // The small sphere is fully inside the query box.
+        physics.OverlapBox(glm::vec3(20.0f, 0.0f, 0.0f), glm::vec3(1.0f), identity, found);
+        assert(found.size() == 1 && found[0] == small);
+
+        // The query box is fully inside the large box.
+        physics.OverlapBox(glm::vec3(0.0f), glm::vec3(0.5f), identity, found);
+        assert(found.size() == 1 && found[0] == large);
+    }
+
+    void TestOverlapBoxRotatedQuery() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        // Inside the AABB of the rotated query box, but 0.414 from its nearest face.
+        const Entity outside = CreateSphereCollider(entities, glm::vec3(1.0f, 0.0f, 1.0f), 0.2f);
+        // Near the query box corner at (sqrt(2), 0, 0).
+        const Entity corner = CreateSphereCollider(entities, glm::vec3(1.5f, 0.0f, 0.0f), 0.2f);
+
+        // Turned 45 degrees about Y, thus its corners are on the X and Z axes, at a distance of sqrt(2).
+        const glm::quat turn = glm::angleAxis(glm::quarter_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
+        std::vector<Entity> found;
+        physics.OverlapBox(glm::vec3(0.0f), glm::vec3(1.0f), turn, found);
+        assert(found.size() == 1 && found[0] == corner);
+        assert(!Contains(found, outside));
+    }
+
+    void TestOverlapBoxClearsOut() {
+        EntityManager entities;
+        PhysicsManager physics(entities);
+        CreateSphereCollider(entities, glm::vec3(0.0f), 1.0f);
+        const glm::quat identity(1.0f, 0.0f, 0.0f, 0.0f);
+
+        // The query finds nothing.
+        std::vector<Entity> found(1);
+        physics.OverlapBox(glm::vec3(50.0f), glm::vec3(1.0f), identity, found);
+        assert(found.empty());
+
+        // An incorrect half extent also clears out.
+        found.resize(1);
+        physics.OverlapBox(glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 1.0f), identity, found);
+        assert(found.empty());
+    }
+
+    /// COLLISION EVENTS
+    /// ----------------------------------------
+
+    // A sphere with a rigidbody and no gravity, thus it stays in place until a contact pushes it.
+    Entity CreateFloatingSphere(EntityManager& entities, glm::vec3 position, float radius) {
+        const Entity entity = CreateSphereCollider(entities, position, radius);
+        Rigidbody body;
+        body.hasGravity = false;
+        entities.AddComponent<Rigidbody>(entity, body);
+        return entity;
+    }
+
+    // Checks that the event is for the two entities, in any order, and that the normal points from a to b.
+    void AssertSpherePairEvent(const CollisionEvent& event, Entity first, glm::vec3 firstCenter,
+                               Entity second, glm::vec3 secondCenter) {
+        const bool inOrder = event.a == first && event.b == second;
+        const bool swapped = event.a == second && event.b == first;
+        assert(inOrder || swapped);
+        const glm::vec3 fromAToB = inOrder ? secondCenter - firstCenter : firstCenter - secondCenter;
+        AssertVector(event.normal, glm::normalize(fromAToB));
+        assert(event.penetration > 0.0f);
+    }
+
+    void TestCollisionEventForContact() {
+        EntityManager entities;
+        PhysicsSystem physics(entities);
+        const glm::vec3 floorCenter(0.0f);
+        const glm::vec3 bodyCenter(1.0f, 0.0f, 0.0f);
+        const Entity floor = CreateSphereCollider(entities, floorCenter, 1.0f);
+        const Entity body = CreateFloatingSphere(entities, bodyCenter, 1.0f);
+        CreateSphereCollider(entities, glm::vec3(10.0f, 0.0f, 0.0f), 1.0f); // no contact
+
+        physics.Update(PHYS_DT);
+        const std::span<const CollisionEvent> events = physics.GetCollisionEvents();
+        assert(events.size() == 1);
+        AssertSpherePairEvent(events[0], floor, floorCenter, body, bodyCenter);
+        assert(Near(events[0].penetration, 1.0f));
+    }
+
+    void TestNoCollisionEventsWithoutTick() {
+        EntityManager entities;
+        PhysicsSystem physics(entities);
+        CreateSphereCollider(entities, glm::vec3(0.0f), 1.0f);
+        CreateFloatingSphere(entities, glm::vec3(1.0f, 0.0f, 0.0f), 1.0f);
+
+        physics.Update(PHYS_DT);
+        assert(physics.GetCollisionEvents().size() == 1);
+
+        // Update clears the events from the last frame, also if no tick runs.
+        physics.Update(PHYS_DT * 0.5f);
+        assert(physics.GetCollisionEvents().empty());
+    }
+
+    void TestNoCollisionEventsForStaticPair() {
+        EntityManager entities;
+        PhysicsSystem physics(entities);
+        CreateSphereCollider(entities, glm::vec3(0.0f), 1.0f);
+        CreateBoxCollider(entities, glm::vec3(1.0f, 0.0f, 0.0f), glm::vec3(1.0f));
+
+        physics.Update(PHYS_DT);
+        assert(physics.GetCollisionEvents().empty());
+    }
+
+    void TestCollisionEventForEachTick() {
+        EntityManager entities;
+        PhysicsSystem physics(entities);
+        const Entity floor = CreateSphereCollider(entities, glm::vec3(0.0f), 1.0f);
+        const Entity body = CreateFloatingSphere(entities, glm::vec3(1.0f, 0.0f, 0.0f), 1.0f);
+
+        // 2 ticks in one frame: the pair stays in contact, thus it gives one event in each tick.
+        physics.Update(PHYS_DT * 2.0f);
+        const std::span<const CollisionEvent> events = physics.GetCollisionEvents();
+        assert(events.size() == 2);
+        for (const CollisionEvent& event : events) {
+            assert((event.a == floor && event.b == body) || (event.a == body && event.b == floor));
+        }
+    }
+
+    void TestPoseSeededFromHierarchy() {
+        EntityManager entities;
+        PhysicsSystem physics(entities);
 
         const glm::quat quarterTurnY = glm::angleAxis(glm::half_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
         Scene scene = BuildScene(entities, glm::vec3(10.0f, 0.0f, 0.0f), quarterTurnY);
@@ -77,7 +501,7 @@ namespace {
 
     void TestGravityIntegration() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
         Entity body = entities.CreateEntity();
         entities.AddComponent<Rigidbody>(body);
 
@@ -95,7 +519,7 @@ namespace {
 
     void TestNoSyncWithoutTick() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
         Entity body = entities.CreateEntity();
         Rigidbody* rb = entities.AddComponent<Rigidbody>(body);
         rb->position = glm::vec3(4.0f, 0.0f, 0.0f);
@@ -106,7 +530,7 @@ namespace {
 
     void TestSyncUnderOffsetParent() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         const glm::quat quarterTurnY = glm::angleAxis(glm::half_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
         Scene scene = BuildScene(entities, glm::vec3(5.0f, 0.0f, 0.0f), quarterTurnY);
@@ -128,7 +552,7 @@ namespace {
 
     void TestSyncUnderSceneRoot() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
         Entity root = entities.CreateEntity();
         Entity body = entities.CreateEntity();
         entities.Parent(root, body);
@@ -145,7 +569,7 @@ namespace {
 
     void TestPhysicsPoseWriteSurvivesSync() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
         Entity root = entities.CreateEntity();
         Entity body = entities.CreateEntity();
         entities.Parent(root, body);
@@ -168,7 +592,7 @@ namespace {
 
     void TestTransformEditAdopted() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         const glm::quat quarterTurnY = glm::angleAxis(glm::half_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
         Scene scene = BuildScene(entities, glm::vec3(5.0f, 0.0f, 0.0f), quarterTurnY);
@@ -190,7 +614,7 @@ namespace {
 
     void TestNoDriftOverManyFrames() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         const glm::quat parentRotation = glm::angleAxis(0.7f, glm::normalize(glm::vec3(1.0f, 2.0f, 3.0f)));
         Scene scene = BuildScene(entities, glm::vec3(5.0f, -2.0f, 1.0f), parentRotation);
@@ -221,7 +645,7 @@ namespace {
      */
     void TestSphereRestsOnBox(bool sphereFirst) {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity sphereEntity;
         Entity floorEntity;
@@ -262,7 +686,7 @@ namespace {
      */
     void TestBoxRestsOnBox(bool fallingFirst) {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity fallingEntity;
         Entity floorEntity;
@@ -318,7 +742,7 @@ namespace {
     Rigidbody DropBoxOnFloor(glm::vec3 position, glm::quat rotation, float seconds,
                              glm::vec3 velocity = glm::vec3(0.0f), glm::vec3 angularVelocity = glm::vec3(0.0f)) {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity floorEntity = CreatePlacedEntity(entities, glm::vec3(0.0f));
         BoxCollider floor;
@@ -367,7 +791,7 @@ namespace {
     // each box rests on the one below through a 4 point manifold
     void TestBoxStackSettles() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity floorEntity = CreatePlacedEntity(entities, glm::vec3(0.0f));
         BoxCollider floor;
@@ -421,7 +845,7 @@ namespace {
         config.solver.restitution = 0.0f;
 
         EntityManager entities;
-        PhysicsManager physics(entities, config);
+        PhysicsSystem physics(entities, config);
 
         const Entity faller = CreatePlacedEntity(entities, glm::vec3(0.0f, 50.0f, 0.0f));
         entities.AddComponent<Rigidbody>(faller);
@@ -461,7 +885,7 @@ namespace {
     // a sphere launched along the floor skids, then rolls without slipping at 5/7 of its speed
     void TestSlidingSphereRolls() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity floorEntity = CreatePlacedEntity(entities, glm::vec3(0.0f));
         BoxCollider floor;
@@ -508,6 +932,28 @@ int main() {
     TestPhysicsConfigIsUsed();
     TestSpinningBoxStops();
     TestSlidingSphereRolls();
+    TestRaycastReturnsNearest();
+    TestRaycastHitsStaticBox();
+    TestRaycastMisses();
+    TestRaycastRejectsCandidateOffTheRay();
+    TestRaycastAllSortsByDistance();
+    TestRaycastAllStopsAtMaxDistance();
+    TestRaycastAllClearsOut();
+    TestRaycastAllAgreesWithRaycast();
+    TestOverlapSphereFindsOverlaps();
+    TestOverlapSphereTouchIsNotOverlap();
+    TestOverlapSphereContainment();
+    TestOverlapSphereRotatedBox();
+    TestOverlapSphereClearsOut();
+    TestOverlapBoxFindsOverlaps();
+    TestOverlapBoxTouchIsNotOverlap();
+    TestOverlapBoxContainment();
+    TestOverlapBoxRotatedQuery();
+    TestOverlapBoxClearsOut();
+    TestCollisionEventForContact();
+    TestNoCollisionEventsWithoutTick();
+    TestNoCollisionEventsForStaticPair();
+    TestCollisionEventForEachTick();
     std::printf("physics_tests: all passed\n");
     return 0;
 }

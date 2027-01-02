@@ -24,6 +24,7 @@
 #include "falling/physics/components/rigidbody.h"
 #include "falling/physics/components/sphere_collider.h"
 #include "falling/physics/physics_config.h"
+#include "falling/physics/physics_manager.h"
 
 #include "falling/renderer/components/camera.h"
 #include "falling/renderer/components/mesh_renderer.h"

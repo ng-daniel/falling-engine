@@ -25,6 +25,7 @@ add_library(falling_engine
     src/input/input_manager.cpp
 
     src/physics/physics_manager.cpp
+    src/physics/physics_system.cpp
     src/physics/components/rigidbody.cpp
     src/physics/bvh.cpp
     src/physics/pair_cache.cpp

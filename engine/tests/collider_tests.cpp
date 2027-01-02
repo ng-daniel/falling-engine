@@ -1,4 +1,4 @@
-#include "physics/physics_manager.h"
+#include "physics/physics_system.h"
 #include "physics/physics_structures.h"
 #include "falling/physics/components/box_collider.h"
 #include "falling/physics/components/rigidbody.h"
@@ -48,7 +48,7 @@ namespace {
 
     void TestBoxAABBAxisAligned() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity entity = CreatePlacedEntity(entities, glm::vec3(1.0f, 2.0f, 3.0f));
         BoxCollider box;
@@ -62,7 +62,7 @@ namespace {
 
     void TestBoxAABBRotated() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         // a unit cube turned 45 degrees about Y spans sqrt(2) along x and z
         const glm::quat eighthTurnY = glm::angleAxis(glm::quarter_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
@@ -77,7 +77,7 @@ namespace {
 
     void TestBoxRelativeOriginRotates() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         // +x offset turned a quarter about Y lands on -z
         const glm::quat quarterTurnY = glm::angleAxis(glm::half_pi<float>(), glm::vec3(0.0f, 1.0f, 0.0f));
@@ -93,7 +93,7 @@ namespace {
 
     void TestBoxLifecycle() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity first = CreatePlacedEntity(entities, glm::vec3(0.0f));
         entities.AddComponent<BoxCollider>(first);
@@ -118,7 +118,7 @@ namespace {
 
     void TestSphereLifecycle() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
         SphereCollider sphere;
         sphere.radius = 0.5f;
 
@@ -148,7 +148,7 @@ namespace {
 
     void TestDestroyedParentRemovesChildCollider() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity parent = CreatePlacedEntity(entities, glm::vec3(0.0f));
         Entity child = CreatePlacedEntity(entities, glm::vec3(1.0f));
@@ -164,7 +164,7 @@ namespace {
 
     void TestSecondColliderRejected() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity entity = CreatePlacedEntity(entities, glm::vec3(0.0f));
         SphereCollider sphere;
@@ -194,7 +194,7 @@ namespace {
 
     void TestBoxFollowsRigidbody() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity entity = CreatePlacedEntity(entities, glm::vec3(0.0f));
         entities.AddComponent<Rigidbody>(entity);
@@ -222,7 +222,7 @@ namespace {
 
     void TestScaledBoxAABB() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity entity = CreateScaledEntity(entities, glm::vec3(0.0f), glm::vec3(2.0f, 3.0f, 4.0f));
         BoxCollider box;
@@ -234,7 +234,7 @@ namespace {
     // a sphere under non-uniform scale is sized by the largest axis
     void TestScaledSphereAABB() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity entity = CreateScaledEntity(entities, glm::vec3(0.0f), glm::vec3(1.0f, 3.0f, 2.0f));
         SphereCollider sphere;
@@ -245,7 +245,7 @@ namespace {
 
     void TestScaledRelativeOrigin() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity entity = CreateScaledEntity(entities, glm::vec3(0.0f), glm::vec3(2.0f));
         BoxCollider box;
@@ -259,7 +259,7 @@ namespace {
     // a unit box scaled (5, 1, 5) is the same floor as half extents (5, 1, 5)
     void TestBoxRestsOnScaledFloor() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity floorEntity = CreateScaledEntity(entities, glm::vec3(0.0f), glm::vec3(5.0f, 1.0f, 5.0f));
         BoxCollider floor;
@@ -283,7 +283,7 @@ namespace {
     // inertia uses the scaled size: half extents 0.5 at scale 2 is a box of half extents 1
     void TestScaledBoxInertia() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity entity = CreateScaledEntity(entities, glm::vec3(0.0f), glm::vec3(2.0f));
         BoxCollider box;
@@ -296,7 +296,7 @@ namespace {
     // scaling a dynamic body's transform at runtime resizes its collider and inertia
     void TestRuntimeScaleChange() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity entity = CreatePlacedEntity(entities, glm::vec3(0.0f));
         BoxCollider box;
@@ -321,7 +321,7 @@ namespace {
 
     void TestInertiaFromBoxCollider() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         // rigidbody first, as the game's initializer adds them
         Entity entity = CreatePlacedEntity(entities, glm::vec3(0.0f));
@@ -344,7 +344,7 @@ namespace {
 
     void TestInertiaFromSphereColliderAddedFirst() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity entity = CreatePlacedEntity(entities, glm::vec3(0.0f));
         SphereCollider sphere;
@@ -356,7 +356,7 @@ namespace {
 
     void TestSpinningBoxRotatesAndSyncs() {
         EntityManager entities;
-        PhysicsManager physics(entities);
+        PhysicsSystem physics(entities);
 
         Entity entity = CreatePlacedEntity(entities, glm::vec3(0.0f));
         Rigidbody* rb = entities.AddComponent<Rigidbody>(entity);

@@ -4,11 +4,14 @@
 #include "falling/physics/components/sphere_collider.h"
 #include "falling/physics/components/box_collider.h"
 #include "falling/physics/physics_config.h"
+#include "falling/physics/physics_manager.h"
 #include "physics/bvh.h"
 #include "physics/pair_cache.h"
 #include "physics/contact_solver.h"
 #include "physics/narrowphase.h"
 #include <optional>
+#include <span>
+#include <vector>
 #include <glm/vec3.hpp>
 #include <glm/gtc/quaternion.hpp>
 
@@ -32,12 +35,18 @@ namespace falling {
  * Broadphase pairs persist across ticks in pairCache; each tick only the colliders whose
  * fat AABB changed (the BVH move buffer) are queried
  */
-class PhysicsManager {
+class PhysicsSystem {
 public:
-    explicit PhysicsManager(EntityManager& entityManager, const PhysicsConfig& config = {});
-    ~PhysicsManager();
+    explicit PhysicsSystem(EntityManager& entityManager, const PhysicsConfig& config = {});
+    ~PhysicsSystem();
 
     void Update(float dt);
+    std::optional<RaycastHit> Raycast(const glm::vec3& origin, const glm::vec3& direction, float maxDistance);
+    void RaycastAll(const glm::vec3& origin, const glm::vec3& direction, float maxDistance, std::vector<RaycastHit>& out);
+    void OverlapSphere(const glm::vec3& center, float radius, std::vector<Entity>& out);
+    void OverlapBox(const glm::vec3& center, const glm::vec3& halfExtents, const glm::quat& rotation, std::vector<Entity>& out);
+
+    std::span<const CollisionEvent> GetCollisionEvents() const { return collisionEvents; }
 
     // read-only diagnostics
     const BVH& GetBVH() const { return bvh; }
@@ -58,6 +67,10 @@ private:
     std::vector<ColliderPair> foundPairs;
     std::vector<EntityIndex> movedIds;
     std::vector<ContactConstraint> contactConstraints; // rebuilt by the narrowphase every tick
+
+    std::vector<CollisionEvent> collisionEvents; // cleared by Update, filled by the narrowphase of each tick
+
+    std::vector<EntityIndex> queryCandidates; // Temporary list for all queries: the colliders that the BVH finds near the query shape
 
     // indexed by EntityIndex, grown on demand: which collider component owns the entity's BVH leaf
     std::vector<ColliderType> colliderTypes;
@@ -125,8 +138,33 @@ private:
      * @param rb the entity's rigidbody, nullptr if it has none
      */
     std::optional<ColliderShape> BuildShape(EntityIndex rid, const Rigidbody* rb);
+
+    /**
+     * @brief Clears candidates, then fills it with the colliders that the BVH finds near the ray.
+     * @param dir The unit direction of the ray.
+     * @return true if the BVH finds one or more candidates.
+     */
+    bool GatherRayCandidates(const glm::vec3& origin, const glm::vec3& dir, float maxDistance, std::vector<EntityIndex>& candidates);
+
+    /**
+     * @brief Builds the shape of one collider, then does the ray test on that shape.
+     * @param dir The unit direction of the ray.
+     */
+    std::optional<Narrowphase::RayHit> RayCastCollider(EntityIndex index, const glm::vec3& origin, const glm::vec3& dir, float maxT);
     static AABB ComputeSphereAABB(const Pose& pose, const SphereCollider& sphere);
     static AABB ComputeBoxAABB(const Pose& pose, const BoxCollider& box);
+
+    /**
+     * @brief The world AABB of a rotated box.
+     */
+    static AABB ComputeBoxShapeAABB(const BoxShape& box);
+
+    /**
+     * @brief Clears out, then gets candidates from the BVH with bounds.
+     * Writes the entity of each candidate that overlaps query.
+     * @param bounds The AABB of query.
+     */
+    void OverlapShape(const ColliderShape& query, const AABB& bounds, std::vector<Entity>& out);
 
     // collider sizes and offsets under the pose's scale, shared by the AABB, the shape and the inertia
 

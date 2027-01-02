@@ -37,7 +37,7 @@ namespace {
         return nullptr;
     }
 
-    // the same steps as PhysicsManager: BVH move buffer feeding the pair cache
+    // the same steps as PhysicsSystem: BVH move buffer feeding the pair cache
     struct Broadphase {
         BVH bvh;
         PairCache cache;

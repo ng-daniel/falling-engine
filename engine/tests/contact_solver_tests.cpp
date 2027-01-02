@@ -47,7 +47,7 @@ namespace {
         return settings;
     }
 
-    // the solver phases as PhysicsManager runs them, without the pair cache
+    // the solver phases as PhysicsSystem runs them, without the pair cache
     void Run(ContactConstraint& c, const ContactSolverSettings& settings) {
         std::span<ContactConstraint> constraints(&c, 1);
         ContactSolver::PreStep(constraints, settings, PHYS_DT);
